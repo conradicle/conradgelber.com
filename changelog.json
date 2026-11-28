@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.20.1",
+    "date": "2026-11-28",
+    "title": "Faster world governments globe",
+    "bullets": [
+      "The globe loads sooner and stays smoother when you hover, drag and zoom, especially on high-resolution screens and phones."
+    ]
+  },
+  {
     "version": "1.20.0",
     "date": "2026-11-28",
     "title": "World governments globe",
