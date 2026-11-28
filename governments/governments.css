@@ -30,7 +30,7 @@ body.has-panel .intro{opacity:0}
 .tooltip .tt-open{display:block;margin-top:.35rem;font-weight:500;color:#14675e}
 .tooltip.tap{pointer-events:auto;cursor:pointer}
 
-.legend{position:absolute;left:3vw;bottom:3rem;z-index:2;font-size:.75rem;color:#dfe5ea;max-width:min(320px,60vw);pointer-events:none}
+.legend{position:absolute;left:3vw;bottom:3rem;z-index:2;font-size:.75rem;color:#dfe5ea;max-width:min(320px,60vw);pointer-events:none;background:#0b1622d9;padding:.55rem .7rem;border-radius:4px}
 .legend p{margin:0 0 .35rem;font-weight:500;color:#f6f2e6}
 .legend ul{list-style:none;margin:0;padding:0;display:grid;gap:.12rem}
 .legend li{display:flex;align-items:center;gap:.45rem}
