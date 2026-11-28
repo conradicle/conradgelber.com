@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World governments · Conrad Gelber</title>
+<meta name="description" content="A 3D globe of the world's governments: who leads each country, how they are chosen, who can remove them, and when the next election is. Updated nightly from open data.">
+<link rel="canonical" href="https://conradgelber.com/governments/">
+<meta name="theme-color" content="#13233C">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/fonts/spectral-latin-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=16">
+<script src="/js/site.js?v=2" data-app></script>
+<link rel="stylesheet" href="/governments/governments.css?v=1">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="explorer-header"><a href="/built/">← Things I’ve built</a><a href="/">Conrad Gelber</a></header>
+<main id="main">
+<div class="gov">
+  <section class="stage" aria-label="Globe of world governments">
+    <div id="cesium"></div>
+    <div class="intro" id="intro">
+      <h1>World governments</h1>
+      <p>Who leads each country, how they got there, and who can remove them.</p>
+    </div>
+    <div id="tooltip" class="tooltip" role="status" hidden></div>
+    <div id="legend" class="legend" aria-live="polite"></div>
+    <div id="pins" class="pins" hidden></div>
+    <button id="menu-button" class="menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu" title="Lenses, search and compare">⋯<span class="visually-hidden"> Lenses, search and compare</span></button>
+    <div id="menu" class="menu" hidden>
+      <fieldset>
+        <legend>Color the globe by</legend>
+        <div id="lens-options"></div>
+      </fieldset>
+      <button type="button" id="open-search" class="menu-item">Search <kbd>/</kbd></button>
+      <button type="button" id="open-compare" class="menu-item" disabled>Compare pinned countries</button>
+      <a class="menu-item" href="#list">All countries as a list</a>
+    </div>
+    <p id="hint" class="hint" hidden>Hover or tap a country. Press <kbd>/</kbd> to search, or <span aria-hidden="true">⋯</span> for lenses.</p>
+    <p id="status" class="status" role="status">Loading the globe…</p>
+    <div id="error" class="error" hidden><h2>The globe is not available</h2><p id="error-text"></p><p>Every country is still in the <a href="#list">list below</a>.</p><button id="retry" type="button">Try again</button></div>
+    <aside id="panel" class="panel" aria-labelledby="panel-title" hidden></aside>
+  </section>
+
+  <section id="list" class="list" aria-labelledby="list-title">
+    <div class="list-head">
+      <h2 id="list-title">All countries</h2>
+      <div class="list-tools">
+        <label for="list-filter" class="visually-hidden">Filter countries</label>
+        <input id="list-filter" type="search" placeholder="Filter by country, capital or leader">
+        <label class="sort"><input type="checkbox" id="sort-elections"> Soonest election first</label>
+      </div>
+    </div>
+    <p id="list-note" class="small"></p>
+    <div class="table-wrap">
+      <table id="table">
+        <caption class="visually-hidden">Countries with their system of government, leaders and next election</caption>
+        <thead><tr><th scope="col">Country</th><th scope="col">System</th><th scope="col">Head of state</th><th scope="col">Head of government</th><th scope="col">Next election</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <noscript><p>This page needs JavaScript to load its data.</p></noscript>
+  </section>
+</div>
+
+<dialog id="search" class="search" aria-label="Search countries">
+  <form method="dialog" class="search-form">
+    <label for="search-input" class="visually-hidden">Search countries, capitals and leaders</label>
+    <input id="search-input" type="search" autocomplete="off" placeholder="Country, capital or leader" role="combobox" aria-expanded="true" aria-controls="search-results" aria-autocomplete="list">
+    <ul id="search-results" role="listbox" aria-label="Results"></ul>
+    <p class="small">Enter to open · Esc to close</p>
+  </form>
+</dialog>
+
+<dialog id="compare" class="compare" aria-labelledby="compare-title">
+  <div class="compare-head"><h2 id="compare-title">Side by side</h2><button type="button" class="close" id="compare-close" aria-label="Close comparison">×</button></div>
+  <div id="compare-body"></div>
+</dialog>
+</main>
+<footer class="explorer-footer">
+  <span>Data: <a href="https://www.wikidata.org/">Wikidata</a> (CC0) · <a href="https://data.ipu.org/">IPU Parline</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>) · Shapes: <a href="https://www.naturalearthdata.com/">Natural Earth</a> · Flags: Wikimedia Commons · <span id="updated">Updated nightly</span></span>
+  <span><a href="/accessibility/">Accessibility</a> · <a href="/changelog/">Changelog</a></span>
+</footer>
+<script type="module" src="/governments/app.js?v=1"></script>
+</body>
+</html>

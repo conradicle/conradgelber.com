@@ -697,6 +697,19 @@ counts, scores at both poles and at Neutral in every mode, scores staying in
 the trade-dimension fix in matching, share links round-tripping, blocked
 storage, and checks over the hand-written text and library.
 
+## The /governments/ page
+
+A Cesium globe of world governments. Static, no Worker, no token. It reuses
+Aspen's Cesium loader and CSP (`functions/governments/_middleware.js`). Its
+data in `governments/data/` and `governments/flags/` is rebuilt every night by
+the `Governments data` GitHub Action (`.github/workflows/governments-data.yml`),
+which runs `node scripts/governments/build.mjs` against Wikidata and the IPU
+Parline API and pushes any change to `main`. The run aborts without writing
+if fewer than 190 countries come back. Details, guardrails and the hand-kept
+files are in `governments/README.md`. Bump `?v=` on `app.js` or
+`governments.css` in `governments/index.html` when either changes, and on
+the imports between its modules.
+
 ## The private hub
 
 `/login/` and everything under `/hub/` are Conrad's private area: a PIN

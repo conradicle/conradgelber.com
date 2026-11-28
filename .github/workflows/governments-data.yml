@@ -1,0 +1,45 @@
+# Nightly refresh of /governments/ data from Wikidata and the IPU Parline API.
+# The build aborts (and this job fails, writing nothing) if fewer than 190
+# countries come back. Otherwise it commits any change to main, which
+# Cloudflare Pages deploys like any other push.
+name: Governments data
+
+on:
+  schedule:
+    - cron: '17 4 * * *' # 04:17 UTC, off the hour to spare the shared endpoints
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: governments-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the data
+        run: node scripts/governments/build.mjs
+      - name: Leader changes this run
+        run: node -e "const r=require('./governments/data/run.json');console.log(JSON.stringify({changes:r.changes,kept:r.kept,counts:r.counts},null,1))"
+      - name: Commit and push if anything changed
+        run: |
+          git config user.name "governments-data bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add governments/data governments/flags
+          if git diff --cached --quiet; then
+            echo "No changes."
+            exit 0
+          fi
+          git commit -m "Refresh governments data ($(date -u +%F))"
+          git pull --rebase origin main
+          git push origin HEAD:main

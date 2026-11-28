@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.20.0",
+    "date": "2026-11-28",
+    "title": "World governments globe",
+    "bullets": [
+      "Added a 3D globe of world governments: leaders, how they are chosen, who can remove them, legislatures and the next election for every country.",
+      "Recolor the globe by system, federal or unitary, chambers, time in office or upcoming elections, pin two countries to compare, and press / to search.",
+      "The data refreshes nightly from Wikidata and the Inter-Parliamentary Union, and every country is also in a plain list."
+    ]
+  },
+  {
     "version": "1.19.8",
     "date": "2026-11-16",
     "title": "12 Axes question help and navigation",
