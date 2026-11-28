@@ -13,6 +13,7 @@ let index, byCode, globe = null, lens = LENSES[0], current = null;
 const files = new Map();
 const pins = [];
 let tapped = null;
+let ttKey = '', ttSize = [0, 0, 0, 0];
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -66,13 +67,18 @@ function tooltipContent(code, featureName, tap) {
 }
 function showTooltip(code, x, y, featureName, tap = false) {
   const tt = $('tooltip');
-  const content = code && tooltipContent(code, featureName, tap);
-  if (!content) { tt.hidden = true; return; }
-  tt.replaceChildren(...content.filter(Boolean));
-  tt.classList.toggle('tap', tap);
-  tt.hidden = false;
-  const stage = tt.parentElement.getBoundingClientRect();
-  const w = tt.offsetWidth, hgt = tt.offsetHeight;
+  if (!code || !byCode[code]) { tt.hidden = true; ttKey = ''; return; }
+  // Rebuild only when the country changes; otherwise just move it.
+  const key = `${code}|${featureName}|${tap}`;
+  if (key !== ttKey || tt.hidden) {
+    ttKey = key;
+    tt.replaceChildren(...tooltipContent(code, featureName, tap).filter(Boolean));
+    tt.classList.toggle('tap', tap);
+    tt.hidden = false;
+    ttSize = [tt.offsetWidth, tt.offsetHeight, tt.parentElement.clientWidth, tt.parentElement.clientHeight];
+  }
+  const [w, hgt, sw, sh] = ttSize;
+  const stage = {width: sw, height: sh};
   tt.style.left = Math.max(8, Math.min(stage.width - w - 8, x + 14)) + 'px';
   tt.style.top = Math.max(8, Math.min(stage.height - hgt - 8, y + 14)) + 'px';
 }
@@ -275,15 +281,23 @@ document.querySelector('#table').addEventListener('click', e => {
 
 // ---------- start ----------
 
+// Start the heavy downloads (Cesium, the shapes) at once, in parallel with
+// the country data, instead of one after another.
+const SHAPES = phone ? '/governments/countries-110m.json' : '/flight-path/countries-50m.json';
+let early = Promise.all([
+  import('./globe.js?v=2').then(async m => { await (await import('../aspen/viewer.js?v=10')).loadCesium(); return m; }),
+  getJson(SHAPES),
+]);
+early.catch(() => {});
+
 async function startGlobe() {
   $('error').hidden = true;
   $('status').hidden = false;
   $('status').textContent = 'Loading the globe…';
   try {
-    const [{createGlobe}, topology] = await Promise.all([
-      import('./globe.js?v=1'),
-      getJson(phone ? '/governments/countries-110m.json' : '/flight-path/countries-50m.json'),
-    ]);
+    const pending = early || Promise.all([import('./globe.js?v=2'), getJson(SHAPES)]);
+    early = null; // a retry fetches afresh
+    const [{createGlobe}, topology] = await pending;
     globe = await createGlobe($('cesium'), {
       topology, countries: index.countries, territories: index.territories, phone, reduced,
       onHover(code, x, y, featureName) {

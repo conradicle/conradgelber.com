@@ -27,9 +27,13 @@ export async function createGlobe(container, {topology, countries, territories, 
     sceneModePicker: false, navigationHelpButton: false, homeButton: false, fullscreenButton: false,
     selectionIndicator: false, infoBox: false, skyBox: false, skyAtmosphere: false,
     requestRenderMode: true, maximumRenderTimeChange: Infinity,
-    msaaSamples: phone ? 1 : 4, useBrowserRecommendedResolution: phone,
+    // Performance: 2x anti-aliasing at most, and no more than 1.5 device
+    // pixels per CSS pixel; flat shapes gain little from more.
+    msaaSamples: phone ? 1 : 2, useBrowserRecommendedResolution: phone,
   });
+  if (!phone) viewer.resolutionScale = Math.min(1, 1.5 / (devicePixelRatio || 1));
   const scene = viewer.scene;
+  scene.fxaa = false;
   scene.backgroundColor = C.Color.fromCssColorString(SPACE);
   scene.globe.baseColor = C.Color.fromCssColorString(OCEAN);
   scene.globe.showGroundAtmosphere = false;
@@ -53,10 +57,14 @@ export async function createGlobe(container, {topology, countries, territories, 
     const pts = ring.length > 1 && ring[0][0] === ring.at(-1)[0] && ring[0][1] === ring.at(-1)[1] ? ring.slice(0, -1) : ring;
     return pts.length >= 3 ? C.Cartesian3.fromDegreesArray(pts.flat()) : null;
   };
-  const granularity = C.Math.toRadians(phone ? 2 : 1);
+  // 3 degrees: a chord sags at most about 2 km, under the shapes' 3 km lift,
+  // and big countries need a fraction of the triangles.
+  const granularity = C.Math.toRadians(3);
   const neutral = C.Color.fromCssColorString('#2b3b4f');
+  const disputedCodes = new Set(countries.filter(c => c.st).map(c => c.c));
+  const borderColor = C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(BORDER));
   features.forEach((f, fi) => {
-    const disputed = f.code && countries.find(c => c.c === f.code)?.st;
+    const disputed = disputedCodes.has(f.code);
     f.polygons.forEach((poly, pi) => {
       const outer = toPositions(poly[0]);
       if (!outer) return;
@@ -76,7 +84,7 @@ export async function createGlobe(container, {topology, countries, territories, 
       if (f.code) (instanceIds.get(f.code) || instanceIds.set(f.code, []).get(f.code)).push(id);
       borders.push(new C.GeometryInstance({
         geometry: new C.SimplePolylineGeometry({positions: outer.concat([outer[0]]), arcType: C.ArcType.GEODESIC, granularity}),
-        attributes: {color: C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(BORDER).withAlpha(0.9))},
+        attributes: {color: borderColor},
       }));
     });
   });
@@ -87,7 +95,9 @@ export async function createGlobe(container, {topology, countries, territories, 
   }));
   scene.primitives.add(new C.Primitive({
     geometryInstances: borders,
-    appearance: new C.PerInstanceColorAppearance({flat: true, translucent: true}),
+    // Opaque: a translucent primitive turns on Cesium's costly
+    // order-independent transparency pass for every frame.
+    appearance: new C.PerInstanceColorAppearance({flat: true, translucent: false}),
     releaseGeometryInstances: true, allowPicking: false, asynchronous: true,
   }));
 
@@ -112,22 +122,35 @@ export async function createGlobe(container, {topology, countries, territories, 
   // Colours: applied once the primitive is ready, then on every change.
   let colors = {};
   let hovered = null, selected = null, dirty = true;
+  const parsed = new Map();
   const colorFor = code => {
-    const base = C.Color.fromCssColorString(colors[code] || '#2b3b4f');
+    const css = colors[code] || '#2b3b4f';
+    const base = parsed.get(css) || parsed.set(css, C.Color.fromCssColorString(css)).get(css);
     if (code && code === selected) return C.Color.lerp(base, C.Color.WHITE, 0.45, new C.Color());
     if (code && code === hovered) return C.Color.lerp(base, C.Color.WHITE, 0.28, new C.Color());
     return base;
   };
+  // Only countries whose colour changed are rewritten: a hover touches two
+  // countries, not all ~1,400 shapes.
+  const applied = new Map(); // code -> colour last written
+  const attrCache = new Map(); // instance id -> attributes object
   const apply = () => {
     if (!fills.ready) return false;
-    for (const [code, ids] of instanceIds) {
-      const value = C.ColorGeometryInstanceAttribute.toValue(colorFor(code));
-      for (const id of ids) {
-        const attrs = fills.getGeometryInstanceAttributes(id);
+    const codes = new Set([...instanceIds.keys(), ...markers.keys()]);
+    for (const code of codes) {
+      const color = colorFor(code);
+      const key = color.toCssHexString();
+      if (applied.get(code) === key) continue;
+      applied.set(code, key);
+      const value = C.ColorGeometryInstanceAttribute.toValue(color);
+      for (const id of instanceIds.get(code) || []) {
+        let attrs = attrCache.get(id);
+        if (!attrs) { attrs = fills.getGeometryInstanceAttributes(id); if (attrs) attrCache.set(id, attrs); }
         if (attrs) attrs.color = value;
       }
+      const marker = markers.get(code);
+      if (marker) marker.color = color;
     }
-    for (const [code, p] of markers) p.color = colorFor(code);
     dirty = false;
     render();
     return true;
@@ -142,30 +165,34 @@ export async function createGlobe(container, {topology, countries, territories, 
   viewer.camera.setView({destination: home});
   let spinning = !reduced, last = performance.now(), frame;
   const spin = now => {
-    const dt = Math.min((now - last) / 1000, 0.1); last = now;
-    if (spinning && !document.hidden) { viewer.camera.rotate(C.Cartesian3.UNIT_Z, -dt * 2 * Math.PI / 150); render(); }
+    // About 30 frames a second is plenty for a slow spin.
+    if (now - last >= 32) {
+      const dt = Math.min((now - last) / 1000, 0.1); last = now;
+      if (spinning && !document.hidden) { viewer.camera.rotate(C.Cartesian3.UNIT_Z, -dt * 2 * Math.PI / 150); render(); }
+    }
     if (spinning) frame = requestAnimationFrame(spin);
   };
   if (spinning) frame = requestAnimationFrame(spin);
   const stopSpin = () => { spinning = false; cancelAnimationFrame(frame); };
 
   // Picking.
-  let pointerType = 'mouse';
+  let pointerType = 'mouse', flying = false, dragging = false;
   const canvas = viewer.canvas;
-  const onDown = e => { pointerType = e.pointerType || 'mouse'; stopSpin(); };
+  const onDown = e => { pointerType = e.pointerType || 'mouse'; dragging = true; stopSpin(); };
+  const onUp = () => { dragging = false; };
   canvas.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointerup', onUp);
   canvas.addEventListener('wheel', stopSpin, {passive: true});
-  const pickCode = pos => {
+  // One GPU pick gives both the country code and the feature's name.
+  const pickAt = pos => {
     const hit = scene.pick(pos);
-    if (!hit) return null;
-    if (hit.id?.code) return hit.id.code;
-    if (typeof hit.id === 'string') { const code = hit.id.split('|')[0]; return code === '-' ? null : code; }
-    return null;
-  };
-  const featureName = pos => {
-    const hit = scene.pick(pos);
-    if (typeof hit?.id !== 'string') return null;
-    return features[Number(hit.id.split('|')[1])]?.name || null;
+    if (!hit) return {code: null, name: null};
+    if (hit.id?.code) return {code: hit.id.code, name: null};
+    if (typeof hit.id === 'string') {
+      const [code, fi] = hit.id.split('|');
+      return {code: code === '-' ? null : code, name: features[Number(fi)]?.name || null};
+    }
+    return {code: null, name: null};
   };
   const handler = new C.ScreenSpaceEventHandler(canvas);
   let moveFrame = 0, pendingMove = null;
@@ -174,16 +201,17 @@ export async function createGlobe(container, {topology, countries, territories, 
     if (moveFrame) return;
     moveFrame = requestAnimationFrame(() => {
       moveFrame = 0;
-      if (pointerType === 'touch') return;
-      const code = pickCode(pendingMove);
+      // No picking while dragging or flying, when it would cost the most.
+      if (pointerType === 'touch' || dragging || flying) return;
+      const {code, name} = pickAt(pendingMove);
       if (code !== hovered) { hovered = code; repaint(); }
       canvas.style.cursor = code ? 'pointer' : '';
-      onHover(code, pendingMove.x, pendingMove.y, featureName(pendingMove));
+      onHover(code, pendingMove.x, pendingMove.y, name);
     });
   }, C.ScreenSpaceEventType.MOUSE_MOVE);
   handler.setInputAction(click => {
-    const code = pickCode(click.position);
-    onPick(code, click.position.x, click.position.y, pointerType, featureName(click.position));
+    const {code, name} = pickAt(click.position);
+    onPick(code, click.position.x, click.position.y, pointerType, name);
   }, C.ScreenSpaceEventType.LEFT_CLICK);
 
   const lost = e => { e.preventDefault(); container.dispatchEvent(new CustomEvent('globe-lost', {bubbles: true})); };
@@ -218,7 +246,11 @@ export async function createGlobe(container, {topology, countries, territories, 
       if (offsetY) lat = Math.max(-80, lat - offsetY * (height / 111000) / 2.4);
       const destination = C.Cartesian3.fromDegrees(lon, lat, height);
       if (reduced) { viewer.camera.setView({destination}); render(); }
-      else viewer.camera.flyTo({destination, duration: 1.6});
+      else {
+        flying = true;
+        const done = () => { flying = false; };
+        viewer.camera.flyTo({destination, duration: 1.6, complete: done, cancel: done});
+      }
     },
     home() { stopSpin(); if (reduced) { viewer.camera.setView({destination: home}); render(); } else viewer.camera.flyTo({destination: home, duration: 1.4}); },
     stopSpin,
@@ -227,6 +259,7 @@ export async function createGlobe(container, {topology, countries, territories, 
       stopSpin();
       handler.destroy();
       canvas.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('webglcontextlost', lost);
       viewer.destroy();
     },
