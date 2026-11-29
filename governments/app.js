@@ -285,7 +285,7 @@ document.querySelector('#table').addEventListener('click', e => {
 // the country data, instead of one after another.
 const SHAPES = phone ? '/governments/countries-110m.json' : '/flight-path/countries-50m.json';
 let early = Promise.all([
-  import('./globe.js?v=2').then(async m => { await (await import('../aspen/viewer.js?v=10')).loadCesium(); return m; }),
+  import('./globe.js?v=3').then(async m => { await (await import('../aspen/viewer.js?v=10')).loadCesium(); return m; }),
   getJson(SHAPES),
 ]);
 early.catch(() => {});
@@ -295,7 +295,7 @@ async function startGlobe() {
   $('status').hidden = false;
   $('status').textContent = 'Loading the globe…';
   try {
-    const pending = early || Promise.all([import('./globe.js?v=2'), getJson(SHAPES)]);
+    const pending = early || Promise.all([import('./globe.js?v=3'), getJson(SHAPES)]);
     early = null; // a retry fetches afresh
     const [{createGlobe}, topology] = await pending;
     globe = await createGlobe($('cesium'), {

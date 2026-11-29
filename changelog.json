@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.20.2",
+    "date": "2026-11-28",
+    "title": "Smoother hovering on the world governments globe",
+    "bullets": [
+      "Hovering over countries no longer stutters, even when a game or another app is using the graphics card."
+    ]
+  },
+  {
     "version": "1.20.1",
     "date": "2026-11-28",
     "title": "Faster world governments globe",
