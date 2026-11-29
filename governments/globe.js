@@ -27,11 +27,11 @@ export async function createGlobe(container, {topology, countries, territories, 
     sceneModePicker: false, navigationHelpButton: false, homeButton: false, fullscreenButton: false,
     selectionIndicator: false, infoBox: false, skyBox: false, skyAtmosphere: false,
     requestRenderMode: true, maximumRenderTimeChange: Infinity,
-    // Performance: 2x anti-aliasing at most, and no more than 1.5 device
-    // pixels per CSS pixel; flat shapes gain little from more.
-    msaaSamples: phone ? 1 : 2, useBrowserRecommendedResolution: phone,
+    // Performance: draw at CSS pixel size (not device pixels) with 2x
+    // anti-aliasing at most. Flat shapes gain little from more, and when the
+    // GPU is shared (a game running in the background) every pixel counts.
+    msaaSamples: phone ? 1 : 2, useBrowserRecommendedResolution: true,
   });
-  if (!phone) viewer.resolutionScale = Math.min(1, 1.5 / (devicePixelRatio || 1));
   const scene = viewer.scene;
   scene.fxaa = false;
   scene.backgroundColor = C.Color.fromCssColorString(SPACE);
@@ -91,7 +91,8 @@ export async function createGlobe(container, {topology, countries, territories, 
   const fills = scene.primitives.add(new C.Primitive({
     geometryInstances: instances,
     appearance: new C.PerInstanceColorAppearance({flat: true, translucent: false}),
-    releaseGeometryInstances: true, allowPicking: true, asynchronous: true,
+    // No GPU picking: hit tests run on the CPU (see pickAt).
+    releaseGeometryInstances: true, allowPicking: false, asynchronous: true,
   }));
   scene.primitives.add(new C.Primitive({
     geometryInstances: borders,
@@ -183,14 +184,51 @@ export async function createGlobe(container, {topology, countries, territories, 
   canvas.addEventListener('pointerdown', onDown);
   window.addEventListener('pointerup', onUp);
   canvas.addEventListener('wheel', stopSpin, {passive: true});
-  // One GPU pick gives both the country code and the feature's name.
+  // Hit tests on the CPU. scene.pick reads a pixel back from the GPU, which
+  // stalls the page until the GPU is idle: about 180 ms a pick in Chrome on
+  // Windows (ANGLE over Direct3D 11), even on a fast card. Instead: markers by
+  // screen distance, then the point under the cursor on the ellipsoid tested
+  // against the polygons, disputed places first (they are drawn on top).
+  const inRing = (x, y, ring) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const hitList = [];
+  features.forEach((f, fi) => f.polygons.forEach(poly => {
+    let w = 180, so = 90, e = -180, n = -90;
+    for (const [x, y] of poly[0]) { if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > n) n = y; }
+    hitList.push({fi, poly, box: [w, so, e, n], top: disputedCodes.has(f.code)});
+  }));
+  hitList.sort((a, b) => b.top - a.top);
+  const markerList = [...markers].map(([code, p]) => ({code, position: p.position}));
+  const scratch = new C.Cartesian2();
   const pickAt = pos => {
-    const hit = scene.pick(pos);
-    if (!hit) return {code: null, name: null};
-    if (hit.id?.code) return {code: hit.id.code, name: null};
-    if (typeof hit.id === 'string') {
-      const [code, fi] = hit.id.split('|');
-      return {code: code === '-' ? null : code, name: features[Number(fi)]?.name || null};
+    const camera = viewer.camera;
+    const occluder = new C.EllipsoidalOccluder(C.Ellipsoid.WGS84, camera.positionWC);
+    const reach = phone ? 14 : 9;
+    let best = null, bestD = reach * reach;
+    for (const m of markerList) {
+      if (!occluder.isPointVisible(m.position)) continue;
+      const w = scene.cartesianToCanvasCoordinates(m.position, scratch);
+      if (!w) continue;
+      const d = (w.x - pos.x) ** 2 + (w.y - pos.y) ** 2;
+      if (d < bestD) { bestD = d; best = m.code; }
+    }
+    if (best) return {code: best, name: null};
+    const at = camera.pickEllipsoid(pos, C.Ellipsoid.WGS84);
+    if (!at) return {code: null, name: null};
+    const carto = C.Cartographic.fromCartesian(at);
+    const x = C.Math.toDegrees(carto.longitude), y = C.Math.toDegrees(carto.latitude);
+    for (const {fi, poly, box} of hitList) {
+      if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue;
+      if (!inRing(x, y, poly[0])) continue;
+      if (poly.slice(1).some(h => inRing(x, y, h))) continue;
+      const f = features[fi];
+      return {code: f.code || null, name: f.name || null};
     }
     return {code: null, name: null};
   };
