@@ -1,13 +1,15 @@
 // Rackwright's data and every change to it. No DOM here, so it can be tested
 // with node --test.
 //
-// A rack: { id, name, units, depth, devices: [device] }
+// A rack: { id, name, units, depth, width, devices: [device] }
+//   width is the rail standard in inches: 19 (full size) or 10 (mini rack).
 // A device: { id, kind, name, u, size, watts, depth, rear, capacity? }
 //   u is the LOWEST unit the device fills, counted from the bottom like the
 //   numbers printed on real rack rails. It fills u .. u + size - 1.
 // The saved document: { v: 1, current: rackId, racks: [rack] }
 
-export const HEIGHTS = [6, 9, 12, 15, 18, 22, 24, 42];
+export const HEIGHTS = [4, 6, 8, 9, 10, 12, 15, 18, 22, 24, 42];
+export const WIDTHS = [19, 10];
 export const MAX_UNITS = 48;
 
 export const PRESETS = [
@@ -22,6 +24,9 @@ export const PRESETS = [
   { kind: "pdu", name: "PDU, 1U", size: 1, watts: 0, depth: 150, rear: "8x C13" },
   { kind: "ups", name: "UPS, 2U", size: 2, watts: 0, depth: 480, rear: "6x C13", capacity: 900 },
   { kind: "blank", name: "Blank panel", size: 1, watts: 0, depth: 20, rear: "" },
+  { kind: "switch", name: "Switch, 8 port", size: 1, watts: 12, depth: 150, rear: "Power" },
+  { kind: "pi", name: "Raspberry Pi mount, 1U", size: 1, watts: 20, depth: 120, rear: "USB-C power" },
+  { kind: "shelf", name: "Mini PC shelf, 2U", size: 2, watts: 60, depth: 200, rear: "" },
 ];
 
 export function uid() {
@@ -34,8 +39,14 @@ const clampInt = (n, lo, hi, fallback) => {
 };
 const cleanText = (s, max = 80) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
-export function newRack(name = "My rack", units = 12, depth = 600) {
-  return { id: uid(), name: cleanText(name) || "My rack", units: clampInt(units, 1, MAX_UNITS, 12), depth: clampInt(depth, 100, 1500, 600), devices: [] };
+const cleanWidth = (w, fallback = 19) => (Number(w) === 10 ? 10 : Number(w) === 19 ? 19 : fallback);
+
+export function newRack(name = "My rack", units = 12, depth = 600, width = 19) {
+  return {
+    id: uid(), name: cleanText(name) || "My rack",
+    units: clampInt(units, 1, MAX_UNITS, 12), depth: clampInt(depth, 100, 1500, 600),
+    width: cleanWidth(width), devices: [],
+  };
 }
 
 export function makeDevice(preset, u) {
@@ -117,10 +128,10 @@ export function removeDevice(rack, id) {
 }
 
 // Change the frame. Refused if a device would hang off the top.
-export function resizeRack(rack, units, depth) {
+export function resizeRack(rack, units, depth, width) {
   const n = clampInt(units, 1, MAX_UNITS, rack.units);
   if (rack.devices.some((d) => d.u + d.size - 1 > n)) return null;
-  return { ...rack, units: n, depth: clampInt(depth, 100, 1500, rack.depth) };
+  return { ...rack, units: n, depth: clampInt(depth, 100, 1500, rack.depth), width: cleanWidth(width, rack.width || 19) };
 }
 
 export function summary(rack) {
@@ -157,6 +168,22 @@ export function exampleRack() {
   return rack;
 }
 
+// A 10-inch desktop mini rack, the usual homelab starting point.
+export function exampleMiniRack() {
+  let rack = newRack("Mini rack", 8, 250, 10);
+  const put = (kind, name, u, extra = {}) => {
+    const p = { ...PRESETS.find((x) => x.kind === kind), ...extra, name };
+    rack = { ...rack, devices: [...rack.devices, makeDevice(p, u)] };
+  };
+  put("patch", "Patch panel, 12 port", 8, { depth: 40 });
+  put("switch", "Switch, 8 port", 7, { depth: 150, watts: 12 });
+  put("router", "Router, 4 port", 6, { depth: 140, watts: 10 });
+  put("pi", "Raspberry Pi mount, 1U", 5);
+  put("shelf", "Mini PC shelf, 2U", 3, { size: 2, depth: 200, watts: 60 });
+  put("pdu", "Power strip, 4 outlet", 1, { depth: 60, rear: "Power in" });
+  return rack;
+}
+
 export function emptyState() {
   return { v: 1, current: null, racks: [] };
 }
@@ -167,7 +194,7 @@ export function sanitize(raw) {
   const out = emptyState();
   const racks = Array.isArray(raw?.racks) ? raw.racks : raw && Array.isArray(raw.devices) ? [raw] : [];
   for (const r of racks.slice(0, 50)) {
-    let rack = newRack(r?.name, r?.units, r?.depth);
+    let rack = newRack(r?.name, r?.units, r?.depth, r?.width);
     if (typeof r?.id === "string" && /^[a-z0-9]{1,16}$/i.test(r.id)) rack.id = r.id;
     for (const d of Array.isArray(r?.devices) ? r.devices.slice(0, 200) : []) {
       const dev = makeDevice(d || {}, clampInt(d?.u, 1, MAX_UNITS, 1));

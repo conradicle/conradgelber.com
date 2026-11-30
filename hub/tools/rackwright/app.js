@@ -3,14 +3,19 @@
 // through the hub's storage API (one document, "state").
 
 import { toolStore } from "/hub/lib/store.js";
-import * as M from "./model.js?v=1";
+import * as M from "./model.js?v=2";
 
 const store = toolStore("rackwright");
 const KEY = "state";
 const LOCAL_KEY = "rackwright-state";
 
 let state = M.emptyState();
-const ui = { selected: null, target: null, face: "front", startChoice: null, confirmDelete: false };
+const OPTS3D = { labels: true, pullOut: true, airflow: false, dims: false, sidePanels: false };
+const ui = { selected: null, target: null, face: "front", startChoice: null, confirmDelete: false, opts3d: { ...OPTS3D } };
+try {
+  const saved = JSON.parse(localStorage.getItem("rackwright-3d") || "null");
+  if (saved) for (const k of Object.keys(OPTS3D)) if (typeof saved[k] === "boolean") ui.opts3d[k] = saved[k];
+} catch { /* defaults */ }
 let saveTimer = null;
 let drag = null; // { kind: "device", id, size } or { kind: "preset", index, size }
 
@@ -91,24 +96,25 @@ function showStart(show) {
 
 function renderStart() {
   $("opt-example").setAttribute("aria-pressed", String(ui.startChoice === "example"));
+  $("opt-mini").setAttribute("aria-pressed", String(ui.startChoice === "mini"));
   $("opt-empty").setAttribute("aria-pressed", String(ui.startChoice === "empty"));
   $("empty-form").hidden = ui.startChoice !== "empty";
   const go = $("start-go");
   go.disabled = !ui.startChoice;
-  go.textContent = ui.startChoice === "empty" ? "Create frame" : ui.startChoice === "example" ? "Open example" : "Choose an option";
+  go.textContent = ui.startChoice === "empty" ? "Create frame" : ui.startChoice ? "Open example" : "Choose an option";
 }
 
 function createFromStart() {
-  const r = ui.startChoice === "example"
-    ? M.exampleRack()
-    : M.newRack($("new-name").value, $("new-units").value, $("new-depth").value);
+  const r = ui.startChoice === "example" ? M.exampleRack()
+    : ui.startChoice === "mini" ? M.exampleMiniRack()
+    : M.newRack($("new-name").value, $("new-units").value, $("new-depth").value, $("new-width").value);
   state = { ...state, racks: [...state.racks, r], current: r.id };
   ui.selected = null;
   ui.target = null;
   showStart(false);
   save();
   render();
-  status(ui.startChoice === "example" ? "Example loaded" : `Created ${r.units}U frame`);
+  status(ui.startChoice === "empty" ? `Created ${r.units}U frame` : "Example loaded");
 }
 
 // ---------- drawing ----------
@@ -141,10 +147,12 @@ function renderRack() {
   const host = $("rack");
   host.classList.toggle("rw-rear", ui.face === "rear");
   $("rack-h").textContent = r.name;
-  $("rack-meta").textContent = `${r.units}U frame · ${r.depth} mm deep`;
+  $("rack-meta").textContent = `${r.width || 19}-inch · ${r.units}U · ${r.depth} mm deep`;
+  $("view2d").classList.toggle("rw-rack-10", r.width === 10);
   for (const f of ["3d", "front", "rear"]) $(`face-${f}`).setAttribute("aria-pressed", String(ui.face === f));
   const is3d = ui.face === "3d";
   $("view3d").hidden = !is3d;
+  $("bar3d").hidden = !is3d;
   $("hint3d").hidden = !is3d;
   $("view2d").hidden = is3d;
   $("hint2d").hidden = is3d;
@@ -243,6 +251,7 @@ function renderFrame() {
   const keep = document.activeElement;
   if ($("f-name") !== keep) $("f-name").value = r.name;
   if ($("f-depth") !== keep) $("f-depth").value = r.depth;
+  $("f-width").value = String(r.width || 19);
   const units = $("f-units");
   const heights = [...new Set([...M.HEIGHTS, r.units])].sort((a, b) => a - b);
   units.replaceChildren(...heights.map((h) => el("option", { value: h }, `${h}U`)));
@@ -281,6 +290,9 @@ function palette() {
   return {
     frame: v("--rule", "#526267"),
     tick: v("--ink-soft", "#b6c5cc"),
+    inkSoft: v("--ink-soft", "#b6c5cc"),
+    paper: v("--paper", "#05090d"),
+    tray: v("--rule", "#526267"),
     device: v("--surface", "#0c141c"),
     face: v("--surface-elevated", "#131f2a"),
     edge: v("--ink-soft", "#b6c5cc"),
@@ -295,10 +307,11 @@ async function show3d() {
   if (!scene3d) {
     if (!scene3dLoading) {
       box.append(el("p", { class: "rw-3d-msg", id: "msg3d" }, "Loading 3D view\u2026"));
-      scene3dLoading = import("./scene.js?v=1")
+      scene3dLoading = import("./scene.js?v=2")
         .then((mod) => mod.createRackScene({
           canvas: $("rack-canvas"),
           onSelect: (id) => { ui.selected = id; ui.target = null; render(); },
+          onHover: showTip,
         }))
         .catch(() => null);
     }
@@ -312,7 +325,37 @@ async function show3d() {
   }
   if (ui.face !== "3d" || !rack()) return;
   scene3d.start();
-  scene3d.update(rack(), ui.selected, palette());
+  scene3d.update(rack(), ui.selected, palette(), { ...ui.opts3d });
+  renderBar3d();
+}
+
+// What the pointer is over in 3D: name, position, size, power, depth.
+function showTip(info) {
+  const tip = $("tip3d");
+  const r = rack();
+  const d = info && r?.devices.find((x) => x.id === info.id);
+  if (!d) { tip.hidden = true; return; }
+  const bits = [`${uRange(d)} · ${d.size}U`, `${d.depth} mm deep`];
+  if (d.watts) bits.push(`${d.watts} W`);
+  tip.replaceChildren(
+    el("strong", {}, d.name),
+    el("span", {}, bits.join(" · ")),
+    ...(d.depth > r.depth ? [el("div", { class: "rw-tip-warn" }, `! ${d.depth - r.depth} mm deeper than the frame`)] : []),
+  );
+  const box = $("view3d");
+  tip.hidden = false;
+  tip.style.left = `${Math.min(info.x, box.clientWidth - 250)}px`;
+  tip.style.top = `${Math.min(info.y, box.clientHeight - 80)}px`;
+}
+
+function renderBar3d() {
+  for (const b of document.querySelectorAll("#bar3d [data-opt]")) b.setAttribute("aria-pressed", String(!!ui.opts3d[b.dataset.opt]));
+  const view = scene3d?.view || "iso";
+  for (const b of document.querySelectorAll("#bar3d [data-cam]")) b.setAttribute("aria-pressed", String(b.dataset.cam === view));
+}
+
+function saveOpts3d() {
+  try { localStorage.setItem("rackwright-3d", JSON.stringify(ui.opts3d)); } catch { /* private mode */ }
 }
 
 // ---------- actions ----------
@@ -473,6 +516,11 @@ function wire() {
   $("new-units").value = "12";
 
   $("opt-example").addEventListener("click", () => { ui.startChoice = "example"; renderStart(); });
+  $("opt-mini").addEventListener("click", () => { ui.startChoice = "mini"; renderStart(); });
+  $("new-width").addEventListener("change", (e) => {
+    if (e.target.value === "10") { $("new-units").value = "8"; $("new-depth").value = "250"; }
+    else { $("new-units").value = "12"; $("new-depth").value = "600"; }
+  });
   $("opt-empty").addEventListener("click", () => { ui.startChoice = "empty"; renderStart(); });
   $("start-go").addEventListener("click", createFromStart);
   $("empty-form").addEventListener("submit", (e) => { e.preventDefault(); createFromStart(); });
@@ -487,7 +535,12 @@ function wire() {
   });
 
   $("face-3d").addEventListener("click", () => { ui.face = "3d"; render(); });
-  $("reset-view").addEventListener("click", () => { if (scene3d) { scene3d.resetView(); show3d(); } });
+  for (const b of document.querySelectorAll("#bar3d [data-cam]")) {
+    b.addEventListener("click", () => { if (scene3d) { scene3d.setView(b.dataset.cam); renderBar3d(); } });
+  }
+  for (const b of document.querySelectorAll("#bar3d [data-opt]")) {
+    b.addEventListener("click", () => { ui.opts3d[b.dataset.opt] = !ui.opts3d[b.dataset.opt]; saveOpts3d(); show3d(); });
+  }
   $("face-front").addEventListener("click", () => { ui.face = "front"; render(); });
   $("face-rear").addEventListener("click", () => { ui.face = "rear"; render(); });
 
@@ -513,11 +566,12 @@ function wire() {
   $("frame-form").addEventListener("submit", (e) => e.preventDefault());
   $("f-name").addEventListener("change", (e) => commit({ ...rack(), name: e.target.value.trim().slice(0, 80) || rack().name }));
   const resize = () => {
-    const next = M.resizeRack(rack(), $("f-units").value, $("f-depth").value);
+    const next = M.resizeRack(rack(), $("f-units").value, $("f-depth").value, $("f-width").value);
     if (!commit(next)) { status("Some devices sit above that height. Move them down first."); renderFrame(); }
   };
   $("f-units").addEventListener("change", resize);
   $("f-depth").addEventListener("change", resize);
+  $("f-width").addEventListener("change", resize);
 
   $("delete-rack").addEventListener("click", () => {
     if (!ui.confirmDelete) { ui.confirmDelete = true; renderFrame(); return; }
