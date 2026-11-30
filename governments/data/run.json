@@ -1,6 +1,6 @@
 {
- "date": "2026-11-29",
- "seconds": 421,
+ "date": "2026-11-30",
+ "seconds": 464,
  "counts": {
   "countries": 200,
   "hos": 200,
@@ -8,11 +8,11 @@
   "party": 146,
   "capital": 200,
   "court": 137,
-  "constitution": 97,
+  "constitution": 98,
   "legislature": 200,
   "seats": 200,
-  "partyBreakdown": 124,
-  "nextElection": 185,
+  "partyBreakdown": 123,
+  "nextElection": 186,
   "roster": 9,
   "flag": 200,
   "howChosen": 112
