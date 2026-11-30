@@ -198,9 +198,17 @@
 .rw-glossary dd{margin:0;font-size:13px;line-height:18px}
 .rw-intro{margin-top:6px;max-width:56ch}
 .rw-about{margin:0;color:var(--ink);font-size:14px;line-height:20px}
-.rw-lib-item{flex-wrap:wrap}
-.rw-page:not(.rw-simple) .rw-lib-about{display:none}
-.rw-lib-about{flex-basis:100%;text-align:left;color:var(--ink-soft);font-weight:400;font-size:12px;line-height:16px}
+.rw-lib-group{border:1px solid var(--mr-border);border-radius:var(--mr-radius);background:var(--mr-surface)}
+.rw-lib-group summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;padding:6px 10px;cursor:pointer;color:var(--mr-strong);font:500 13.5px/18px var(--mr-font);list-style:none}
+.rw-lib-group summary::-webkit-details-marker{display:none}
+.rw-lib-group summary::before{content:"\25B8";color:var(--mr-text);font-size:11px;margin-right:2px;transition:transform .15s}
+.rw-lib-group[open] summary::before{transform:rotate(90deg)}
+.rw-lib-group summary span{flex:1}
+.rw-lib-group summary small{color:var(--mr-text);font-size:12px}
+.rw-lib-list{list-style:none;margin:0;padding:0 6px 6px;display:flex;flex-direction:column;gap:4px}
+.rw-lib-list .rw-lib-item{background:var(--paper)}
+.rw-lib-info{margin:0;min-height:48px;color:var(--ink-soft);font-size:12.5px;line-height:17px}
+@media (prefers-reduced-motion:reduce){.rw-lib-group summary::before{transition:none}}
 
 /* Summary */
 .rw-meter{height:6px;background:var(--mr-surface);border:1px solid var(--mr-border);border-radius:3px;overflow:hidden}
