@@ -8,6 +8,13 @@
       "route": "/hub/tools/daily-tasks/"
     },
     {
+      "id": "rackwright",
+      "name": "Rackwright",
+      "description": "Plan a server rack unit by unit, with power and depth checks.",
+      "icon": "/hub/tools/rackwright/icon.svg",
+      "route": "/hub/tools/rackwright/"
+    },
+    {
       "id": "hurricanes",
       "name": "Miami hurricane replay",
       "description": "Replay Atlantic hurricane tracks on a 3D globe with Miami at the center.",
