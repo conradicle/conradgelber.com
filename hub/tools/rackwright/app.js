@@ -140,16 +140,36 @@ function renderTop() {
   if (state.current) pick.value = state.current;
 }
 
+const LIB_GROUPS = [
+  { name: "Networking", test: (p) => ["patch", "brush", "switch", "router"].includes(p.kind) },
+  { name: "Computers and storage", test: (p) => ["server", "nas", "pi"].includes(p.kind) || /mini pc/i.test(p.name) },
+  { name: "Power", test: (p) => ["pdu", "ups"].includes(p.kind) },
+  { name: "Shelves and covers", test: () => true },
+];
+
 function renderLibrary() {
-  $("library").replaceChildren(...M.PRESETS.map((p, i) => el("li", {},
-    el("button", {
-      type: "button", class: "rw-lib-item", draggable: "true",
-      "aria-label": `Add ${p.name}, ${p.size}U`,
-      onclick: () => addPreset(p),
-      ondragstart: (e) => startDrag(e, { kind: "preset", index: i, size: p.size }),
-      ondragend: endDrag,
-    }, el("span", {}, p.name), el("small", {}, `${p.size}U${p.watts ? ` · ${p.watts} W` : ""}`),
-    el("span", { class: "rw-lib-about" }, firstSentence(M.about(p.kind)))))));
+  const left = M.PRESETS.map((p, i) => ({ p, i }));
+  const info = $("lib-info");
+  const tell = (p) => { info.textContent = p ? `${p.name}: ${M.about(p.kind)}` : "Point at a device to see what it does."; };
+  tell(null);
+  $("library").replaceChildren(...LIB_GROUPS.map((g, gi) => {
+    const items = left.filter(({ p }) => g.test(p));
+    for (const it of items) left.splice(left.indexOf(it), 1);
+    const det = el("details", { class: "rw-lib-group" },
+      el("summary", {}, el("span", {}, g.name), el("small", {}, String(items.length))),
+      el("ul", { class: "rw-lib-list" }, ...items.map(({ p, i }) => el("li", {},
+        el("button", {
+          type: "button", class: "rw-lib-item", draggable: "true",
+          title: firstSentence(M.about(p.kind)),
+          "aria-label": `Add ${p.name}, ${p.size}U. ${firstSentence(M.about(p.kind))}`,
+          onclick: () => addPreset(p),
+          onmouseenter: () => tell(p), onfocus: () => tell(p),
+          ondragstart: (e) => startDrag(e, { kind: "preset", index: i, size: p.size }),
+          ondragend: endDrag,
+        }, el("span", {}, p.name), el("small", {}, `${p.size}U${p.watts ? ` · ${p.watts} W` : ""}`))))));
+    if (gi === 0) det.open = true;
+    return el("li", {}, det);
+  }));
 }
 
 const firstSentence = (t) => t.split(/(?<=\.)\s/)[0];
