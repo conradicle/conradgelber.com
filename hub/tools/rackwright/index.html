@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rackwright &middot; Hub</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#111416">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-500.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/js/theme-preference.js?v=2"></script>
+<link rel="stylesheet" href="/style.css?v=16">
+<link rel="stylesheet" href="/hub/hub.css?v=1">
+<link rel="stylesheet" href="/hub/tools/rackwright/rack.css?v=1">
+<script type="module" src="/hub/tools/rackwright/app.js?v=1"></script>
+</head>
+<body class="rw-page">
+<a class="skip" href="#main">Skip to main content</a>
+<div class="rw-shell">
+
+  <header class="mast-sub hub-bar rw-bar">
+    <p class="site-name"><a href="/hub/">Hub</a></p>
+    <form method="post" action="/logout"><button type="submit" class="hub-quiet">Log out</button></form>
+  </header>
+
+  <main id="main" class="rw">
+    <div class="rw-top">
+      <div class="rw-brand"><i aria-hidden="true"></i><h1>Rackwright</h1></div>
+      <div class="rw-top-controls">
+        <label for="rack-pick" class="visually-hidden">Rack</label>
+        <select id="rack-pick" class="rw-select" hidden></select>
+        <button type="button" class="rw-btn rw-btn-secondary" id="new-rack">New rack</button>
+      </div>
+      <p class="rw-status" id="status" role="status" aria-live="polite">Loading&hellip;</p>
+      <div class="rw-top-controls">
+        <button type="button" class="rw-btn rw-btn-ghost" id="export">Export</button>
+        <label for="import-file" class="rw-btn rw-btn-ghost rw-file">Import</label>
+        <input type="file" id="import-file" accept=".json,application/json" class="visually-hidden">
+      </div>
+    </div>
+
+    <section class="rw-panel rw-start" id="start" aria-labelledby="start-h" hidden>
+      <div>
+        <p class="rw-eyebrow">New build</p>
+        <h2 id="start-h" class="rw-h2">Build your rack</h2>
+      </div>
+      <div class="rw-start-options">
+        <button type="button" class="rw-option" id="opt-example" aria-pressed="false">
+          <strong>Load example</strong>
+          <span>12U home lab: patch panel, switch, firewall, a 2U server, a NAS and a UPS.</span>
+        </button>
+        <button type="button" class="rw-option" id="opt-empty" aria-pressed="false">
+          <strong>Start empty</strong>
+          <span>A blank frame. Choose its height and depth, then add devices.</span>
+        </button>
+      </div>
+      <form class="rw-form-row" id="empty-form" hidden>
+        <div class="rw-field">
+          <label for="new-name">Name</label>
+          <input id="new-name" class="rw-input" maxlength="80" value="My rack" autocomplete="off">
+        </div>
+        <div class="rw-field">
+          <label for="new-units">Height</label>
+          <select id="new-units" class="rw-select"></select>
+        </div>
+        <div class="rw-field">
+          <label for="new-depth">Depth</label>
+          <input id="new-depth" class="rw-input rw-num" type="number" min="100" max="1500" step="10" value="600" inputmode="numeric">
+          <span class="rw-hint">mm, front rail to rear</span>
+        </div>
+      </form>
+      <div class="rw-row">
+        <button type="button" class="rw-btn rw-btn-primary" id="start-go" disabled>Choose an option</button>
+        <button type="button" class="rw-btn rw-btn-ghost" id="start-cancel" hidden>Cancel</button>
+      </div>
+    </section>
+
+    <div class="rw-grid" id="workspace" hidden>
+      <aside class="rw-col" aria-label="Add devices">
+        <section class="rw-panel" aria-labelledby="lib-h">
+          <div>
+            <p class="rw-eyebrow">Add devices</p>
+            <h2 id="lib-h" class="rw-h2">Library</h2>
+          </div>
+          <p class="rw-hint" id="lib-hint">Click to add at the top free slot. Click an empty slot first to choose the spot, or drag a device onto the rack.</p>
+          <ul class="rw-library" id="library"></ul>
+        </section>
+        <section class="rw-panel" aria-labelledby="custom-h">
+          <h2 id="custom-h" class="rw-h2">Custom device</h2>
+          <form class="rw-custom" id="custom-form">
+            <div class="rw-field rw-span">
+              <label for="c-name">Name</label>
+              <input id="c-name" class="rw-input" maxlength="80" placeholder="e.g. Mini PC shelf" autocomplete="off" required>
+            </div>
+            <div class="rw-field">
+              <label for="c-size">Height</label>
+              <select id="c-size" class="rw-select"></select>
+            </div>
+            <div class="rw-field">
+              <label for="c-watts">Power</label>
+              <input id="c-watts" class="rw-input rw-num" type="number" min="0" max="20000" value="0" inputmode="numeric">
+              <span class="rw-hint">W</span>
+            </div>
+            <div class="rw-field">
+              <label for="c-depth">Depth</label>
+              <input id="c-depth" class="rw-input rw-num" type="number" min="0" max="1500" value="300" inputmode="numeric">
+              <span class="rw-hint">mm</span>
+            </div>
+            <div class="rw-field rw-end">
+              <button type="submit" class="rw-btn rw-btn-secondary">Add device</button>
+            </div>
+          </form>
+        </section>
+      </aside>
+
+      <section class="rw-center" aria-labelledby="rack-h">
+        <div class="rw-rack-head">
+          <div>
+            <p class="rw-eyebrow" id="rack-meta"></p>
+            <h2 id="rack-h" class="rw-h2"></h2>
+          </div>
+          <div class="rw-seg" role="group" aria-label="Rack face">
+            <button type="button" id="face-front" aria-pressed="true">Front</button>
+            <button type="button" id="face-rear" aria-pressed="false">Rear</button>
+          </div>
+        </div>
+        <div class="rw-rack-scroll">
+          <div class="rw-rack" id="rack"></div>
+        </div>
+        <p class="rw-hint rw-keys">Select a device, then use the up and down arrow keys to move it, or Delete to remove it. Drag to move it anywhere.</p>
+      </section>
+
+      <aside class="rw-col" aria-label="Details">
+        <section class="rw-panel" id="props" aria-labelledby="props-h">
+          <div>
+            <p class="rw-eyebrow">Selected</p>
+            <h2 id="props-h" class="rw-h2">Nothing selected</h2>
+          </div>
+          <p class="rw-hint" id="props-empty">Click a device in the rack to edit it.</p>
+          <form class="rw-custom" id="props-form" hidden>
+            <div class="rw-field rw-span">
+              <label for="p-name">Name</label>
+              <input id="p-name" class="rw-input" maxlength="80" autocomplete="off">
+            </div>
+            <div class="rw-field rw-span">
+              <label for="p-rear">Rear label</label>
+              <input id="p-rear" class="rw-input" maxlength="80" placeholder="Ports or power on the back" autocomplete="off">
+            </div>
+            <div class="rw-field">
+              <label for="p-size">Height</label>
+              <select id="p-size" class="rw-select"></select>
+            </div>
+            <div class="rw-field">
+              <label for="p-watts">Power</label>
+              <input id="p-watts" class="rw-input rw-num" type="number" min="0" max="20000" inputmode="numeric">
+              <span class="rw-hint">W</span>
+            </div>
+            <div class="rw-field">
+              <label for="p-depth">Depth</label>
+              <input id="p-depth" class="rw-input rw-num" type="number" min="0" max="1500" inputmode="numeric">
+              <span class="rw-hint">mm</span>
+            </div>
+            <div class="rw-field" id="p-capacity-field" hidden>
+              <label for="p-capacity">UPS output</label>
+              <input id="p-capacity" class="rw-input rw-num" type="number" min="0" max="100000" inputmode="numeric">
+              <span class="rw-hint">W</span>
+            </div>
+          </form>
+          <div class="rw-row" id="props-actions" hidden>
+            <button type="button" class="rw-btn rw-btn-secondary" id="move-up">Move up</button>
+            <button type="button" class="rw-btn rw-btn-secondary" id="move-down">Move down</button>
+            <button type="button" class="rw-btn rw-btn-ghost" id="remove">Remove</button>
+          </div>
+        </section>
+
+        <section class="rw-panel" aria-labelledby="sum-h">
+          <h2 id="sum-h" class="rw-h2">Summary</h2>
+          <div class="rw-meter" aria-hidden="true"><span id="meter-fill"></span></div>
+          <dl class="rw-sum" id="summary"></dl>
+          <ul class="rw-warnings" id="warnings"></ul>
+        </section>
+
+        <section class="rw-panel" aria-labelledby="frame-h">
+          <h2 id="frame-h" class="rw-h2">Frame</h2>
+          <form class="rw-custom" id="frame-form">
+            <div class="rw-field rw-span">
+              <label for="f-name">Name</label>
+              <input id="f-name" class="rw-input" maxlength="80" autocomplete="off">
+            </div>
+            <div class="rw-field">
+              <label for="f-units">Height</label>
+              <select id="f-units" class="rw-select"></select>
+            </div>
+            <div class="rw-field">
+              <label for="f-depth">Depth</label>
+              <input id="f-depth" class="rw-input rw-num" type="number" min="100" max="1500" step="10" inputmode="numeric">
+              <span class="rw-hint">mm</span>
+            </div>
+          </form>
+          <div class="rw-row">
+            <button type="button" class="rw-btn rw-btn-ghost" id="delete-rack">Delete rack</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+</div>
+</body>
+</html>
