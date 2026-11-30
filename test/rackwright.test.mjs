@@ -68,3 +68,14 @@ test("sanitize drops junk and overlapping devices", () => {
   assert.deepEqual(out.racks[0].devices.map((d) => d.id), ["d1"]);
   assert.deepEqual(M.sanitize("nonsense"), M.emptyState());
 });
+
+test("racks are 19-inch unless set to 10-inch", () => {
+  assert.equal(M.newRack().width, 19);
+  assert.equal(M.newRack("m", 8, 250, 10).width, 10);
+  assert.equal(M.newRack("m", 8, 250, 23).width, 19);
+  assert.equal(M.resizeRack(M.newRack(), 12, 600, 10).width, 10);
+  assert.equal(M.sanitize({ racks: [{ units: 6 }] }).racks[0].width, 19);
+  const mini = M.exampleMiniRack();
+  assert.equal(mini.width, 10);
+  assert.equal(M.summary(mini).used, 7);
+});

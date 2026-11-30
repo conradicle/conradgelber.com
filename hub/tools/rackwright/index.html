@@ -13,8 +13,8 @@
 <script src="/js/theme-preference.js?v=2"></script>
 <link rel="stylesheet" href="/style.css?v=16">
 <link rel="stylesheet" href="/hub/hub.css?v=1">
-<link rel="stylesheet" href="/hub/tools/rackwright/rack.css?v=2">
-<script type="module" src="/hub/tools/rackwright/app.js?v=2"></script>
+<link rel="stylesheet" href="/hub/tools/rackwright/rack.css?v=3">
+<script type="module" src="/hub/tools/rackwright/app.js?v=4"></script>
 </head>
 <body class="rw-page">
 <a class="skip" href="#main">Skip to main content</a>
@@ -48,8 +48,12 @@
       </div>
       <div class="rw-start-options">
         <button type="button" class="rw-option" id="opt-example" aria-pressed="false">
-          <strong>Load example</strong>
-          <span>12U home lab: patch panel, switch, firewall, a 2U server, a NAS and a UPS.</span>
+          <strong>19-inch home lab</strong>
+          <span>12U: patch panel, switch, firewall, a 2U server, a NAS and a UPS.</span>
+        </button>
+        <button type="button" class="rw-option" id="opt-mini" aria-pressed="false">
+          <strong>10-inch mini rack</strong>
+          <span>8U desktop rack: switch, router, Raspberry Pis, mini PCs and a power strip.</span>
         </button>
         <button type="button" class="rw-option" id="opt-empty" aria-pressed="false">
           <strong>Start empty</strong>
@@ -60,6 +64,13 @@
         <div class="rw-field">
           <label for="new-name">Name</label>
           <input id="new-name" class="rw-input" maxlength="80" value="My rack" autocomplete="off">
+        </div>
+        <div class="rw-field">
+          <label for="new-width">Width</label>
+          <select id="new-width" class="rw-select">
+            <option value="19">19-inch</option>
+            <option value="10">10-inch mini</option>
+          </select>
         </div>
         <div class="rw-field">
           <label for="new-units">Height</label>
@@ -127,11 +138,27 @@
             <button type="button" id="face-rear" aria-pressed="false">Rear</button>
           </div>
         </div>
+        <div class="rw-3d-bar" id="bar3d" hidden>
+          <div class="rw-seg rw-seg-sm" role="group" aria-label="Camera">
+            <button type="button" data-cam="iso" aria-pressed="true">3/4</button>
+            <button type="button" data-cam="front" aria-pressed="false">Front</button>
+            <button type="button" data-cam="rear" aria-pressed="false">Rear</button>
+            <button type="button" data-cam="side" aria-pressed="false">Side</button>
+            <button type="button" data-cam="top" aria-pressed="false">Top</button>
+          </div>
+          <div class="rw-toggles" role="group" aria-label="Show in 3D">
+            <button type="button" data-opt="labels" aria-pressed="true">Labels</button>
+            <button type="button" data-opt="pullOut" aria-pressed="true">Slide out selected</button>
+            <button type="button" data-opt="airflow" aria-pressed="false">Airflow</button>
+            <button type="button" data-opt="dims" aria-pressed="false">Dimensions</button>
+            <button type="button" data-opt="sidePanels" aria-pressed="false">Side panels</button>
+          </div>
+        </div>
         <div class="rw-3d" id="view3d" hidden>
           <canvas id="rack-canvas" aria-label="3D view of the rack. Click a device to select it."></canvas>
-          <button type="button" class="rw-btn rw-btn-secondary rw-3d-reset" id="reset-view">Reset view</button>
+          <div class="rw-tip" id="tip3d" hidden></div>
         </div>
-        <p class="rw-hint rw-keys" id="hint3d" hidden>Drag to orbit, scroll to zoom, right-drag to pan. Click a device to select it.</p>
+        <p class="rw-hint rw-keys" id="hint3d" hidden>Drag to orbit, scroll to zoom, right-drag to pan. Click a device to select it, then use the arrow keys to move it.</p>
         <div class="rw-rack-scroll" id="view2d">
           <div class="rw-rack" id="rack"></div>
         </div>
@@ -194,6 +221,13 @@
             <div class="rw-field rw-span">
               <label for="f-name">Name</label>
               <input id="f-name" class="rw-input" maxlength="80" autocomplete="off">
+            </div>
+            <div class="rw-field">
+              <label for="f-width">Width</label>
+              <select id="f-width" class="rw-select">
+                <option value="19">19-inch</option>
+                <option value="10">10-inch mini</option>
+              </select>
             </div>
             <div class="rw-field">
               <label for="f-units">Height</label>
