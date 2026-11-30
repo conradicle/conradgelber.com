@@ -29,6 +29,26 @@ export const PRESETS = [
   { kind: "shelf", name: "Mini PC shelf, 2U", size: 2, watts: 60, depth: 200, rear: "" },
 ];
 
+// What each kind of device is for, in plain words, for people new to racks.
+export const ABOUT = {
+  patch: "A row of network jacks. Cables from around the house plug into the back, and short cables on the front go to your switch. Keeps wiring tidy.",
+  brush: "A panel with bristles that cables pass through. Hides messy cables.",
+  switch: "Connects your wired devices, like computers, servers and Wi-Fi access points, so they can talk to each other and the internet.",
+  router: "Connects your home network to the internet and directs traffic. A firewall also blocks unwanted traffic.",
+  server: "A computer built to run all day, for things like a media server, backups or websites. 1U is thin; 2U fits more drives.",
+  nas: "Network storage: a box of hard drives that every device in your home can save files to.",
+  shelf: "A flat tray for gear that isn't rack-shaped, like mini PCs or a modem.",
+  pdu: "A power strip made for racks. Everything in the rack plugs into it.",
+  ups: "A battery backup. Keeps your gear running for a few minutes if the power goes out.",
+  blank: "A plain cover for an empty slot. Keeps the front neat and the air flowing the right way.",
+  pi: "Holds several Raspberry Pis, tiny low-cost computers people use for small home projects.",
+  custom: "A device you added yourself.",
+};
+
+export function about(kind) {
+  return ABOUT[kind] || ABOUT.custom;
+}
+
 export function uid() {
   return Math.random().toString(36).slice(2, 10);
 }

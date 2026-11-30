@@ -10,6 +10,15 @@ const KEY = "state";
 const LOCAL_KEY = "rackwright-state";
 
 let state = M.emptyState();
+// Simple mode (the default) hides the extra settings until "More options" is on.
+let simple = true;
+try { simple = localStorage.getItem("rackwright-simple") !== "0"; } catch { /* default */ }
+function applySimple() {
+  document.body.classList.toggle("rw-simple", simple);
+  $("adv-toggle").setAttribute("aria-pressed", String(!simple));
+  $("adv-toggle").textContent = simple ? "More options" : "Fewer options";
+}
+
 const OPTS3D = { labels: true, pullOut: true, airflow: false, dims: false, sidePanels: false };
 const ui = { selected: null, target: null, face: "front", startChoice: null, confirmDelete: false, opts3d: { ...OPTS3D } };
 try {
@@ -139,8 +148,12 @@ function renderLibrary() {
       onclick: () => addPreset(p),
       ondragstart: (e) => startDrag(e, { kind: "preset", index: i, size: p.size }),
       ondragend: endDrag,
-    }, el("span", {}, p.name), el("small", {}, `${p.size}U${p.watts ? ` · ${p.watts} W` : ""}`)))));
+    }, el("span", {}, p.name), el("small", {}, `${p.size}U${p.watts ? ` · ${p.watts} W` : ""}`),
+    el("span", { class: "rw-lib-about" }, firstSentence(M.about(p.kind)))))));
 }
+
+const firstSentence = (t) => t.split(/(?<=\.)\s/)[0];
+const slots = (n) => `${n} slot${n === 1 ? "" : "s"}`;
 
 function renderRack() {
   const r = rack();
@@ -210,8 +223,15 @@ function renderProps() {
   $("props-form").hidden = !d;
   $("props-actions").hidden = !d;
   $("props-empty").hidden = !!d;
+  $("props-about").hidden = !d;
+  $("props-facts").hidden = !d;
   if (!d) { $("props-h").textContent = "Nothing selected"; return; }
-  $("props-h").textContent = `${d.name} · ${uRange(d)}`;
+  $("props-h").textContent = d.name;
+  $("props-about").textContent = M.about(d.kind);
+  const facts = [`Takes ${slots(d.size)} (U${d.size > 1 ? `${d.u} to ${d.u + d.size - 1}` : d.u})`];
+  if (d.watts) facts.push(`uses about ${d.watts} W`);
+  if (d.depth) facts.push(`${d.depth} mm long`);
+  $("props-facts").textContent = facts.join(" · ");
   const keep = document.activeElement;
   const setVal = (id, v) => { if ($(id) !== keep) $(id).value = v; };
   setVal("p-name", d.name);
@@ -230,19 +250,19 @@ function renderSummary() {
   const s = M.summary(r);
   $("meter-fill").style.width = `${Math.round((s.used / r.units) * 100)}%`;
   const rows = [
-    ["Units used", `${s.used} of ${r.units}U`],
-    ["Free", `${s.free}U`],
-    ["Frame height", `${s.heightMm} mm`],
-    ["Power draw", `${s.watts} W`],
+    ["Slots used", `${s.used} of ${r.units}`],
+    ["Empty slots", `${s.free}`],
+    ["Rack height", `${s.heightMm} mm (${(s.heightMm / 25.4).toFixed(1)} in)`],
+    ["Total power", `${s.watts} W`],
   ];
-  if (s.capacity) rows.push(["UPS load", `${Math.round((s.watts / s.capacity) * 100)}% of ${s.capacity} W`]);
-  rows.push(["Deepest device", s.deepest ? `${s.deepest} of ${r.depth} mm` : "None"]);
+  if (s.capacity) rows.push(["Battery backup load", `${Math.round((s.watts / s.capacity) * 100)}% of ${s.capacity} W`]);
+  rows.push(["Longest device", s.deepest ? `${s.deepest} mm (rack is ${r.depth} mm deep)` : "None yet"]);
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
 
   const warnings = [];
-  if (s.overload) warnings.push(`Power draw is ${s.watts - s.capacity} W over the UPS output.`);
-  for (const d of s.tooDeep) warnings.push(`${d.name} is ${d.depth} mm deep. The frame is ${r.depth} mm.`);
-  if (s.free === 0) warnings.push("The rack is full.");
+  if (s.overload) warnings.push(`Your gear uses ${s.watts - s.capacity} W more than the battery backup can handle. Use a bigger UPS or remove something.`);
+  for (const d of s.tooDeep) warnings.push(`${d.name} is ${d.depth - r.depth} mm longer than the rack is deep, so it will stick out the back. Pick a deeper rack or a shorter device.`);
+  if (s.free === 0) warnings.push("The rack is full. Remove something or pick a taller rack.");
   $("warnings").replaceChildren(...warnings.map((w) => el("li", {}, w)));
 }
 
@@ -339,6 +359,7 @@ function showTip(info) {
   if (d.watts) bits.push(`${d.watts} W`);
   tip.replaceChildren(
     el("strong", {}, d.name),
+    el("span", { class: "rw-tip-about" }, firstSentence(M.about(d.kind))),
     el("span", {}, bits.join(" · ")),
     ...(d.depth > r.depth ? [el("div", { class: "rw-tip-warn" }, `! ${d.depth - r.depth} mm deeper than the frame`)] : []),
   );
@@ -511,6 +532,18 @@ async function importJson(file) {
 // ---------- wiring ----------
 
 function wire() {
+  applySimple();
+  $("adv-toggle").addEventListener("click", () => {
+    simple = !simple;
+    try { localStorage.setItem("rackwright-simple", simple ? "1" : "0"); } catch { /* private mode */ }
+    applySimple();
+    status(simple ? "Showing the basics" : "Showing all options");
+  });
+  // Open the guide until it has been closed once.
+  try { $("guide").open = localStorage.getItem("rackwright-guide") !== "closed"; } catch { $("guide").open = true; }
+  $("guide").addEventListener("toggle", () => {
+    try { localStorage.setItem("rackwright-guide", $("guide").open ? "open" : "closed"); } catch { /* private mode */ }
+  });
   fillSizeSelect($("c-size"), 8, 1);
   $("new-units").replaceChildren(...M.HEIGHTS.map((h) => el("option", { value: h }, `${h}U`)));
   $("new-units").value = "12";

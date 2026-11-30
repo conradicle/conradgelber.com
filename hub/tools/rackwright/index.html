@@ -13,10 +13,10 @@
 <script src="/js/theme-preference.js?v=2"></script>
 <link rel="stylesheet" href="/style.css?v=16">
 <link rel="stylesheet" href="/hub/hub.css?v=1">
-<link rel="stylesheet" href="/hub/tools/rackwright/rack.css?v=3">
-<script type="module" src="/hub/tools/rackwright/app.js?v=4"></script>
+<link rel="stylesheet" href="/hub/tools/rackwright/rack.css?v=4">
+<script type="module" src="/hub/tools/rackwright/app.js?v=5"></script>
 </head>
-<body class="rw-page">
+<body class="rw-page rw-simple">
 <a class="skip" href="#main">Skip to main content</a>
 <div class="rw-shell">
 
@@ -35,8 +35,9 @@
       </div>
       <p class="rw-status" id="status" role="status" aria-live="polite">Loading&hellip;</p>
       <div class="rw-top-controls">
-        <button type="button" class="rw-btn rw-btn-ghost" id="export">Export</button>
-        <label for="import-file" class="rw-btn rw-btn-ghost rw-file">Import</label>
+        <button type="button" class="rw-btn rw-btn-ghost rw-switch" id="adv-toggle" aria-pressed="false">More options</button>
+        <button type="button" class="rw-btn rw-btn-ghost rw-adv" id="export">Export</button>
+        <label for="import-file" class="rw-btn rw-btn-ghost rw-file rw-adv">Import</label>
         <input type="file" id="import-file" accept=".json,application/json" class="visually-hidden">
       </div>
     </div>
@@ -45,6 +46,7 @@
       <div>
         <p class="rw-eyebrow">New build</p>
         <h2 id="start-h" class="rw-h2">Build your rack</h2>
+        <p class="rw-hint rw-intro">A rack is a metal frame that holds network and computer gear stacked in slots. Pick a ready-made example to look around, or start with an empty one.</p>
       </div>
       <div class="rw-start-options">
         <button type="button" class="rw-option" id="opt-example" aria-pressed="false">
@@ -90,15 +92,31 @@
 
     <div class="rw-grid" id="workspace" hidden>
       <aside class="rw-col" aria-label="Add devices">
+        <details class="rw-panel rw-guide" id="guide">
+          <summary><span class="rw-h2">New to racks? Start here</span></summary>
+          <ol class="rw-steps">
+            <li>Click a device in the <strong>Library</strong> to add it to the rack.</li>
+            <li>Click a device in the rack to see what it is, move it or remove it.</li>
+            <li>Press <strong>3D view</strong> to see how it would look for real.</li>
+          </ol>
+          <dl class="rw-glossary">
+            <dt>Rack</dt><dd>A metal frame that holds gear stacked on top of each other, like shelves.</dd>
+            <dt>U (rack unit)</dt><dd>One slot of height: 1.75 inches (44.45 mm). A "2U" device takes up two slots.</dd>
+            <dt>19-inch or 10-inch</dt><dd>The rack's width. 19-inch is the standard size. 10-inch "mini racks" are small enough for a desk.</dd>
+            <dt>Depth</dt><dd>How far back the rack goes. A device longer than this sticks out the back.</dd>
+            <dt>Watts (W)</dt><dd>How much power a device uses. Adding them up tells you how big a battery backup you need.</dd>
+            <dt>Front and rear</dt><dd>Ports you plug into often are usually on the front. Power cables usually go in the back.</dd>
+          </dl>
+        </details>
         <section class="rw-panel" aria-labelledby="lib-h">
           <div>
             <p class="rw-eyebrow">Add devices</p>
             <h2 id="lib-h" class="rw-h2">Library</h2>
           </div>
-          <p class="rw-hint" id="lib-hint">Click to add at the top free slot. Click an empty slot first to choose the spot, or drag a device onto the rack.</p>
+          <p class="rw-hint" id="lib-hint">Click a device to add it. It goes in the top empty slot.</p>
           <ul class="rw-library" id="library"></ul>
         </section>
-        <section class="rw-panel" aria-labelledby="custom-h">
+        <section class="rw-panel rw-adv" aria-labelledby="custom-h">
           <h2 id="custom-h" class="rw-h2">Custom device</h2>
           <form class="rw-custom" id="custom-form">
             <div class="rw-field rw-span">
@@ -143,26 +161,26 @@
             <button type="button" data-cam="iso" aria-pressed="true">3/4</button>
             <button type="button" data-cam="front" aria-pressed="false">Front</button>
             <button type="button" data-cam="rear" aria-pressed="false">Rear</button>
-            <button type="button" data-cam="side" aria-pressed="false">Side</button>
-            <button type="button" data-cam="top" aria-pressed="false">Top</button>
+            <button type="button" data-cam="side" aria-pressed="false" class="rw-adv">Side</button>
+            <button type="button" data-cam="top" aria-pressed="false" class="rw-adv">Top</button>
           </div>
           <div class="rw-toggles" role="group" aria-label="Show in 3D">
             <button type="button" data-opt="labels" aria-pressed="true">Labels</button>
-            <button type="button" data-opt="pullOut" aria-pressed="true">Slide out selected</button>
+            <button type="button" data-opt="pullOut" aria-pressed="true">Pull out selected</button>
             <button type="button" data-opt="airflow" aria-pressed="false">Airflow</button>
-            <button type="button" data-opt="dims" aria-pressed="false">Dimensions</button>
-            <button type="button" data-opt="sidePanels" aria-pressed="false">Side panels</button>
+            <button type="button" data-opt="dims" aria-pressed="false" class="rw-adv">Dimensions</button>
+            <button type="button" data-opt="sidePanels" aria-pressed="false" class="rw-adv">Side panels</button>
           </div>
         </div>
         <div class="rw-3d" id="view3d" hidden>
           <canvas id="rack-canvas" aria-label="3D view of the rack. Click a device to select it."></canvas>
           <div class="rw-tip" id="tip3d" hidden></div>
         </div>
-        <p class="rw-hint rw-keys" id="hint3d" hidden>Drag to orbit, scroll to zoom, right-drag to pan. Click a device to select it, then use the arrow keys to move it.</p>
+        <p class="rw-hint rw-keys" id="hint3d" hidden>Drag to spin the rack and scroll to zoom. Hover over a device to see what it is, or click it to select it.</p>
         <div class="rw-rack-scroll" id="view2d">
           <div class="rw-rack" id="rack"></div>
         </div>
-        <p class="rw-hint rw-keys" id="hint2d">Select a device, then use the up and down arrow keys to move it, or Delete to remove it. Drag to move it anywhere.</p>
+        <p class="rw-hint rw-keys" id="hint2d">Click a device to see what it is and change it. Drag it up or down to move it.</p>
       </section>
 
       <aside class="rw-col" aria-label="Details">
@@ -171,31 +189,33 @@
             <p class="rw-eyebrow">Selected</p>
             <h2 id="props-h" class="rw-h2">Nothing selected</h2>
           </div>
-          <p class="rw-hint" id="props-empty">Click a device in the rack to edit it.</p>
+          <p class="rw-hint" id="props-empty">Click a device in the rack to see what it is and change it.</p>
+          <p class="rw-about" id="props-about" hidden></p>
+          <p class="rw-hint rw-num" id="props-facts" hidden></p>
           <form class="rw-custom" id="props-form" hidden>
             <div class="rw-field rw-span">
               <label for="p-name">Name</label>
               <input id="p-name" class="rw-input" maxlength="80" autocomplete="off">
             </div>
-            <div class="rw-field rw-span">
+            <div class="rw-field rw-span rw-adv">
               <label for="p-rear">Rear label</label>
               <input id="p-rear" class="rw-input" maxlength="80" placeholder="Ports or power on the back" autocomplete="off">
             </div>
             <div class="rw-field">
-              <label for="p-size">Height</label>
+              <label for="p-size">Height (slots)</label>
               <select id="p-size" class="rw-select"></select>
             </div>
-            <div class="rw-field">
+            <div class="rw-field rw-adv">
               <label for="p-watts">Power</label>
               <input id="p-watts" class="rw-input rw-num" type="number" min="0" max="20000" inputmode="numeric">
               <span class="rw-hint">W</span>
             </div>
-            <div class="rw-field">
+            <div class="rw-field rw-adv">
               <label for="p-depth">Depth</label>
               <input id="p-depth" class="rw-input rw-num" type="number" min="0" max="1500" inputmode="numeric">
               <span class="rw-hint">mm</span>
             </div>
-            <div class="rw-field" id="p-capacity-field" hidden>
+            <div class="rw-field rw-adv" id="p-capacity-field" hidden>
               <label for="p-capacity">UPS output</label>
               <input id="p-capacity" class="rw-input rw-num" type="number" min="0" max="100000" inputmode="numeric">
               <span class="rw-hint">W</span>
@@ -209,14 +229,14 @@
         </section>
 
         <section class="rw-panel" aria-labelledby="sum-h">
-          <h2 id="sum-h" class="rw-h2">Summary</h2>
+          <h2 id="sum-h" class="rw-h2">Your rack at a glance</h2>
           <div class="rw-meter" aria-hidden="true"><span id="meter-fill"></span></div>
           <dl class="rw-sum" id="summary"></dl>
           <ul class="rw-warnings" id="warnings"></ul>
         </section>
 
         <section class="rw-panel" aria-labelledby="frame-h">
-          <h2 id="frame-h" class="rw-h2">Frame</h2>
+          <h2 id="frame-h" class="rw-h2">Rack settings</h2>
           <form class="rw-custom" id="frame-form">
             <div class="rw-field rw-span">
               <label for="f-name">Name</label>
@@ -230,10 +250,10 @@
               </select>
             </div>
             <div class="rw-field">
-              <label for="f-units">Height</label>
+              <label for="f-units">Height (slots)</label>
               <select id="f-units" class="rw-select"></select>
             </div>
-            <div class="rw-field">
+            <div class="rw-field rw-adv">
               <label for="f-depth">Depth</label>
               <input id="f-depth" class="rw-input rw-num" type="number" min="100" max="1500" step="10" inputmode="numeric">
               <span class="rw-hint">mm</span>
