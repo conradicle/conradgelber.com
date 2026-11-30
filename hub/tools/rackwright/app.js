@@ -142,8 +142,13 @@ function renderRack() {
   host.classList.toggle("rw-rear", ui.face === "rear");
   $("rack-h").textContent = r.name;
   $("rack-meta").textContent = `${r.units}U frame · ${r.depth} mm deep`;
-  $("face-front").setAttribute("aria-pressed", String(ui.face === "front"));
-  $("face-rear").setAttribute("aria-pressed", String(ui.face === "rear"));
+  for (const f of ["3d", "front", "rear"]) $(`face-${f}`).setAttribute("aria-pressed", String(ui.face === f));
+  const is3d = ui.face === "3d";
+  $("view3d").hidden = !is3d;
+  $("hint3d").hidden = !is3d;
+  $("view2d").hidden = is3d;
+  $("hint2d").hidden = is3d;
+  if (is3d) show3d(); else scene3d?.stop();
 
   const rows = `repeat(${r.units}, var(--rw-row))`;
   const scale = () => {
@@ -262,6 +267,52 @@ function render() {
   renderProps();
   renderSummary();
   renderFrame();
+}
+
+// ---------- 3D view ----------
+// three.js loads only the first time the 3D view is opened.
+
+let scene3d = null;
+let scene3dLoading = null;
+
+function palette() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+  return {
+    frame: v("--rule", "#526267"),
+    tick: v("--ink-soft", "#b6c5cc"),
+    device: v("--surface", "#0c141c"),
+    face: v("--surface-elevated", "#131f2a"),
+    edge: v("--ink-soft", "#b6c5cc"),
+    accent: v("--accent", "#9bd2d6"),
+    ink: v("--ink", "#eaf0f2"),
+    grid: v("--rule", "#526267"),
+  };
+}
+
+async function show3d() {
+  const box = $("view3d");
+  if (!scene3d) {
+    if (!scene3dLoading) {
+      box.append(el("p", { class: "rw-3d-msg", id: "msg3d" }, "Loading 3D view\u2026"));
+      scene3dLoading = import("./scene.js?v=1")
+        .then((mod) => mod.createRackScene({
+          canvas: $("rack-canvas"),
+          onSelect: (id) => { ui.selected = id; ui.target = null; render(); },
+        }))
+        .catch(() => null);
+    }
+    scene3d = await scene3dLoading;
+    $("msg3d")?.remove();
+    if (!scene3d) {
+      box.append(el("p", { class: "rw-3d-msg" }, "This browser can't show the 3D view. Front and Rear still work."));
+      return;
+    }
+    new ResizeObserver(() => scene3d.resize()).observe(box);
+  }
+  if (ui.face !== "3d" || !rack()) return;
+  scene3d.start();
+  scene3d.update(rack(), ui.selected, palette());
 }
 
 // ---------- actions ----------
@@ -435,6 +486,8 @@ function wire() {
     render();
   });
 
+  $("face-3d").addEventListener("click", () => { ui.face = "3d"; render(); });
+  $("reset-view").addEventListener("click", () => { if (scene3d) { scene3d.resetView(); show3d(); } });
   $("face-front").addEventListener("click", () => { ui.face = "front"; render(); });
   $("face-rear").addEventListener("click", () => { ui.face = "rear"; render(); });
 
