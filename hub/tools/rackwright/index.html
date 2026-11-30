@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rackwright &middot; Hub</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#111416">
+<meta name="theme-color" content="#05090d">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -13,8 +13,8 @@
 <script src="/js/theme-preference.js?v=2"></script>
 <link rel="stylesheet" href="/style.css?v=16">
 <link rel="stylesheet" href="/hub/hub.css?v=1">
-<link rel="stylesheet" href="/hub/tools/rackwright/rack.css?v=1">
-<script type="module" src="/hub/tools/rackwright/app.js?v=1"></script>
+<link rel="stylesheet" href="/hub/tools/rackwright/rack.css?v=2">
+<script type="module" src="/hub/tools/rackwright/app.js?v=2"></script>
 </head>
 <body class="rw-page">
 <a class="skip" href="#main">Skip to main content</a>
@@ -27,7 +27,7 @@
 
   <main id="main" class="rw">
     <div class="rw-top">
-      <div class="rw-brand"><i aria-hidden="true"></i><h1>Rackwright</h1></div>
+      <div class="rw-brand"><h1>Rackwright</h1></div>
       <div class="rw-top-controls">
         <label for="rack-pick" class="visually-hidden">Rack</label>
         <select id="rack-pick" class="rw-select" hidden></select>
@@ -121,15 +121,21 @@
             <p class="rw-eyebrow" id="rack-meta"></p>
             <h2 id="rack-h" class="rw-h2"></h2>
           </div>
-          <div class="rw-seg" role="group" aria-label="Rack face">
+          <div class="rw-seg" role="group" aria-label="Rack view">
+            <button type="button" id="face-3d" aria-pressed="false">3D view</button>
             <button type="button" id="face-front" aria-pressed="true">Front</button>
             <button type="button" id="face-rear" aria-pressed="false">Rear</button>
           </div>
         </div>
-        <div class="rw-rack-scroll">
+        <div class="rw-3d" id="view3d" hidden>
+          <canvas id="rack-canvas" aria-label="3D view of the rack. Click a device to select it."></canvas>
+          <button type="button" class="rw-btn rw-btn-secondary rw-3d-reset" id="reset-view">Reset view</button>
+        </div>
+        <p class="rw-hint rw-keys" id="hint3d" hidden>Drag to orbit, scroll to zoom, right-drag to pan. Click a device to select it.</p>
+        <div class="rw-rack-scroll" id="view2d">
           <div class="rw-rack" id="rack"></div>
         </div>
-        <p class="rw-hint rw-keys">Select a device, then use the up and down arrow keys to move it, or Delete to remove it. Drag to move it anywhere.</p>
+        <p class="rw-hint rw-keys" id="hint2d">Select a device, then use the up and down arrow keys to move it, or Delete to remove it. Drag to move it anywhere.</p>
       </section>
 
       <aside class="rw-col" aria-label="Details">
