@@ -89,6 +89,16 @@
     },
     {
       "group": "Games",
+      "title": "Five Fronts",
+      "url": "/play/fronts/"
+    },
+    {
+      "group": "Games",
+      "title": "Stack Four",
+      "url": "/play/stack/"
+    },
+    {
+      "group": "Games",
       "title": "History Bowl Study",
       "url": "/historybowl/"
     },

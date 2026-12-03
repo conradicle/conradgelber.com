@@ -12,7 +12,7 @@ committed; see
 [The /pool/ game](#the-pool-game) and
 [The /historybowl/ page](#the-historybowl-page) below. Pool's online rooms
 and History Bowl Study's question API are separate Workers, deployed by
-hand from `pool-worker/` and `historybowl-worker/`.
+hand from `pool-worker/`, `wire-worker/` and `historybowl-worker/`.
 
 ## 1. Push the repo
 
@@ -483,6 +483,67 @@ Settings are kept per browser in `localStorage` under `pool-settings` (name,
 game, guide, level). An online seat's token is in `sessionStorage` (a refresh
 takes the seat back) and `localStorage` (`pool-session`, so a reopened tab
 can offer to rejoin within five minutes).
+
+## The Wire: two-player games (/play/fronts/, /play/stack/)
+
+Five Fronts and Stack Four run on one shared room system, the Wire. No build
+step: the pages load plain ES modules from `wire/`.
+
+- `wire/engine.js` is the room engine: two seats, hidden moves, the house,
+  series score, rematch (it swaps who leads), back to lobby and leaving. It is
+  pure, so the same file runs on the Worker (online rooms) and in the browser
+  (same-device games).
+- `wire/games/<id>.js` is a game's rules module (contract at the top of
+  `engine.js`); `wire/games/<id>-view.js` draws it. `wire/client.js` is the
+  shared page shell: home screen with the three choices, lobby, status line,
+  pass-and-play screen, reconnects. `wire/protocol.js` holds codes and names.
+- Hidden moves stay in the room until every seat that must move has moved.
+  A view never carries another seat's pending move, only whether it is in.
+- The house plays hidden-move games on the Worker, so the page never holds
+  its move. Open games (Stack Four) play the house in the browser, where the
+  search can use more CPU than the Worker's free plan allows.
+- Room links are `/play/<game>/<CODE>`: `functions/play/[game]/[code].js`
+  serves the game's page for a valid code.
+
+To add a game: write `wire/games/<id>.js` and `<id>-view.js`, add it to
+`wire/games/index.js` and `GAME_IDS` in `wire/protocol.js`, copy
+`play/fronts/index.html` to `play/<id>/index.html` with `data-game="<id>"`,
+add the game to `wire-worker/scripts/dev-assets.mjs`, then redeploy the Worker.
+
+Tests: `test/wire.test.mjs` (rules, the house, the engine, room links) runs
+with the site's other tests.
+
+### The wire Worker
+
+`wire-worker/` is a separate Cloudflare Worker, `wire`, routed only at
+`conradgelber.com/play/ws*`: one SQLite-backed Durable Object per room plus
+the per-IP `Limiter` from Pool's Worker (free plan). Rooms close after six
+hours idle. Never put a secret in this folder; Pages serves it publicly
+(though `isBlockedPath` returns 404 for it). Worker routes exist only on the
+custom domain, so online rooms fail on `*.pages.dev` previews; same-device
+and Stack Four house games still work there.
+
+Deploy after any change to `wire/engine.js`, `wire/protocol.js` or a rules
+module, before pushing the pages:
+
+```bash
+npm --prefix wire-worker ci
+npm --prefix wire-worker run deploy
+```
+
+Local copy of the site and the Worker on one origin, at
+http://localhost:8798/play/fronts/:
+
+```bash
+npm --prefix wire-worker run dev
+```
+
+Socket check against a running copy (two players, a full match, rejoin,
+rematch, the house):
+
+```bash
+node wire-worker/test/ws-check.mjs http://localhost:8798
+```
 
 ## The /historybowl/ page
 

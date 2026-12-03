@@ -17,7 +17,7 @@ test("repo docs and config are blocked, however they are spelled", () => {
     "/.gitignore", "/.gitattributes", "/.dev.vars", "/.env", "/_headers", "/_routes.json",
     "/scripts/build-connect.mjs", "/test/hub-flow.sh", "/docs/", "/docs/jellyfish-handoff.md", "/db/migrations/0001_hub.sql",
     "/functions/_middleware.js", "/play-src/package.json", "/floorplan/index.html",
-    "/pool-worker/wrangler.jsonc", "/historybowl-worker/package.json",
+    "/pool-worker/wrangler.jsonc", "/wire-worker/wrangler.jsonc", "/wire-worker/src/room.js", "/historybowl-worker/package.json",
     "/deploy.md", "//DEPLOY.md", "/%44EPLOY.md", "/%2FDEPLOY.md", "/x/../DEPLOY.md",
     "/DEPLOY.md/", "/DEPLOY.md;x", "/WRANGLER.JSONC", "/scripts", "/scripts/",
   ]) {
@@ -30,7 +30,7 @@ test("public paths stay public", () => {
     "/", "/index.html", "/changelog/", "/changelog.json", "/changelog/changelog.js",
     "/style.css", "/robots.txt", "/sitemap.xml", "/.well-known/security.txt",
     "/12axes/LICENSE-12axes.txt", "/connect/", "/connect/connect.css", "/login/",
-    "/play/land.json", "/pool/ws", "/cambio/", "/poker/", "/testimony", "/dbz",
+    "/play/land.json", "/pool/ws", "/play/ws", "/wire/engine.js", "/wire/games/fronts.js", "/play/fronts/K7Q2", "/cambio/", "/poker/", "/testimony", "/dbz",
   ]) {
     assert.equal(blocked(p), false, p);
   }
@@ -41,7 +41,7 @@ test("every tracked page, script, stylesheet and asset a visitor needs stays pub
     .split("\0")
     .filter(Boolean)
     .filter((f) => /\.(html|css|js|json|geojson|csv|woff2|jpg|jpeg|png|svg|ico|webmanifest|xml|txt)$/.test(f))
-    .filter((f) => !/^(play-src|pool-worker|historybowl-worker|functions|scripts|test|db)\//.test(f) && f !== "_routes.json");
+    .filter((f) => !/^(play-src|pool-worker|wire-worker|historybowl-worker|functions|scripts|test|db)\//.test(f) && f !== "_routes.json");
   assert.ok(files.length > 100);
   for (const f of files) assert.equal(blocked(`/${f}`), false, f);
 });

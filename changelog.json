@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.21.0",
+    "date": "2026-12-03",
+    "title": "Five Fronts and Stack Four",
+    "bullets": [
+      "Added Five Fronts, a two-player game of hidden orders: split ten divisions across five fronts for seven rounds.",
+      "Added Stack Four, a drop-four disc game with three house levels.",
+      "Both games can be played with a friend by link, on one device, or against the house, with rematches and a running series score."
+    ]
+  },
+  {
     "version": "1.20.2",
     "date": "2026-11-28",
     "title": "Smoother hovering on the world governments globe",
