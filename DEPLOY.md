@@ -443,7 +443,10 @@ free plan), plus the per-IP `Limiter` from Cambio's Worker. The rest of
 - Worker routes exist only on the custom domain, so online rooms fail on
   `*.pages.dev` previews (the page says so). Test them locally or live.
 
-Deploy (Wrangler must be logged in to the Cloudflare account):
+Deploy (Wrangler must be logged in to the Cloudflare account). The pool
+Worker is in Conrad's own account; its config does not pin it, so if wrangler
+asks which account to use, prefix the deploy with
+`CLOUDFLARE_ACCOUNT_ID=371108a86979f6f53d469d7250e1f924`:
 
 ```bash
 npm --prefix pool-worker ci
@@ -524,7 +527,10 @@ custom domain, so online rooms fail on `*.pages.dev` previews; same-device
 and Stack Four house games still work there.
 
 Deploy after any change to `wire/engine.js`, `wire/protocol.js` or a rules
-module, before pushing the pages:
+module, before pushing the pages. The Worker lives in Conrad's own Cloudflare
+account, the same one as the pool Worker and the Pages project. The login can
+see several accounts; `account_id` in `wire-worker/wrangler.jsonc` pins this
+one, so the deploy never stops to ask:
 
 ```bash
 npm --prefix wire-worker ci
@@ -847,7 +853,7 @@ login and a dashboard of tools. How to add a tool is in
   npx wrangler@4.150.0 pages secret put SESSION_SECRET --project-name conradgelber-com
   ```
 
-  The Cloudflare login can see two accounts, so wrangler asks which one;
+  The Cloudflare login can see several accounts, so wrangler asks which one;
   prefix commands with `CLOUDFLARE_ACCOUNT_ID=371108a86979f6f53d469d7250e1f924`
   (Conrad's own account, which holds the Pages project and the database).
   A secret change takes effect on the next deploy (push, or retry the latest

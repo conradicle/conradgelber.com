@@ -6,6 +6,11 @@
 // secret, key or token in it. Use `wrangler secret put` if one is ever needed.
 {
   "name": "wire",
+  // Conrad's own Cloudflare account (the one with the conradgelber.com zone,
+  // the Pages project and the pool Worker). The login can see several
+  // accounts, so this keeps `wrangler deploy` from stopping to ask. An
+  // account ID is an identifier, not a secret.
+  "account_id": "371108a86979f6f53d469d7250e1f924",
   "main": "src/index.js",
   "compatibility_date": "2026-09-01",
   "durable_objects": {
