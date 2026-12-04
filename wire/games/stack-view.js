@@ -1,27 +1,32 @@
-/** Stack Four in the browser: a 7 x 6 grid of column buttons. */
-import { h, MARKS } from '../dom.js';
+/**
+ * Stack Four in the browser, Map Room style: a navy enamel board with a
+ * brass rim, paper showing through the empty holes, embossed discs that drop
+ * with one small bounce, and a white line through the winning four.
+ * Game rules live in stack.js; this file only draws.
+ */
+import { h, s, vars, seatIcon, disc } from '../dom.js';
 import { COLS, ROWS, at } from './stack.js';
 
 export default {
-  intro: 'Seven columns, six rows. Take turns dropping a disc; it falls to the lowest open space. First to line up four wins.',
+  intro: 'Seven columns, six rows. Take turns dropping a disc; it falls to the lowest open hole. First to line up four wins.',
 
   rules() {
     return h(
       'ul',
       null,
-      h('li', null, 'Pick a column to drop a disc into. It falls as far as it can.'),
+      h('li', null, 'Tap a column to drop a disc into it. It falls as far as it can.'),
       h('li', null, 'Four of your discs in a row wins: across, up and down, or on a diagonal.'),
       h('li', null, 'A full board with no four is a draw.'),
-      h('li', null, 'A rematch swaps who drops first.'),
+      h('li', null, 'A rematch swaps who drops first. The pips in the top bar count matches won.'),
       h('li', null, 'Keys: 1 to 7 drop in that column; left and right pick a column, Enter drops.'),
     );
   },
 
-  status(v, nm) {
+  score(v) {
     const m = v.match;
-    if (!m) return [];
-    if (v.status === 'over') return [`${m.moves.length} discs`];
-    return [`disc ${m.moves.length + 1}`, `${MARKS[m.turn]} ${nm[m.turn].replace(' (you)', '')} to move`];
+    let label = '';
+    if (m) label = v.status === 'over' ? `${m.moves.length} discs` : `Disc ${m.moves.length + 1}`;
+    return { points: null, pips: v.series.wins, pipMax: 4, pipLabel: 'matches won', label };
   },
 
   reason(v) {
@@ -43,21 +48,27 @@ export default {
       const fresh = m.moves.length !== shownMoves;
       shownMoves = m.moves.length;
       const seat = info.perspective >= 0 ? info.perspective : m.turn;
+
       const cols = [];
       for (let c = 0; c < COLS; c++) {
         const full = m.cells[at(c, ROWS - 1)] !== -1;
-        const cells = [];
-        for (let r = ROWS - 1; r >= 0; r--) {
-          const v0 = m.cells[at(c, r)];
-          const isLast = lastMove && lastMove.col === c && lastMove.row === r;
-          let cls = 'span.scell';
-          if (v0 !== -1) cls += `.seat-${v0}.is-disc`;
-          if (winSet.has(at(c, r))) cls += '.is-win';
-          if (isLast) cls += '.is-last';
-          if (isLast && fresh && !ctx.reduced.matches) cls += `.drop-${ROWS - r}`;
-          cells.push(h(cls, { 'aria-hidden': 'true' }, v0 === -1 ? '' : MARKS[v0]));
-        }
         const filled = m.cells.slice(at(c, 0), at(c, 0) + ROWS).filter((x) => x !== -1).length;
+        const holes = [];
+        for (let r = ROWS - 1; r >= 0; r--) {
+          const who = m.cells[at(c, r)];
+          const hole = h('span.shole');
+          if (who !== -1) {
+            const d = disc(who);
+            const isLast = lastMove && lastMove.col === c && lastMove.row === r;
+            if (winSet.has(at(c, r))) d.classList.add('is-win');
+            if (isLast && fresh) {
+              d.classList.add('is-drop');
+              vars(d, { fall: ROWS - r + 0.6 });
+            }
+            hole.append(d);
+          }
+          holes.push(hole);
+        }
         cols.push(
           h(
             `button.scol${c === cursor && info.canMove ? '.is-cursor' : ''}`,
@@ -68,20 +79,46 @@ export default {
               'aria-label': `Column ${c + 1}, ${filled} of ${ROWS} filled${full ? ', full' : ''}`,
               onclick: () => drop(c),
             },
-            h(`span.sghost.seat-${seat}`, { 'aria-hidden': 'true' }, info.canMove && !full ? MARKS[seat] : ''),
-            cells,
+            h('span.sghost', { 'aria-hidden': 'true' }, info.canMove && !full ? disc(seat) : null),
+            h('span.sholes', null, holes),
           ),
         );
       }
+
+      let line = null;
+      if (m.win) {
+        const pts = m.win.line.map((i) => [Math.floor(i / ROWS) + 0.5, ROWS - 1 - (i % ROWS) + 0.5]);
+        const [a, b] = [pts[0], pts[pts.length - 1]];
+        line = s(
+          'svg',
+          { class: 'swin', viewBox: `0 0 ${COLS} ${ROWS}`, preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' },
+          s('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], pathLength: 1, class: 'swin-line' }),
+        );
+      }
+
+      const turnName = info.names[m.turn].replace(' (you)', '');
+      let sentence = '';
+      if (v.status === 'playing') {
+        if (info.canMove) sentence = info.local && info.names[1] !== 'The house' ? `${info.names[seat]}, your move.` : 'Your move.';
+        else sentence = `Waiting for ${turnName}…`;
+      }
+      const lastText = lastMove ? `${info.names[lastMove.seat].replace(' (you)', '')} dropped in column ${lastMove.col + 1}. ` : '';
+
       el.replaceChildren(
-        h('div.sboard', { role: 'group', 'aria-label': 'Board' }, cols),
+        h(
+          `div.sframe${m.win ? '.is-won' : ''}${v.status === 'over' && !m.win ? '.is-draw' : ''}`,
+          null,
+          h('span.senamel', { 'aria-hidden': 'true' }),
+          h('div.sboard', { role: 'group', 'aria-label': 'Board' }, cols),
+          line ? h('span.swin-wrap', null, line) : null,
+        ),
         h('div.snums', { 'aria-hidden': 'true' }, Array.from({ length: COLS }, (_, c) => h('span', null, String(c + 1)))),
         h(
           'p.sline',
           { 'aria-live': 'polite' },
-          lastMove ? `${MARKS[lastMove.seat]} ${info.names[lastMove.seat].replace(' (you)', '')} dropped in column ${lastMove.col + 1}. ` : '',
-          v.status === 'playing' ? (info.canMove ? (info.local ? `${MARKS[seat]} ${info.names[seat]}, your move.` : 'Your move.') : `Waiting for ${MARKS[m.turn]} ${info.names[m.turn].replace(' (you)', '')}`) : '',
-          v.status === 'playing' && !info.canMove ? h('span.wcursor', { 'aria-hidden': 'true' }, '_') : null,
+          v.status === 'playing' ? h(`span.sturn.seat-${m.turn}`, null, seatIcon(m.turn, 'wicon')) : null,
+          lastText,
+          sentence,
         ),
       );
     }

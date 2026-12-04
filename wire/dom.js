@@ -1,7 +1,14 @@
-/** Shared by the Wire's shell and the game views: the seat marks and a tiny element builder. */
+/**
+ * Shared by the Wire's shell and the game views: element builders and the
+ * Map Room's drawn pieces. Seat A is a teal circle with a diagonal hatch,
+ * seat B an amber diamond with dots: shape and pattern carry the meaning
+ * everywhere, so nothing depends on telling the two colors apart.
+ */
 
-/** Seat A is a teal square, seat B an amber triangle. */
-export const MARKS = ['■', '▲'];
+/** Text stand-ins for the two seats, for plain text. */
+export const MARKS = ['●', '◆'];
+
+const SVG = 'http://www.w3.org/2000/svg';
 
 /** Tiny element builder: h('p.note', { onclick }, 'text', child). */
 export function h(tag, props, ...kids) {
@@ -21,3 +28,120 @@ export function h(tag, props, ...kids) {
   return el;
 }
 
+/** The same for SVG: s('circle', { cx: 12, cy: 12, r: 10 }). */
+export function s(tag, attrs, ...kids) {
+  const el = document.createElementNS(SVG, tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined && v !== false) el.setAttribute(k, String(v));
+  for (const kid of kids.flat()) if (kid) el.append(kid);
+  return el;
+}
+
+/** Set CSS custom properties (the CSP allows the CSSOM, not style attributes). */
+export function vars(el, map) {
+  for (const [k, v] of Object.entries(map)) el.style.setProperty(`--${k}`, String(v));
+  return el;
+}
+
+/**
+ * The hatch and dot patterns, defined once in a hidden SVG that outlives
+ * re-renders, so every piece can fill with url(#wire-hatch) or url(#wire-dots).
+ */
+export function ensureDefs() {
+  if (document.getElementById('wire-defs')) return;
+  const defs = s(
+    'svg',
+    { id: 'wire-defs', class: 'wire-defs', width: 0, height: 0, 'aria-hidden': 'true', focusable: 'false' },
+    s(
+      'defs',
+      null,
+      s(
+        'pattern',
+        { id: 'wire-hatch', width: 4, height: 4, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
+        s('rect', { width: 1.3, height: 4, fill: '#0E1722', 'fill-opacity': 0.42 }),
+      ),
+      s('pattern', { id: 'wire-dots', width: 4.5, height: 4.5, patternUnits: 'userSpaceOnUse' }, s('circle', { cx: 2.25, cy: 2.25, r: 0.95, fill: '#0E1722', 'fill-opacity': 0.5 })),
+    ),
+  );
+  document.body.append(defs);
+}
+
+const TEAL = '#19A7B5';
+const AMBER = '#F6A821';
+const DIAMOND = 'M12 1.5 22.5 12 12 22.5 1.5 12Z';
+
+/** A seat's piece: teal hatched circle or amber dotted diamond. */
+export function seatIcon(seat, cls = 'wicon') {
+  const shape =
+    seat === 0
+      ? [
+          s('circle', { cx: 12, cy: 12, r: 10, fill: TEAL }),
+          s('circle', { cx: 12, cy: 12, r: 10, fill: 'url(#wire-hatch)' }),
+          s('circle', { cx: 12, cy: 12, r: 10, fill: 'none', stroke: '#0E1722', 'stroke-opacity': 0.55, 'stroke-width': 1.2 }),
+        ]
+      : [
+          s('path', { d: DIAMOND, fill: AMBER }),
+          s('path', { d: DIAMOND, fill: 'url(#wire-dots)' }),
+          s('path', { d: DIAMOND, fill: 'none', stroke: '#0E1722', 'stroke-opacity': 0.55, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }),
+        ];
+  return s('svg', { class: `${cls} seat-${seat}`, viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, shape);
+}
+
+/**
+ * A Stack Four disc: both are round, but teal carries an embossed ring and
+ * a hatch, amber an embossed diamond and dots.
+ */
+export function disc(seat) {
+  const emboss =
+    seat === 0
+      ? [
+          s('circle', { cx: 25.6, cy: 25.6, r: 13, fill: 'none', stroke: '#0E1722', 'stroke-opacity': 0.35, 'stroke-width': 3 }),
+          s('circle', { cx: 24.4, cy: 24.4, r: 13, fill: 'none', stroke: '#FFFFFF', 'stroke-opacity': 0.55, 'stroke-width': 2.2 }),
+        ]
+      : [
+          s('path', { d: 'M25.5 11.5 39.5 25.5 25.5 39.5 11.5 25.5Z', fill: 'none', stroke: '#0E1722', 'stroke-opacity': 0.35, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
+          s('path', { d: 'M24.5 10.5 38.5 24.5 24.5 38.5 10.5 24.5Z', fill: 'none', stroke: '#FFFFFF', 'stroke-opacity': 0.6, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }),
+        ];
+  return s(
+    'svg',
+    { class: `sdisc seat-${seat}`, viewBox: '0 0 50 50', 'aria-hidden': 'true', focusable: 'false' },
+    s('circle', { cx: 25, cy: 25, r: 23, fill: seat === 0 ? TEAL : AMBER }),
+    s('circle', { cx: 25, cy: 25, r: 23, fill: seat === 0 ? 'url(#wire-hatch)' : 'url(#wire-dots)' }),
+    emboss,
+    s('circle', { cx: 25, cy: 25, r: 23, fill: 'none', stroke: '#0E1722', 'stroke-opacity': 0.5, 'stroke-width': 1.5 }),
+  );
+}
+
+/** Thin line icons for the three ways to play. */
+export function modeIcon(kind) {
+  const line = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  let parts;
+  if (kind === 'online') {
+    // Two links of a chain.
+    parts = [s('path', { ...line, d: 'M13.5 10.5a4 4 0 0 1 0 5.6l-3 3a4 4 0 0 1-5.6-5.6l1.5-1.5' }), s('path', { ...line, d: 'M10.5 13.5a4 4 0 0 1 0-5.6l3-3a4 4 0 0 1 5.6 5.6l-1.5 1.5' })];
+  } else if (kind === 'local') {
+    // A phone with a pass-across arrow either side.
+    parts = [s('rect', { ...line, x: 7, y: 3, width: 10, height: 18, rx: 2 }), s('path', { ...line, d: 'M11 18h2' }), s('path', { ...line, d: 'M1.5 9h3.5M1.5 9 3 7.5M1.5 9 3 10.5M22.5 15H19M22.5 15 21 13.5M22.5 15 21 16.5' })];
+  } else {
+    // The house.
+    parts = [s('path', { ...line, d: 'M3.5 11 12 4l8.5 7' }), s('path', { ...line, d: 'M6 9.5V20h12V9.5' }), s('path', { ...line, d: 'M10 20v-5h4v5' })];
+  }
+  return s('svg', { class: 'wmode-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, parts);
+}
+
+/** The sealed-orders envelope on the pass screen. */
+export function envelope() {
+  const ink = { fill: 'none', stroke: '#0E1722', 'stroke-opacity': 0.55, 'stroke-width': 1.5, 'stroke-linejoin': 'round' };
+  return s(
+    'svg',
+    { class: 'wenvelope', viewBox: '0 0 160 110', 'aria-hidden': 'true', focusable: 'false' },
+    s('rect', { x: 8, y: 14, width: 144, height: 88, rx: 4, fill: '#EFE6D2' }),
+    s('path', { d: 'M8 102 66 58M152 102 94 58', ...ink }),
+    s('path', { d: 'M8 18 80 66 152 18', fill: '#E3D7BD' }),
+    s('path', { d: 'M8 18 80 66 152 18', ...ink }),
+    s('rect', { x: 8, y: 14, width: 144, height: 88, rx: 4, ...ink }),
+    s('circle', { cx: 80, cy: 64, r: 15, fill: '#BFB08A' }),
+    s('circle', { cx: 80, cy: 64, r: 10.5, fill: 'none', stroke: '#14202E', 'stroke-opacity': 0.45, 'stroke-width': 1.4 }),
+    s('path', { d: 'M74.5 64h11M80 58.5v11', stroke: '#14202E', 'stroke-opacity': 0.45, 'stroke-width': 1.4, 'stroke-linecap': 'round' }),
+    s('text', { x: 80, y: 38, 'text-anchor': 'middle', class: 'wenvelope-text' }, document.createTextNode('ORDERS')),
+  );
+}

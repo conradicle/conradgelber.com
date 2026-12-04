@@ -14,7 +14,7 @@
 import { WS_PATH, cleanCode, cleanName, roomPath, NAME_MAX } from './protocol.js';
 import { RoomEngine, emptyRoom, SEAT_LABELS } from './engine.js';
 import { GAMES } from './games/index.js';
-import { h, MARKS } from './dom.js';
+import { h, seatIcon, modeIcon, envelope, ensureDefs } from './dom.js';
 
 const root = document.getElementById('main');
 const GAME = root.dataset.game;
@@ -42,8 +42,8 @@ const store = {
   },
 };
 
-function button(label, onclick, cls = '') {
-  return h(`button.wbtn${cls ? '.' + cls : ''}`, { type: 'button', onclick }, label);
+function button(label, onclick, cls = '', props = {}) {
+  return h(`button.wbtn${cls ? '.' + cls : ''}`, { type: 'button', onclick, ...props }, label);
 }
 
 function saveToken(code, token) {
@@ -208,7 +208,7 @@ class Local {
   }
 }
 
-// ─── The shell ──────────────────────────────────────────────────────────
+// ─── The shell: the Map Room ────────────────────────────────────────────
 
 function myName() {
   return cleanName(store.get(NAME_KEY)) || 'Player';
@@ -224,8 +224,11 @@ const ui = {
 };
 
 let gameView;
+/** How long the pass screen's button must be held. */
+const HOLD_MS = 700;
 
 async function boot() {
+  ensureDefs();
   gameView = (await import(`./games/${GAME}-view.js`)).default;
   const parts = location.pathname.split('/').filter(Boolean);
   const code = cleanCode(parts[2] || '');
@@ -233,15 +236,25 @@ async function boot() {
   showHome();
 }
 
-function frame(...kids) {
-  root.replaceChildren(h('div.wire', { 'data-mode': ui.transport ? ui.transport.kind : 'home' }, ...kids));
+function frame(screen, ...kids) {
+  root.replaceChildren(h('div.wire', { 'data-screen': screen }, ...kids));
 }
 
-function statusLine(fields) {
-  return h('div.wstatus', { role: 'status', 'aria-live': 'polite' }, fields.map((f) => h('span.wfield', null, f)));
+function plate(subtitle) {
+  return h('header.wplate', null, h('p.weyebrow', null, 'Two-player game'), h('h1.wtitle', null, rules.title), h('p.wintro', null, subtitle || gameView.intro));
 }
 
-// ─── Home: the three choices ────────────────────────────────────────────
+function nameField() {
+  const input = h('input.winput', { type: 'text', id: 'wire-name', maxlength: String(NAME_MAX), autocomplete: 'nickname', value: store.get(NAME_KEY) || '', placeholder: 'Player' });
+  input.addEventListener('change', () => store.set(NAME_KEY, cleanName(input.value)));
+  return { input, row: h('div.wfield', null, h('label', { for: 'wire-name' }, 'Your name'), input) };
+}
+
+function rulesBox() {
+  return h('details.wrules', null, h('summary', null, 'How to play'), gameView.rules());
+}
+
+// ─── Home: three ways to play ───────────────────────────────────────────
 
 function showHome(notice) {
   ui.transport?.close();
@@ -249,78 +262,75 @@ function showHome(notice) {
   const levels = rules.levels || [];
   const pickLevel = levels.length > 1;
   let level = levels[Math.min(1, levels.length - 1)]?.id;
-  const nameInput = h('input.winput', { type: 'text', id: 'wire-name', maxlength: String(NAME_MAX), autocomplete: 'nickname', value: store.get(NAME_KEY) || '', placeholder: 'Player' });
-  nameInput.addEventListener('change', () => store.set(NAME_KEY, cleanName(nameInput.value)));
+  const name = nameField();
+  const keepName = () => store.set(NAME_KEY, cleanName(name.input.value));
   const codeInput = h('input.winput.wcode', { type: 'text', id: 'wire-code', maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'K7Q2' });
   const err = h('p.werr', { role: 'alert' });
   const saved = store.get(LOCAL_KEY, sessionStorage);
 
-  const levelPicker = pickLevel
-    ? h(
-        'div.wlevels',
-        { role: 'radiogroup', 'aria-label': 'House level' },
-        levels.map((l) =>
-          h('label.wlevel', null, h('input', { type: 'radio', name: 'wire-level', value: l.id, checked: l.id === level, onchange: () => (level = l.id) }), ' ', l.name),
-        ),
-      )
-    : null;
+  const card = (kind, title, desc, onclick) =>
+    h('button.wmode', { type: 'button', onclick }, h('span.wmode-art', null, modeIcon(kind)), h('span.wmode-title', null, title), h('span.wmode-desc', null, desc));
 
-  const choice = (title, desc, onclick, extra) =>
-    h('div.wchoice', null, h('button.wchoice-btn', { type: 'button', onclick }, h('span.wchoice-name', null, title), h('span.wchoice-desc', null, desc)), extra);
+  let seg = null;
+  if (pickLevel) {
+    const buttons = levels.map((l) =>
+      h(
+        'button.wseg-btn',
+        {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': l.id === level ? 'true' : 'false',
+          onclick: () => {
+            level = l.id;
+            buttons.forEach((b, k) => b.setAttribute('aria-checked', levels[k].id === level ? 'true' : 'false'));
+          },
+        },
+        l.name,
+      ),
+    );
+    seg = h('div.wseg-row', null, h('span.wseg-label', { id: 'wire-level-label' }, 'House level'), h('div.wseg', { role: 'radiogroup', 'aria-labelledby': 'wire-level-label' }, buttons));
+  }
 
-  const keepName = () => store.set(NAME_KEY, cleanName(nameInput.value));
+  const join = () => {
+    const c = cleanCode(codeInput.value);
+    if (!c) {
+      err.textContent = 'A code is four letters and digits, like K7Q2.';
+      return;
+    }
+    keepName();
+    location.assign(roomPath(GAME, c));
+  };
+  codeInput.addEventListener('keydown', (e) => e.key === 'Enter' && join());
 
   frame(
-    statusLine([`${rules.title.toLowerCase()}`, 'two players', 'no sign-in']),
+    'home',
+    plate(),
     h(
-      'div.wbody',
+      'div.wpanel',
       null,
-      h('h1.wtitle', null, rules.title),
-      h('p.wintro', null, gameView.intro),
       notice ? h('p.wnotice', { role: 'status' }, notice) : null,
-      h('div.wfield-row', null, h('label', { for: 'wire-name' }, 'Your name'), nameInput),
+      name.row,
       h(
-        'div.wchoices',
+        'div.wmodes',
         null,
-        choice('Play a friend', 'Open a room and send the link. Works across devices.', () => {
+        card('online', 'Online', 'Open a room and send the link. Works across devices.', () => {
           keepName();
           openRoom(null, true);
         }),
-        choice('Same device', rules.hidden ? 'Two players, one screen. Pass it across between turns: moves stay hidden.' : 'Two players take turns on one screen.', () => startLocal(null)),
-        choice(
-          'Play the house',
-          pickLevel ? 'The computer. Pick a level below.' : 'The computer. It learns how you play.',
-          () => {
-            keepName();
-            if (rules.hidden) openRoom(null, true, level);
-            else startLocal(level);
-          },
-          levelPicker,
-        ),
-      ),
-      saved ? h('p.wresume', null, button('Resume the game on this device', () => startLocal(null, JSON.parse(saved)), 'quiet')) : null,
-      h(
-        'div.wjoin',
-        null,
-        h('label', { for: 'wire-code' }, 'Have a code?'),
-        codeInput,
-        button('Join', () => {
-          const c = cleanCode(codeInput.value);
-          if (!c) {
-            err.textContent = 'A code is four letters and digits, like K7Q2.';
-            return;
-          }
+        card('local', 'Same device', rules.hidden ? 'Two players, one screen. Pass it across; orders stay sealed.' : 'Two players take turns on one screen.', () => startLocal(null)),
+        card('house', 'Vs house', rules.hidden ? 'Play the computer. It learns where you stack.' : 'Play the computer at the level below.', () => {
           keepName();
-          location.assign(roomPath(GAME, c));
+          if (rules.hidden) openRoom(null, true, level);
+          else startLocal(level);
         }),
       ),
+      seg,
+      saved ? h('p.wresume', null, button('Resume the game on this device', () => startLocal(null, JSON.parse(saved)), 'quiet')) : null,
+      h('div.wjoin', null, h('label', { for: 'wire-code' }, 'Have a room code?'), codeInput, button('Join', join, 'quiet')),
       err,
-      h('details.wrules', null, h('summary', null, 'How to play'), gameView.rules()),
+      rulesBox(),
     ),
   );
-  codeInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') codeInput.nextElementSibling.click();
-  });
 }
 
 // ─── Rooms ──────────────────────────────────────────────────────────────
@@ -336,7 +346,7 @@ function startLocal(house, snapshot = null) {
 
 async function openRoom(code, create, houseLevel) {
   ui.transport?.close();
-  frame(statusLine([code ? `room ${code}` : 'room ····', 'connecting']), h('div.wbody', null, h('p.wwait', null, 'Connecting', h('span.wcursor', { 'aria-hidden': 'true' }, '_'))));
+  frame('wait', plate(code ? `Joining room ${code}` : 'Opening a room'), h('div.wpanel', null, h('p.wwait', null, 'Connecting…')));
   const t = new Online({
     code,
     create,
@@ -364,10 +374,10 @@ async function openRoom(code, create, houseLevel) {
 }
 
 function showJoin(code, error) {
-  const nameInput = h('input.winput', { type: 'text', id: 'wire-name', maxlength: String(NAME_MAX), value: store.get(NAME_KEY) || '', placeholder: 'Player' });
+  const name = nameField();
   const err = h('p.werr', { role: 'alert' }, error && !/gone/.test(error) ? error : '');
   const join = async () => {
-    store.set(NAME_KEY, cleanName(nameInput.value));
+    store.set(NAME_KEY, cleanName(name.input.value));
     const r = await ui.transport.send('room:join', { name: myName() });
     if (!r.ok) {
       err.textContent = r.error;
@@ -376,23 +386,22 @@ function showJoin(code, error) {
     saveToken(code, r.token);
   };
   frame(
-    statusLine([`room ${code}`, rules.title.toLowerCase(), connWord()]),
-    h(
-      'div.wbody',
-      null,
-      h('h1.wtitle', null, rules.title),
-      h('p.wintro', null, `You have been invited to room ${code}.`),
-      h('div.wfield-row', null, h('label', { for: 'wire-name' }, 'Your name'), nameInput),
-      h('p', null, button('Take the open seat', join)),
-      err,
-      h('p', null, h('a', { href: `/play/${GAME}/` }, 'Start your own game instead')),
-      h('details.wrules', null, h('summary', null, 'How to play'), gameView.rules()),
-    ),
+    'join',
+    plate(`You have been invited to room ${code}.`),
+    h('div.wpanel', null, name.row, h('p.wactions', null, button('Take the open seat', join, 'big')), err, h('p.wsmall', null, h('a', { href: `/play/${GAME}/` }, 'Start your own game instead')), rulesBox()),
   );
 }
 
-function connWord() {
-  return { live: '● live', connecting: '○ connecting', offline: '× offline, retrying', local: '', house: '' }[ui.status] ?? ui.status;
+const CONN = {
+  live: ['Live', '●'],
+  connecting: ['Connecting', '○'],
+  offline: ['Offline, retrying', '×'],
+};
+
+function connBadge() {
+  const c = CONN[ui.status];
+  if (!c) return null;
+  return h('span.wconn', { 'data-conn': ui.status }, h('span.wconn-dot', { 'aria-hidden': 'true' }, c[1]), c[0]);
 }
 
 function onState(view) {
@@ -418,7 +427,7 @@ async function act(t, d) {
 /** Display names, with "(you)" online. */
 function names(v) {
   return v.seats.map((s, i) => {
-    if (!s) return 'open seat';
+    if (!s) return 'Open seat';
     const base = s.bot ? `The house${s.level && (rules.levels || []).length > 1 ? ` (${s.level})` : ''}` : s.name;
     return ui.transport.kind === 'online' && i === v.you ? `${base} (you)` : base;
   });
@@ -429,6 +438,44 @@ function localSeat(v) {
   if (v.status !== 'playing') return -1;
   const open = v.toMove.filter((i) => !v.submitted[i] && !v.seats[i].bot);
   return open.length ? open[0] : -1;
+}
+
+function pips(n, max, label) {
+  return h(
+    'span.wpips',
+    { role: 'img', 'aria-label': label },
+    Array.from({ length: max }, (_, k) => h(`span.wpip${k < n ? '.is-on' : ''}`)),
+  );
+}
+
+/** The top bar: each player's piece, name, score and pips; the room in the middle. */
+function scoreBar(v, nm) {
+  const sc = gameView.score(v);
+  const t = ui.transport;
+  const side = (i) =>
+    h(
+      `div.wside.seat-${i}`,
+      { 'data-turn': v.status === 'playing' && v.toMove.includes(i) && !v.submitted[i] ? 'yes' : 'no', 'data-open': v.seats[i] ? null : 'yes' },
+      seatIcon(i, 'wicon wicon-lg'),
+      h('span.wside-text', null, h('span.wside-name', null, nm[i]), h('span.wside-state', null, playerState(v, i))),
+      sc.points ? h('span.wside-points', { 'data-score': String(i), 'aria-label': `${sc.points[i]} points` }, String(sc.points[i])) : null,
+      pips(Math.min(sc.pips[i], sc.pipMax), sc.pipMax, `${sc.pips[i]} ${sc.pipLabel}`),
+    );
+  const series = v.series.wins[0] + v.series.wins[1] + v.series.draws ? `Series ${v.series.wins[0]}–${v.series.wins[1]}${v.series.draws ? `, ${v.series.draws} drawn` : ''}` : null;
+  return h(
+    'div.wscore',
+    null,
+    side(0),
+    h(
+      'div.wmeta',
+      null,
+      h('span.wmeta-room', null, t.kind === 'online' ? `Room ${v.code}` : t.kind === 'house' ? 'Vs the house' : 'Same device'),
+      sc.label ? h('span.wmeta-label', null, sc.label) : null,
+      series ? h('span', null, series) : null,
+      t.kind === 'online' ? connBadge() : null,
+    ),
+    side(1),
+  );
 }
 
 function render() {
@@ -448,74 +495,93 @@ function render() {
     if (!someoneIn) ui.passedTo = -1;
   }
 
-  const fields = [
-    local ? (t.kind === 'house' ? 'vs the house' : 'same device') : `room ${v.code}`,
-    ...gameView.status(v, nm),
-    `series ${v.series.wins[0]}–${v.series.wins[1]}${v.series.draws ? ` (${v.series.draws} drawn)` : ''}`,
-    connWord(),
-  ].filter(Boolean);
-
-  const body = h('div.wbody');
-  if (v.status === 'lobby') body.append(renderLobby(v, nm));
-  else {
-    const canMove = v.status === 'playing' && perspective >= 0 && v.toMove.includes(perspective) && !(local ? v.submitted[perspective] : v.submitted[v.you]);
-    if (!ui.game) ui.game = gameView.mount({ submit: (move) => act('game:move', ui.transport.kind !== 'online' ? { move, seat: ui.perspective } : { move }), reduced });
-    ui.perspective = perspective;
-    body.append(
-      h(
-        'div.wplayers',
-        null,
-        [0, 1].map((i) =>
-          h(
-            `div.wplayer.seat-${i}`,
-            { 'data-turn': v.toMove.includes(i) && !v.submitted[i] ? 'yes' : 'no' },
-            h('span.wmark', { 'aria-hidden': 'true' }, MARKS[i]),
-            h('span.wname', null, nm[i]),
-            h('span.wstate', null, playerState(v, i)),
-          ),
-        ),
-      ),
-      ui.game.el,
-    );
-    ui.game.render(v, { perspective, names: nm, local, canMove, mine: local ? null : v.mine, fresh: v.seq !== ui.lastSeq });
-    if (v.status === 'over') body.append(renderOver(v, nm));
-    else body.append(h('p.wactions', null, button(local ? 'Quit to menu' : 'Leave room', leave, 'quiet')));
+  if (v.status === 'lobby') {
+    frame('lobby', scoreBar(v, nm), renderLobby(v, nm), h('p.wflash', { role: 'alert' }));
+    ui.lastSeq = v.seq;
+    return;
   }
-  body.append(h('p.wflash', { role: 'alert' }));
-  ui.lastSeq = v.seq;
+
+  const canMove = v.status === 'playing' && perspective >= 0 && v.toMove.includes(perspective) && !(local ? v.submitted[perspective] : v.submitted[v.you]);
+  if (!ui.game) {
+    ui.game = gameView.mount({
+      submit: (move) => act('game:move', ui.transport.kind !== 'online' ? { move, seat: ui.perspective } : { move }),
+      reduced,
+      scoreEl: (i) => root.querySelector(`[data-score="${i}"]`),
+    });
+  }
+  ui.perspective = perspective;
+  const tail = v.status === 'over' ? renderOver(v, nm) : h('p.wactions.wactions-end', null, button(local ? 'Quit to menu' : 'Leave room', leave, 'quiet'));
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-  frame(statusLine(fields), body);
+  frame(v.status, scoreBar(v, nm), ui.game.el, tail, h('p.wflash', { role: 'alert' }));
+  ui.game.render(v, { perspective, names: nm, local, canMove, mine: local ? null : v.mine, fresh: v.seq !== ui.lastSeq });
+  ui.lastSeq = v.seq;
   if (keepFocus) root.querySelector(`[data-key="${keepFocus}"]`)?.focus();
 }
 
 function playerState(v, i) {
   const s = v.seats[i];
-  if (!s) return 'open';
-  if (!s.connected) return 'away';
-  if (v.status === 'over') return v.rematch[i] ? 'wants a rematch' : '';
-  if (v.status !== 'playing') return 'ready';
+  if (!s) return 'Waiting';
+  if (!s.connected) return 'Away';
+  if (v.status === 'over') return v.rematch[i] ? 'Wants a rematch' : '';
+  if (v.status !== 'playing') return 'Ready';
   if (!v.toMove.includes(i)) return '';
-  if (rules.hidden) return v.submitted[i] ? 'locked in' : 'deciding';
-  return 'to move';
+  if (rules.hidden) return v.submitted[i] ? 'Orders sealed' : 'Planning';
+  return 'To move';
+}
+
+/** A button that only fires after being held down (pointer, Space or Enter). */
+function holdButton(label, seat, onDone) {
+  const btn = h('button.whold', { type: 'button', 'aria-label': `${label}. Press and hold.` }, h('span.whold-fill', { 'aria-hidden': 'true' }), seatIcon(seat, 'wicon wicon-lg'), h('span.whold-label', null, label));
+  let timer = null;
+  const start = () => {
+    if (timer) return;
+    btn.classList.add('is-holding');
+    timer = setTimeout(() => {
+      timer = null;
+      onDone();
+    }, HOLD_MS);
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    timer = null;
+    btn.classList.remove('is-holding');
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    btn.setPointerCapture?.(e.pointerId);
+    start();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(type, stop);
+  btn.addEventListener('keydown', (e) => {
+    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+      e.preventDefault();
+      start();
+    }
+  });
+  btn.addEventListener('keyup', (e) => (e.key === ' ' || e.key === 'Enter') && stop());
+  btn.addEventListener('blur', stop);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  return btn;
 }
 
 function renderPass(v, seat, nm) {
   frame(
-    statusLine(['same device', ...gameView.status(v, nm)]),
+    'pass',
     h(
-      'div.wbody.wpass',
-      null,
-      h('p.wpass-mark', { 'aria-hidden': 'true' }, MARKS[seat]),
-      h('h2.wpass-title', null, `Pass to ${nm[seat]}`),
-      h('p.wpass-note', null, `${nm[1 - seat]} has locked in. Their move stays hidden until both are in.`),
-      button(`I'm ${nm[seat]}: continue`, () => {
+      'div.wcover',
+      { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'wire-pass-title' },
+      envelope(),
+      h('p.wcover-eyebrow', null, `${nm[1 - seat]} has sealed their orders`),
+      h('h2.wcover-title', { id: 'wire-pass-title' }, `Pass to ${nm[seat]}`),
+      h('p.wcover-note', null, 'Both sets of orders open together once they are in.'),
+      holdButton('Hold to open', seat, () => {
         ui.passedTo = seat;
         render();
-        root.querySelector('.wgame button:not(:disabled)')?.focus();
+        root.querySelector('.ftile-hit')?.focus();
       }),
     ),
   );
-  root.querySelector('.wpass .wbtn')?.focus();
+  root.querySelector('.whold')?.focus();
 }
 
 function renderLobby(v, nm) {
@@ -523,55 +589,62 @@ function renderLobby(v, nm) {
   const empty = v.seats.findIndex((s) => !s);
   const hasHouse = v.seats.some((s) => s && s.bot);
   const levels = rules.levels || [];
-  const seatRow = (i) =>
+  const seatCard = (i) =>
     h(
       `div.wseat.seat-${i}`,
-      null,
-      h('span.wseat-label', null, `seat ${SEAT_LABELS[i]}`),
-      h('span.wmark', { 'aria-hidden': 'true' }, MARKS[i]),
-      h('span.wname', null, nm[i]),
-      h('span.wstate', null, v.seats[i] ? (v.seats[i].connected ? 'here' : 'away') : 'waiting for a friend'),
+      { 'data-open': v.seats[i] ? 'no' : 'yes' },
+      v.seats[i] ? seatIcon(i, 'wicon wicon-xl') : h('span.wseat-empty', { 'aria-hidden': 'true' }),
+      h('span.wseat-label', null, `Seat ${SEAT_LABELS[i]}`),
+      h('span.wseat-name', null, nm[i]),
+      h('span.wseat-state', null, v.seats[i] ? (v.seats[i].connected ? 'Here' : 'Away') : 'Waiting for a friend'),
     );
-  const copy = button('Copy link', async (e) => {
-    try {
-      await navigator.clipboard.writeText(link);
-      e.target.textContent = 'Copied';
-      setTimeout(() => (e.target.textContent = 'Copy link'), 2000);
-    } catch {
-      flash('Copy the link from the box.');
-    }
-  });
-  const linkBox = h('input.winput.wlink', { type: 'text', readonly: true, value: link, 'aria-label': 'Room link', onfocus: (e) => e.target.select() });
+  const copy = button(
+    'Copy room link',
+    async (e) => {
+      const b = e.currentTarget;
+      try {
+        await navigator.clipboard.writeText(link);
+        b.textContent = 'Copied';
+        setTimeout(() => (b.textContent = 'Copy room link'), 2000);
+      } catch {
+        flash('Copy the link from the box above.');
+      }
+    },
+    'big',
+  );
   return h(
-    'div.wlobby',
+    'div.wpanel.wlobby',
     null,
-    h('h2.wh2', null, `Room ${v.code}`),
-    seatRow(0),
-    seatRow(1),
+    h('div.wseats', null, seatCard(0), h('span.wvs', { 'aria-hidden': 'true' }, 'vs'), seatCard(1)),
     empty >= 0
       ? h(
           'div.wshare',
           null,
-          h('p', null, 'Send this link to a friend. When they join, either of you can start.'),
-          h('div.wshare-row', null, linkBox, copy),
+          h('p.wshare-note', null, 'Send this link to a friend. When they join, either of you can start.'),
+          h('input.winput.wlink', { type: 'text', readonly: true, value: link, 'aria-label': 'Room link', onfocus: (e) => e.target.select() }),
+          copy,
           h(
-            'p',
+            'p.wactions',
             null,
             rules.hidden
-              ? button('Play the house', () => act('room:house', { level: levels[0]?.id }))
+              ? button('Play the house instead', () => act('room:house', { level: levels[0]?.id }), 'quiet')
               : // Open games play the house in this browser (see the top of this file).
-                button('Play the house instead', async () => {
-                  await ui.transport.send('room:leave');
-                  saveToken(v.code, null);
-                  history.replaceState(null, '', `/play/${GAME}/`);
-                  startLocal(levels[Math.min(1, levels.length - 1)].id);
-                }),
+                button(
+                  'Play the house instead',
+                  async () => {
+                    await ui.transport.send('room:leave');
+                    saveToken(v.code, null);
+                    history.replaceState(null, '', `/play/${GAME}/`);
+                    startLocal(levels[Math.min(1, levels.length - 1)].id);
+                  },
+                  'quiet',
+                ),
           ),
         )
       : h(
           'p.wactions',
           null,
-          button(v.series.wins[0] + v.series.wins[1] + v.series.draws ? 'Start the next match' : 'Start the match', () => act('room:start')),
+          button(v.series.wins[0] + v.series.wins[1] + v.series.draws ? 'Start the next match' : 'Start the match', () => act('room:start'), 'big'),
           hasHouse ? button('Send the house away', () => act('room:unhouse'), 'quiet') : null,
         ),
     h('p.wactions', null, button('Leave room', leave, 'quiet')),
@@ -581,24 +654,26 @@ function renderLobby(v, nm) {
 function renderOver(v, nm) {
   const res = v.result;
   const local = ui.transport.kind !== 'online';
+  const plain = (i) => nm[i].replace(' (you)', '');
   let headline;
-  if (res.winner === null) headline = 'A draw.';
-  else headline = `${MARKS[res.winner]} ${nm[res.winner].replace(' (you)', '')} ${local || res.winner !== v.you ? 'wins' : 'win'}.`;
-  if (!local && res.winner === v.you) headline = `${MARKS[res.winner]} You win.`;
+  if (res.winner === null) headline = 'A draw';
+  else if (!local && res.winner === v.you) headline = 'You win';
+  else headline = `${plain(res.winner)} wins`;
   const askedAlready = !local && v.rematch[v.you];
   return h(
     'div.wover',
-    { role: 'status' },
-    h('h2.wh2', null, headline),
+    { role: 'status', 'data-winner': res.winner === null ? 'none' : String(res.winner) },
+    h('div.wover-art', null, res.winner === null ? [seatIcon(0, 'wicon wicon-xl'), seatIcon(1, 'wicon wicon-xl')] : seatIcon(res.winner, 'wicon wicon-xxl')),
+    h('h2.wover-title', null, headline),
     h('p.wover-why', null, gameView.reason(v, nm)),
     h(
       'p.wactions',
       null,
-      button(askedAlready ? 'Waiting for a rematch' : 'Rematch', () => act('game:rematch'), askedAlready ? 'quiet' : ''),
+      button(askedAlready ? 'Waiting for a rematch' : 'Rematch', () => act('game:rematch'), askedAlready ? 'quiet' : 'big', { disabled: askedAlready }),
       local ? null : button('Back to lobby', () => act('room:lobby'), 'quiet'),
       button(local ? 'Quit to menu' : 'Leave room', leave, 'quiet'),
     ),
-    h('p.wnote', null, 'A rematch swaps who leads.'),
+    h('p.wsmall', null, 'A rematch swaps who leads.'),
   );
 }
 
