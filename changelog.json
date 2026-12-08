@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.26.3",
+    "date": "2026-12-08",
+    "title": "Sea Battle polish",
+    "bullets": [
+      "A miss lands with one splash ring, a hit bursts open, and a sunk ship darkens into the chart with only its light crosses left, so hits no longer pile up on the hull.",
+      "Ships are shaded enamel with a shadow on the paper, the chart has a faint paper grain, and the chart you fire at is a little bigger on a phone.",
+      "Your shot and the answer now land one after the other, and the fire bar keeps its place between turns so nothing jumps."
+    ]
+  },
+  {
     "version": "1.26.2",
     "date": "2026-12-08",
     "title": "One look for the newer two-player games",

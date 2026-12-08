@@ -3,10 +3,12 @@
  * the mainland down the left edge, Key Biscayne off the top right, soundings,
  * depth contours, the channel and Stiltsville. The 10 by 10 grid sits on the
  * open water. Hits are dark starbursts with a light cross, misses thin hollow
- * rings: they differ in shape and lightness, never by hue.
+ * rings: they differ in shape and lightness, never by hue. A miss lands with
+ * one splash ring, a hit bursts open, and a sunk ship darkens into the chart
+ * with only the light crosses left on it.
  * Game rules live in sea.js; this file only draws.
  */
-import { h, s, piece } from '../dom.js';
+import { h, s, vars, piece } from '../dom.js';
 import { SIZE, CELLS, FLEET, shipCells, validFleet, randomFleet, occupancy, shotsDue, cellName } from './sea.js';
 
 const COLS = 'ABCDEFGHIJ';
@@ -90,8 +92,15 @@ function chartArt() {
 
 const center = (i) => [M + (i % SIZE) * 10 + 5, M + Math.floor(i / SIZE) * 10 + 5];
 
-/** A ship as a hull: rounded stern, pointed bow at its first cell. */
-function hull(ship, k, kind, selected) {
+/**
+ * A ship as a hull: rounded stern, pointed bow at its first cell. Navy enamel
+ * lit from the top left, with a shadow on the paper below and to the right.
+ * opts: selected (lifted off the chart), sinking ('own' when a hull you could
+ * see darkens, 'enemy' when a hidden one surfaces as it sinks), placed (it has
+ * just been set down), delay in ms.
+ */
+function hull(ship, k, kind, { selected = false, sinking = null, placed = false, delay = 0 } = {}) {
+  // delay may be negative: an animation that began on an earlier draw carries on from where it was.
   const [r, c, dir] = ship;
   const len = FLEET[k].len;
   const x0 = M + c * 10;
@@ -99,19 +108,43 @@ function hull(ship, k, kind, selected) {
   const L = len * 10;
   // Drawn running right; turned for ships that run down.
   const d = `M${1.6} 5 L 6.4 1.6 H ${L - 3.6} Q ${L - 1.2} 1.6, ${L - 1.2} 5 Q ${L - 1.2} 8.4, ${L - 3.6} 8.4 H 6.4 Z`;
-  const turrets = Array.from({ length: len - 1 }, (_, t) => s('circle', { cx: 10 + t * 10, cy: 5, r: 1.15, class: 'sturret' }));
+  const turrets = (cls) => Array.from({ length: len - 1 }, (_, t) => s('circle', { cx: 10 + t * 10, cy: 5, r: 1.15, class: cls }));
+  // The shadow falls below and to the right on the screen, whichever way the hull is turned.
+  const lift = selected ? 2.2 : 1;
+  const drop = dir ? `translate(${0.8 * lift} ${-0.6 * lift})` : `translate(${0.6 * lift} ${0.8 * lift})`;
+  // The lit edge: the top of a hull that runs across, the left of one that runs down.
+  const lit = dir ? `M7 7.7H${L - 4}` : `M7 2.3H${L - 4}`;
+  const solid = kind === 'own';
+  const body = s(
+    'g',
+    { class: `ship-body${placed ? ' is-placed' : ''}` },
+    solid ? s('path', { d, class: 'shull-shadow', transform: drop }) : null,
+    s('path', { d, class: 'shull' }),
+    solid ? s('path', { d: lit, class: 'shull-lit' }) : null,
+    kind === 'ghost' ? null : turrets('sturret'),
+    // A ship of yours that has just sunk: the enamel hull fades away over the dark one.
+    sinking === 'own' ? s('g', { class: 'ship-afloat' }, s('path', { d, class: 'shull-afloat' }), s('path', { d: lit, class: 'shull-lit' }), turrets('sturret-afloat')) : null,
+  );
+  if (delay) vars(body, { d: `${delay}ms` });
   return s(
     'g',
-    { class: `ship is-${kind}${selected ? ' is-selected' : ''}`, transform: dir ? `translate(${x0 + 10} ${y0}) rotate(90)` : `translate(${x0} ${y0})` },
-    s('path', { d, class: 'shull' }),
-    kind === 'ghost' ? null : turrets,
+    { class: `ship is-${kind}${dir ? ' is-v' : ''}${selected ? ' is-selected' : ''}${sinking === 'enemy' ? ' is-rising' : ''}`, transform: dir ? `translate(${x0 + 10} ${y0}) rotate(90)` : `translate(${x0} ${y0})` },
+    body,
   );
 }
 
-function missMark(i, fresh) {
+/** A miss: a hollow ring. A new one lands with a single splash ring spreading out from it. */
+function missMark(i, fresh, delay = 0) {
   const [x, y] = center(i);
   // The animated group sits inside a positioned one: a CSS transform would replace an SVG translate.
-  return s('g', { transform: `translate(${x} ${y})` }, s('g', { class: `smark smiss${fresh ? ' is-fresh' : ''}` }, s('circle', { r: 2.5, class: 'smiss-ring' }), s('circle', { r: 0.55, class: 'smiss-dot' })));
+  const g = s(
+    'g',
+    { transform: `translate(${x} ${y})` },
+    fresh ? s('circle', { r: 2.5, class: 'smiss-splash' }) : null,
+    s('g', { class: `smark smiss${fresh ? ' is-fresh' : ''}` }, s('circle', { r: 2.5, class: 'smiss-ring' }), s('circle', { r: 0.55, class: 'smiss-dot' })),
+  );
+  if (delay) vars(g, { d: `${delay}ms` });
+  return g;
 }
 
 const BURST = (() => {
@@ -124,23 +157,40 @@ const BURST = (() => {
   return `M${pts.join(' ')}Z`;
 })();
 
-function hitMark(i, fresh) {
+/**
+ * A hit: a dark starburst with a light cross. A new one bursts open with one
+ * quick flash ring. On a sunk ship only the cross stays, so a row of hits
+ * does not pile up on the hull; sinking fades the bursts out as it darkens.
+ */
+function hitMark(i, { fresh = false, sunk = false, sinking = false, delay = 0 } = {}) {
+  const [x, y] = center(i);
+  const g = s(
+    'g',
+    { transform: `translate(${x} ${y})` },
+    fresh ? s('circle', { r: 4.3, class: 'shit-flash' }) : null,
+    s(
+      'g',
+      { class: `smark shit${fresh ? ' is-fresh' : ''}${sunk ? ' is-sunk' : ''}${sinking ? ' is-sinking' : ''}` },
+      s('path', { d: BURST, class: 'shit-burst' }),
+      s('path', { d: 'M-1.6 -1.6 L1.6 1.6 M1.6 -1.6 L-1.6 1.6', class: 'shit-x' }),
+    ),
+  );
+  if (delay) vars(g, { d: `${delay}ms` });
+  return g;
+}
+
+function aimMark(i, n, fresh) {
   const [x, y] = center(i);
   return s(
     'g',
     { transform: `translate(${x} ${y})` },
-    s('g', { class: `smark shit${fresh ? ' is-fresh' : ''}` }, s('path', { d: BURST, class: 'shit-burst' }), s('path', { d: 'M-1.6 -1.6 L1.6 1.6 M1.6 -1.6 L-1.6 1.6', class: 'shit-x' })),
-  );
-}
-
-function aimMark(i, n) {
-  const [x, y] = center(i);
-  return s(
-    'g',
-    { class: 'smark saim', transform: `translate(${x} ${y})` },
-    s('circle', { r: 3.4, class: 'saim-ring' }),
-    s('path', { d: 'M0 -4.6V-2.2M0 2.2V4.6M-4.6 0H-2.2M2.2 0H4.6', class: 'saim-tick' }),
-    n ? s('text', { y: 1.1, class: 'saim-n' }, document.createTextNode(String(n))) : null,
+    s(
+      'g',
+      { class: `smark saim${fresh ? ' is-fresh' : ''}` },
+      s('circle', { r: 3.4, class: 'saim-ring' }),
+      s('path', { d: 'M0 -4.6V-2.2M0 2.2V4.6M-4.6 0H-2.2M2.2 0H4.6', class: 'saim-tick' }),
+      n ? s('text', { y: 1.1, class: 'saim-n' }, document.createTextNode(String(n))) : null,
+    ),
   );
 }
 
@@ -148,19 +198,47 @@ function aimMark(i, n) {
  * One chart. ships: [{ ship, k, kind: 'own' | 'sunk' | 'ghost' }]; shots: the
  * 100-character string of shots fired into these waters; fresh: cells to
  * animate; aim: cells aimed; onCell(i) when a cell is tapped, if live.
+ * fresh and sinking are Maps from a cell or a ship's index to its animation
+ * delay in ms (negative once it is under way, so a redraw in the middle
+ * carries on instead of starting over). own: whether the viewer could see
+ * these ships before; placed: ships just set down; aimNew: the cell aimed a
+ * moment ago; turned: the turn has just come round.
  */
-function chart({ id, title, caption, ships, shots, fresh = new Set(), aim = [], selected = -1, live = false, onCell, describe, small = false }) {
+function chart({ id, title, caption, ships, shots, fresh = new Map(), aim = [], selected = -1, live = false, onCell, describe, small = false, sinking = new Map(), own = false, placed = [], aimNew = -1, turned = false }) {
   const marks = [];
-  for (let i = 0; i < CELLS; i++) {
-    if (shots[i] === 'o') marks.push(missMark(i, fresh.has(i)));
-    else if (shots[i] === 'x') marks.push(hitMark(i, fresh.has(i)));
+  const sunkCells = new Set();
+  const sinkingCells = new Map();
+  for (const x of ships) {
+    if (x.kind !== 'sunk') continue;
+    for (const i of shipCells(x.ship, x.k) || []) {
+      sunkCells.add(i);
+      if (sinking.has(x.k)) sinkingCells.set(i, sinking.get(x.k));
+    }
   }
-  aim.forEach((i, n) => marks.push(aimMark(i, aim.length > 1 ? n + 1 : 0)));
+  for (let i = 0; i < CELLS; i++) {
+    const delay = fresh.get(i) || 0;
+    if (shots[i] === 'o') marks.push(missMark(i, fresh.has(i), delay));
+    else if (shots[i] === 'x') {
+      const mark = hitMark(i, { fresh: fresh.has(i), sunk: sunkCells.has(i), sinking: sinkingCells.has(i), delay });
+      if (sinkingCells.get(i)) vars(mark, { sd: `${sinkingCells.get(i)}ms` });
+      marks.push(mark);
+    }
+  }
+  aim.forEach((i, n) => marks.push(aimMark(i, aim.length > 1 ? n + 1 : 0, i === aimNew)));
   const svg = s(
     'svg',
     { class: 'schart-svg', viewBox: `0 0 ${VIEW} ${VIEW}`, 'aria-hidden': 'true', focusable: 'false' },
     chartArt(),
-    s('g', { class: 'sships' }, ships.map((x) => hull(x.ship, x.k, x.kind, x.k === selected))),
+    s(
+      'g',
+      { class: 'sships' },
+      ships.map((x) => {
+        const going = x.kind === 'sunk' && sinking.has(x.k);
+        const g = hull(x.ship, x.k, x.kind, { selected: x.k === selected, sinking: going ? (own ? 'own' : 'enemy') : null, placed: placed.includes(x.k), delay: placed.length > 1 ? x.k * 35 : 0 });
+        if (going && sinking.get(x.k)) vars(g, { sd: `${sinking.get(x.k)}ms` });
+        return g;
+      }),
+    ),
     s('g', { class: 'smarks' }, marks),
   );
   const cells = [];
@@ -193,7 +271,7 @@ function chart({ id, title, caption, ships, shots, fresh = new Set(), aim = [], 
     btn.focus();
   });
   return h(
-    `div.seab${small ? '.is-small' : ''}${live ? '.is-live' : ''}`,
+    `div.seab${small ? '.is-small' : ''}${live ? '.is-live' : ''}${turned ? '.is-turned' : ''}`,
     { role: 'region', 'aria-label': title },
     h('div.seab-head', null, h('h3.seab-title', null, title), caption ? h('span.seab-cap', null, caption) : null),
     h('div.schart', null, svg, grid),
@@ -201,7 +279,7 @@ function chart({ id, title, caption, ships, shots, fresh = new Set(), aim = [], 
 }
 
 /** The roster: each ship's name and a bar of its length, struck through once sunk. */
-function roster(title, sunk, seat) {
+function roster(title, sunk, seat, justSunk = new Map()) {
   return h(
     'div.sroster',
     null,
@@ -209,15 +287,17 @@ function roster(title, sunk, seat) {
     h(
       'ul',
       null,
-      FLEET.map((f, k) =>
-        h(
-          `li${sunk[k] ? '.is-sunk' : ''}`,
+      FLEET.map((f, k) => {
+        const li = h(
+          `li${sunk[k] ? '.is-sunk' : ''}${justSunk.has(k) ? '.is-new' : ''}`,
           null,
           h('span.sroster-bar', { 'aria-hidden': 'true' }, Array.from({ length: f.len }, () => h('span'))),
           h('span.sroster-name', null, f.name),
           sunk[k] ? h('span.sroster-state', null, 'sunk') : null,
-        ),
-      ),
+        );
+        if (justSunk.get(k)) vars(li, { sd: `${justSunk.get(k)}ms` });
+        return li;
+      }),
     ),
   );
 }
@@ -276,6 +356,11 @@ export default {
     return { eyebrow: shotSummary(m.last, nm, -1).replace(/\.$/, ''), note: 'Your waters and your shots are on the next screen.' };
   },
 
+  /** How long the last shots take to land, before the result shows. */
+  settle() {
+    return 900;
+  },
+
   reason(v, nm) {
     const m = v.match;
     return `${plain(nm[v.result.winner])} sank the last ship after ${[...m.shots[v.result.winner]].filter((x) => x !== '.').length} shots.`;
@@ -289,21 +374,69 @@ export default {
     let selected = 0;
     let aim = [];
     let aimFor = '';
+    let aimNew = -1;
+    let placed = [];
     let shownTurns = -1;
+    let shownCanMove = false;
+    // When each new shot and each sinking first showed, keyed by whose waters it is in.
+    const born = new Map();
+    const sunkBorn = new Map();
+    const SHOT_MS = 800;
+    const SINK_MS = 1200;
+    /** When both shots arrive at once, the answer waits this long for the first to land. */
+    const ANSWER_MS = 650;
+    let shownShots = null;
+    let shownSunk = null;
 
     function render(v, info) {
       current = { v, info };
       const m = v.match;
       const p = info.perspective;
-      const fresh = m.turns !== shownTurns && m.last ? new Set(m.last.cells) : new Set();
-      const freshSeat = m.last ? m.last.seat : -1;
+      // New shots animate for a moment. They are found by comparing the
+      // charts with the last draw, because the other player's answer can
+      // arrive in the same update: then the earlier shot lands first and the
+      // answer follows. Each one remembers when it began, so a redraw in the
+      // middle carries its animation on instead of cutting it. A salvo lands
+      // one shot after another.
+      const now = performance.now();
+      if (m.turns !== shownTurns && m.shots) {
+        const lastSeat = m.last ? m.last.seat : -1;
+        const added = [0, 1].map((seat) => {
+          if (!shownShots) return seat === lastSeat ? m.last.cells : [];
+          return [...m.shots[seat]].map((ch, i) => (ch !== '.' && shownShots[seat][i] === '.' ? i : -1)).filter((i) => i >= 0);
+        });
+        const both = added[0].length && added[1].length;
+        for (const seat of [0, 1]) {
+          const into = 1 - seat;
+          const start = now + (both && seat === lastSeat ? ANSWER_MS : 0);
+          added[seat].forEach((c, n) => born.set(`${into}:${c}`, start + n * 90));
+          if (ctx.reduced.matches) continue;
+          m.sunk[into].forEach((gone, k) => {
+            if (gone && (shownSunk ? !shownSunk[into][k] : seat === lastSeat && m.last.sunk.includes(k))) sunkBorn.set(`${into}:${k}`, start);
+          });
+        }
+      }
+      shownShots = m.shots ? m.shots.slice() : null;
+      shownSunk = m.sunk ? m.sunk.map((a) => a.slice()) : null;
       shownTurns = m.turns;
+      const recent = (map, life) => (waters) => {
+        const out = new Map();
+        for (const [key, at] of map) {
+          if (now - at > life) map.delete(key);
+          else if (key.startsWith(`${waters}:`)) out.set(Number(key.slice(2)), Math.round(at - now));
+        }
+        return out;
+      };
+      const freshIn = recent(born, SHOT_MS);
+      const sinkingIn = recent(sunkBorn, SINK_MS);
+      const turned = info.canMove && !shownCanMove && m.phase === 'fire' && !ctx.reduced.matches;
+      shownCanMove = info.canMove;
       const kids = [];
 
       if (m.phase === 'place') kids.push(...placement(v, info));
       else if (p < 0) {
         // Same device, match over: both charts in full.
-        kids.push(h('div.sea-boards.is-even', null, [0, 1].map((seat) => waters(v, info, seat, seat, fresh, freshSeat))));
+        kids.push(h('div.sea-boards.is-even', null, [0, 1].map((seat) => waters(v, info, seat, seat, freshIn(seat), sinkingIn(seat)))));
       } else {
         const them = 1 - p;
         const key = `${v.series.wins.join()}-${v.series.draws}-${m.turns}-${p}`;
@@ -318,19 +451,32 @@ export default {
           caption: info.canMove ? (due > 1 ? `Aim ${due} shots` : 'Tap to aim') : null,
           ships: enemyShips(m, them, v.status === 'over'),
           shots: m.shots[p],
-          fresh: freshSeat === p ? fresh : new Set(),
+          fresh: freshIn(them),
+          sinking: sinkingIn(them),
           aim,
+          aimNew,
+          turned,
           live: info.canMove,
           onCell: (i) => toggleAim(i, m, p),
           describe: (i) => `${cellName(i)}, ${m.shots[p][i] === 'x' ? 'hit' : m.shots[p][i] === 'o' ? 'miss' : aim.includes(i) ? 'aimed' : 'not fired at'}`,
         });
-        const mine = waters(v, info, p, p, freshSeat === them ? fresh : new Set(), freshSeat, true);
+        const mine = waters(v, info, p, p, freshIn(p), sinkingIn(p), true);
         kids.push(h('div.sea-boards', null, target, mine));
-        if (info.canMove) kids.push(fireTray(m, p, due));
-        kids.push(h('div.srosters', null, roster(info.local ? `${plain(info.names[p])}’s fleet` : 'Your fleet', m.sunk[p], p), roster(info.local ? `${plain(info.names[them])}’s fleet` : `${plain(info.names[them])}’s fleet`, m.sunk[them], them)));
+        // The tray keeps its place between turns, so nothing below it jumps.
+        if (v.status === 'playing') kids.push(fireTray(m, p, due, info));
+        kids.push(
+          h(
+            'div.srosters',
+            null,
+            roster(info.local ? `${plain(info.names[p])}’s fleet` : 'Your fleet', m.sunk[p], p, sinkingIn(p)),
+            roster(`${plain(info.names[them])}’s fleet`, m.sunk[them], them, sinkingIn(them)),
+          ),
+        );
       }
       kids.push(statusLine(v, info));
       el.replaceChildren(...kids);
+      aimNew = -1;
+      placed = [];
     }
 
     function enemyShips(m, them, over) {
@@ -345,7 +491,7 @@ export default {
     }
 
     /** A seat's own waters: its fleet and the shots fired into it. */
-    function waters(v, info, seat, viewer, fresh, freshSeat, small = false) {
+    function waters(v, info, seat, viewer, fresh, sinking, small = false) {
       const m = v.match;
       const fleet = m.fleets[seat] || [];
       const ships = fleet.map((sh, k) => sh && { ship: sh, k, kind: m.sunk[seat][k] ? 'sunk' : 'own' }).filter(Boolean);
@@ -358,7 +504,9 @@ export default {
         caption: null,
         ships,
         shots: incoming,
-        fresh: freshSeat === 1 - seat ? fresh : new Set(),
+        fresh,
+        sinking,
+        own: true,
         small,
         live: false,
         describe: (i) => `${cellName(i)}${occ[i] >= 0 ? `, ${FLEET[occ[i]].name.toLowerCase()}` : ''}${incoming[i] === 'x' ? ', hit' : incoming[i] === 'o' ? ', miss' : ''}`,
@@ -375,6 +523,7 @@ export default {
       } else if (due === 1) aim = [i];
       else if (aim.length < due) aim = [...aim, i];
       else aim = [...aim.slice(1), i];
+      aimNew = aim.includes(i) && !ctx.reduced.matches ? i : -1;
       render(current.v, current.info);
       el.querySelector(`[data-key="enemy-${i}"]`)?.focus();
     }
@@ -388,13 +537,17 @@ export default {
       ctx.submit({ cells });
     }
 
-    function fireTray(m, p, due) {
-      const label = aim.length === 0 ? (due > 1 ? `Pick ${due} cells to fire at.` : 'Pick a cell to fire at.') : due > 1 ? `${aim.length} of ${due} aimed: ${aim.map(cellName).join(', ')}` : `Aimed at ${cellName(aim[0])}`;
+    function fireTray(m, p, due, info) {
+      let label;
+      if (!info.canMove) label = m.turn === p ? 'Shot away.' : `${plain(info.names[m.turn])} to fire.`;
+      else if (aim.length === 0) label = due > 1 ? `Pick ${due} cells to fire at.` : 'Pick a cell to fire at.';
+      else label = due > 1 ? `${aim.length} of ${due} aimed: ${aim.map(cellName).join(', ')}` : `Aimed at ${cellName(aim[0])}`;
+      const ready = info.canMove && aim.length === due;
       return h(
-        'div.stray',
+        `div.stray${info.canMove ? '' : '.is-waiting'}`,
         null,
         h('span.stray-label', { 'aria-live': 'polite' }, label),
-        h('button.wbtn.big.sfire', { type: 'button', 'data-key': 'fire', disabled: aim.length !== due, onclick: fire }, due > 1 ? `Fire ${due} shots` : 'Fire'),
+        h('button.wbtn.big.sfire', { type: 'button', 'data-key': 'fire', disabled: !ready, onclick: fire }, due > 1 ? `Fire ${due} shots` : 'Fire'),
       );
     }
 
@@ -425,13 +578,14 @@ export default {
         ships: draft.map((sh, k) => ({ ship: sh, k, kind: 'own' })),
         shots: '.'.repeat(CELLS),
         selected,
+        placed,
         live: true,
         onCell: (i) => {
           if (occ[i] >= 0 && occ[i] !== selected) {
             selected = occ[i];
             return redraw(i);
           }
-          moveSelected(Math.floor(i / SIZE), i % SIZE, draft[selected][2]);
+          if (moveSelected(Math.floor(i / SIZE), i % SIZE, draft[selected][2])) settle([selected]);
           redraw(i);
         },
         describe: (i) => `${cellName(i)}${occ[i] >= 0 ? `, ${FLEET[occ[i]].name.toLowerCase()}${occ[i] === selected ? ', selected' : ''}` : ''}`,
@@ -458,11 +612,16 @@ export default {
             'div.splace-actions',
             null,
             h('button.wbtn.quiet', { type: 'button', 'data-key': 'rotate', onclick: rotate }, 'Rotate'),
-            h('button.wbtn.quiet', { type: 'button', 'data-key': 'shuffle', onclick: () => ((draft = randomFleet(rng)), redraw()) }, 'Shuffle'),
+            h('button.wbtn.quiet', { type: 'button', 'data-key': 'shuffle', onclick: () => ((draft = randomFleet(rng)), settle(FLEET.map((_, k) => k)), redraw()) }, 'Shuffle'),
             h('button.wbtn.big', { type: 'button', 'data-key': 'ready', onclick: () => ctx.submit({ ships: draft }) }, 'Ready'),
           ),
         ),
       ];
+    }
+
+    /** Ships that have just been set down settle onto the chart on the next draw. */
+    function settle(ks) {
+      placed = ctx.reduced.matches ? [] : ks;
     }
 
     function redraw(focusCell) {
@@ -487,6 +646,7 @@ export default {
     function rotate() {
       const [r, c, dir] = draft[selected];
       if (!moveSelected(r, c, dir ? 0 : 1)) return;
+      settle([selected]);
       redraw();
       el.querySelector('[data-key="rotate"]')?.focus();
     }

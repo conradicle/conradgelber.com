@@ -26,7 +26,7 @@
   --brushed:repeating-linear-gradient(96deg,rgba(255,255,255,.09) 0 1px,rgba(14,23,34,.05) 1px 2px,transparent 2px 4px);
   --enamel:linear-gradient(155deg,#2A4466 0%,#1F3555 40%,#15263F 100%);
   --sheen:radial-gradient(130% 95% at 0% 0%,rgba(255,255,255,.1),rgba(255,255,255,0) 55%);
-  --grain:url(/wire/grain.svg);
+  --grain:url(/wire/grain.svg?v=2);
   --ease-out:cubic-bezier(.2,.8,.2,1);
   --ease-in:cubic-bezier(.55,0,1,.45);
   --ease-both:cubic-bezier(.45,0,.25,1);
@@ -425,17 +425,23 @@
 .seab-cap{font-size:.82rem;color:var(--light-soft)}
 .schart{
   position:relative;
-  border:4px solid var(--brass);
+  border:4px solid transparent;
   border-radius:12px;
   overflow:hidden;
-  background:var(--paper);
-  box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 0 0 1px rgba(14,23,34,.2);
+  background:var(--paper) padding-box,var(--brushed) border-box,var(--rim) border-box;
+  box-shadow:0 1px 2px rgba(0,0,0,.5),3px 12px 26px rgba(0,0,0,.42);
 }
+/* Paper grain, and the rim's shadow across the top and left of the sheet. */
+.schart::after{content:"";position:absolute;inset:0;border-radius:8px;pointer-events:none;background:var(--grain) 0 0 / 220px;box-shadow:inset 0 0 0 1px rgba(14,23,34,.55),inset 2px 3px 6px rgba(14,23,34,.28)}
+/* The chart you are firing at carries a light outline while the shot is yours. */
+.seab.is-live .schart{box-shadow:0 0 0 1.5px rgba(243,238,226,.75),0 1px 2px rgba(0,0,0,.5),3px 12px 26px rgba(0,0,0,.42)}
+.seab.is-live.is-turned .schart{animation:wfade .3s ease-out both}
 .schart-svg{display:block;width:100%;height:auto}
 .sgrid{position:absolute;left:6.897%;top:6.897%;width:86.207%;height:86.207%;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr)}
-.scell{min-width:0;min-height:0;padding:0;border:0;border-radius:3px;background:transparent;cursor:default;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.scell{min-width:0;min-height:0;padding:0;border:0;border-radius:3px;background:transparent;cursor:default;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color .12s}
 .is-live .scell{cursor:crosshair}
 .is-live .scell:hover{background:rgba(14,23,34,.08)}
+.is-live .scell:active{background:rgba(14,23,34,.18)}
 .wire .scell:focus-visible{outline:2.5px solid var(--ink);outline-offset:-2px}
 
 .sland{fill:#D9C9A1;stroke:#0E1722;stroke-opacity:.45;stroke-width:.45}
@@ -448,28 +454,47 @@
 .scoord{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:500;font-size:3.2px;fill:#0E1722;fill-opacity:.72;text-anchor:middle}
 .scoord.is-row{text-anchor:start;font-size:3px}
 
-/* Ships: navy enamel hulls with a brass rim. */
-.shull{fill:#1B2F4B;stroke:#BFB08A;stroke-width:.9;stroke-linejoin:round}
-.sturret{fill:#BFB08A;fill-opacity:.85}
-.ship.is-selected .shull{stroke:#F3EEE2;stroke-width:1.5;filter:drop-shadow(0 0 1.4px rgba(14,23,34,.9))}
-.ship.is-sunk .shull{fill:url(#wire-hatch);stroke:#0E1722;stroke-width:.9;stroke-opacity:.8}
-.ship.is-sunk .sturret{fill:#0E1722;fill-opacity:.45}
+/* Ships: navy enamel hulls with a brass rim, lit from the top left, with a
+   shadow on the paper. A selected ship lifts: lighter rim, longer shadow.
+   A sunk ship is a dark shape in the chart. */
+.ship-body{transform-box:fill-box;transform-origin:center}
+.shull,.shull-afloat{fill:url(#wire-hull);stroke:#BFB08A;stroke-width:.8;stroke-linejoin:round}
+.ship.is-v .shull,.ship.is-v .shull-afloat{fill:url(#wire-hull-v)}
+.shull-shadow{fill:#05090D;fill-opacity:.3}
+.shull-lit{fill:none;stroke:#FFFFFF;stroke-opacity:.3;stroke-width:.45;stroke-linecap:round}
+.sturret,.sturret-afloat{fill:#D8C792}
+.ship.is-selected .shull{stroke:#F3EEE2;stroke-width:1.4}
+.ship.is-sunk .shull{fill:#17212D;fill-opacity:.88;stroke:#0E1722;stroke-width:.8;stroke-opacity:.9}
+.ship.is-sunk .sturret{fill:#0E1722;fill-opacity:.55}
 .ship.is-ghost .shull{fill:none;stroke:#0E1722;stroke-width:.7;stroke-dasharray:1.4 1;stroke-opacity:.7}
+.ship-body.is-placed{animation:ship-set .24s var(--ease-out) var(--d,0ms) both}
+.ship-afloat{animation:wgone .6s ease-in calc(var(--sd,0ms) + .4s) both}
+.ship.is-rising .ship-body{animation:wfade .55s ease-out calc(var(--sd,0ms) + .4s) both}
 
-/* Hits: dark starbursts with a light cross. Misses: thin hollow rings. */
-.smark{transform-box:fill-box;transform-origin:center}
+/* Hits: dark starbursts with a light cross. Misses: thin hollow rings.
+   On a sunk ship a hit keeps only its cross. */
+.smark,.shit-flash,.smiss-splash,.shit-x{transform-box:fill-box;transform-origin:center}
 .shit-burst{fill:#0E1722;stroke:#F3EEE2;stroke-width:.7;stroke-linejoin:round}
 .shit-x{stroke:#F3EEE2;stroke-width:1.1;stroke-linecap:round}
+.shit.is-sunk .shit-burst{opacity:0}
+.shit.is-sunk .shit-x{transform:scale(1.2);stroke-width:1.2}
+.shit-flash{fill:none;stroke:#F3EEE2;stroke-width:.9;opacity:0}
 .smiss-ring{fill:none;stroke:#0E1722;stroke-width:.85;stroke-opacity:.85}
 .smiss-dot{fill:#0E1722;fill-opacity:.7}
+.smiss-splash{fill:none;stroke:#0E1722;stroke-width:.55;opacity:0}
 .saim-ring{fill:rgba(191,176,138,.35);stroke:#5E4A1E;stroke-width:.9}
 .saim-tick{stroke:#5E4A1E;stroke-width:.9;stroke-linecap:round}
 .saim-n{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;font-size:3px;fill:#0E1722;text-anchor:middle}
-.shit.is-fresh{animation:smark-drop .5s both}
-.smiss.is-fresh{animation:smark-splash .55s both}
+.saim.is-fresh{animation:saim-in .18s var(--ease-out) both}
+.shit.is-fresh{animation:shit-burst .38s var(--d,0ms) both}
+.shit-flash{animation:shit-flash .34s ease-out calc(var(--d,0ms) + .1s) both}
+.shit.is-sunk.is-sinking .shit-burst{animation:wgone .4s ease-in calc(var(--sd,0ms) + .45s) both}
+.smiss.is-fresh{animation:smiss-in .32s var(--ease-out) var(--d,0ms) both}
+.smiss-splash{animation:smiss-splash .52s ease-out calc(var(--d,0ms) + .08s) both}
 
 .stray{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:14px 0 0;padding:12px 14px;border:1px solid var(--brass-line);border-radius:12px;background:var(--panel)}
 .stray-label{font-weight:500}
+.stray.is-waiting .stray-label{font-weight:400;color:var(--light-soft)}
 .sfire{min-width:9rem}
 .srosters{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 0}
 .sroster{padding:12px 14px;border:1px solid var(--brass-line);border-radius:12px;background:var(--panel)}
@@ -480,12 +505,17 @@
 .sroster-bar{display:inline-flex;gap:2px;flex:none;width:5.6rem}
 .sroster-bar span{width:15px;height:9px;border-radius:2px;background:var(--brass)}
 .sroster li.is-sunk .sroster-bar span{background:var(--hatch),rgba(243,238,226,.25)}
-.sroster li.is-sunk .sroster-name{text-decoration:line-through 2px;color:var(--light-soft)}
+.sroster-name{position:relative}
+.sroster li.is-sunk .sroster-name{color:var(--light-soft)}
+.sroster li.is-sunk .sroster-name::after{content:"";position:absolute;left:-2px;right:-2px;top:52%;height:2px;border-radius:1px;background:var(--light-soft);transform-origin:left center}
+.sroster li.is-new .sroster-name::after{animation:sstrike .3s var(--ease-out) calc(var(--sd,0ms) + .5s) both}
+.sroster li.is-new .sroster-state{animation:wfade .3s ease-out calc(var(--sd,0ms) + .5s) both}
 .sroster-state{margin-left:auto;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--light-soft)}
 
 .splace{margin:14px auto 0;max-width:32rem}
 .splace-ships{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-.splace-ship{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 .8rem;border:1px solid var(--brass-line);border-radius:999px;background:var(--table);color:var(--light);font:inherit;font-size:.88rem;cursor:pointer}
+.splace-ship{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 .8rem;border:1px solid var(--brass-line);border-radius:999px;background:var(--table);color:var(--light);font:inherit;font-size:.88rem;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .12s var(--ease-out)}
+.splace-ship:active{transform:scale(.96)}
 .splace-ship .sroster-bar{width:auto}
 .splace-ship .sroster-bar span{width:9px}
 .splace-ship[aria-checked="true"]{border-color:var(--light);box-shadow:inset 0 0 0 1px var(--light)}
@@ -800,6 +830,18 @@
   100%{transform:none}
 }
 @keyframes smark-splash{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes wgone{from{opacity:1}to{opacity:0}}
+@keyframes ship-set{from{opacity:.3;transform:scale(1.07)}to{opacity:1;transform:none}}
+@keyframes saim-in{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes shit-burst{
+  0%{opacity:0;transform:scale(.2) rotate(-28deg);animation-timing-function:var(--ease-out)}
+  60%{opacity:1;transform:scale(1.2) rotate(0deg);animation-timing-function:var(--ease-both)}
+  100%{opacity:1;transform:none}
+}
+@keyframes shit-flash{from{opacity:.9;transform:scale(.5)}to{opacity:0;transform:scale(1.9)}}
+@keyframes smiss-in{from{opacity:0;transform:scale(.45)}to{opacity:1;transform:none}}
+@keyframes smiss-splash{from{opacity:.65;transform:scale(.7)}to{opacity:0;transform:scale(2.5)}}
+@keyframes sstrike{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 
 /* Reduced motion: every animation becomes a short fade at the same moment,
    and movement is replaced by the end position. */
@@ -827,6 +869,8 @@
     animation-duration:.25s !important;
     animation-timing-function:ease-out !important;
   }
+  .ship-body.is-placed,.saim.is-fresh,.shit.is-fresh,.smiss.is-fresh{animation-name:wfade !important;animation-duration:.25s !important;animation-timing-function:ease-out !important}
+  .shit-flash,.smiss-splash,.sroster li.is-new .sroster-name::after,.splace-ship:active{animation:none !important;transform:none}
   :root[data-pieces="brass"] .wover[data-fresh="yes"] .wover-art::after,:root[data-pieces="brass"] .wire[data-idle="yes"] .wside[data-turn="yes"] .wicon-lg{animation:none !important}
   :root[data-pieces="brass"] .wbtn:active:not(:disabled),:root[data-pieces="brass"] .wmode:active,:root[data-pieces="brass"] .wseg-btn:active{transform:none}
 }
@@ -854,6 +898,8 @@
   :root[data-pieces="brass"] .sline{min-height:5em;align-content:flex-start}
 
   .sea-boards,.sea-boards.is-even{grid-template-columns:1fr}
+  /* The chart you fire at runs nearly edge to edge, for bigger cells. */
+  .sea-boards > .seab:not(.is-small) .schart{margin-inline:-8px}
   .seab.is-small{max-width:78%;margin:0 auto}
   .srosters{grid-template-columns:1fr}
   .stray{position:sticky;bottom:8px;z-index:5;box-shadow:0 8px 22px rgba(0,0,0,.45)}
