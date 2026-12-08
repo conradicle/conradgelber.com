@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.26.5",
+    "date": "2026-12-08",
+    "title": "Mancala polish",
+    "bullets": [
+      "Sowing now shows where each stone goes: the pit's stones lift, then travel one by one in a small arc to the pits along the way. A capture and the sweep at the end carry their stones to the store the same way.",
+      "Stones are slightly oval beads, each nudged and turned a little, so no two piles look alike, and a store shows up to 36 of them.",
+      "The row to move is lit, playable pits carry a brass ring that fades in and out instead of resizing, and long names no longer wrap on a phone."
+    ]
+  },
+  {
     "version": "1.26.4",
     "date": "2026-12-08",
     "title": "Dots and Boxes polish",

@@ -556,11 +556,17 @@
 
 /* ─── Mancala: long enamel board, paper pits, glass stones ──── */
 .mancala{display:grid;grid-template-areas:"top" "board" "bottom" "line";gap:.55rem;max-width:46rem;margin:0 auto}
-.mrow-mark{display:flex;align-items:center;gap:.45rem;padding:0 .4rem;color:var(--light-soft);font-size:.92rem}
+/* Each row's owner. The row to move is lit, the other dims. */
+.mrow-mark{display:flex;align-items:center;gap:.45rem;min-width:0;padding:0 .4rem;color:var(--light-soft);font-size:.92rem}
 .mrow-mark .wicon,.mstore-mark .wicon{width:1.35rem;height:1.35rem}
+.mrow-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrow-mark.is-top{grid-area:top}
 .mrow-mark.is-bottom{grid-area:bottom}
+.mrow-mark.is-turn{color:var(--light);font-weight:500}
+.mancala:has(.mrow-mark.is-turn) .mrow-mark:not(.is-turn){opacity:.6}
 .mancala .sline{grid-area:line;margin-top:.3rem}
+.sturn-wait{display:inline-flex}
+.sturn-wait .wicon{width:1.5em;height:1.5em}
 .mframe{
   grid-area:board;
   padding:clamp(10px,2vw,16px);
@@ -571,44 +577,57 @@
 .mpit{display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:0;border:0;background:none;color:var(--light);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .mpit.is-theirs{flex-direction:column-reverse}
 .mpit:disabled{cursor:default}
+/* A hollow in the enamel with paper at the bottom: the rim shades its top
+   and left, and catches the light along its lower right lip. */
 .mstones{
   position:relative;display:block;
-  background:radial-gradient(ellipse at 50% 30%,#F6EFDF,var(--paper) 55%,#D8CBAC);
-  box-shadow:inset 0 3px 8px rgba(14,23,34,.5),0 1px 0 rgba(255,255,255,.14);
+  background:var(--grain) 0 0 / 220px,radial-gradient(ellipse at 40% 32%,#F8F1E1,var(--paper) 55%,#D6C9AA);
+  box-shadow:inset 0 0 0 1px rgba(14,23,34,.4),inset 2px 3px 8px rgba(14,23,34,.5),1px 1px 0 rgba(255,255,255,.16);
 }
-.mpit .mstones{width:100%;aspect-ratio:1;border-radius:50%;transition:box-shadow .15s,transform .15s}
-.mpit:not(:disabled) .mstones{box-shadow:inset 0 3px 8px rgba(14,23,34,.5),0 0 0 2px rgba(191,176,138,.55)}
-.mpit:not(:disabled):hover .mstones{box-shadow:inset 0 3px 8px rgba(14,23,34,.5),0 0 0 3px var(--brass);transform:translateY(-1px)}
+.mpit .mstones{width:100%;aspect-ratio:1;border-radius:50%;transition:transform .12s var(--ease-out)}
+/* Two rings around a pit: a solid brass one on the pits you can play, a
+   dashed one on the pit last played. They fade; nothing changes size. */
+.mpit .mstones::before,.mpit .mstones::after{content:"";position:absolute;inset:-4px;border-radius:50%;opacity:0;pointer-events:none;transition:opacity .15s}
+.mpit .mstones::before{border:1.5px dashed rgba(191,176,138,.8)}
+.mpit .mstones::after{border:2px solid var(--brass)}
+.mpit.is-from .mstones::before{opacity:1}
+.mpit:not(:disabled) .mstones::after{opacity:.6}
+.mpit:not(:disabled):hover .mstones::after{opacity:1}
+.mpit:not(:disabled):active .mstones{transform:scale(.96)}
+.wire[data-idle="yes"] .mpit:not(:disabled) .mstones::after{animation:whint-pulse 1.7s var(--ease-both) 2}
 .wire .mpit:focus-visible{outline:none}
-.wire .mpit:focus-visible .mstones{outline:3px solid var(--light);outline-offset:3px}
-.mpit.is-from .mstones{outline:2px dashed var(--brass);outline-offset:3px}
+.wire .mpit:focus-visible .mstones{outline:3px solid var(--light);outline-offset:6px}
 .mcount{font-size:.88rem;line-height:1;font-variant-numeric:tabular-nums;color:var(--light-soft)}
 .mstore{display:flex;flex-direction:column;align-items:center;gap:.35rem}
 .mstore .mstones{flex:1;width:100%;min-height:7rem;border-radius:999px}
-.mstore .mcount{font-size:1.3rem;font-weight:600;color:var(--light)}
-.mstore.is-gain .mcount{animation:wpop .45s}
+.mstore .mcount{min-width:2ch;font-size:1.3rem;font-weight:600;color:var(--light);text-align:center}
+.mcount.is-tick{animation:wpop .4s var(--ease-both)}
+.mstore.is-won .mstones{box-shadow:inset 0 0 0 1px rgba(14,23,34,.4),inset 2px 3px 8px rgba(14,23,34,.5),0 0 0 2px var(--brass)}
 .mstore-mark{display:flex}
+/* A stone: the square box holds its place and its shadow on the paper (which
+   always falls the same way); the bead inside is a little oval and turned. */
 .mstone{
   position:absolute;left:var(--x);top:var(--y);width:23%;aspect-ratio:1;border-radius:50%;
   translate:-50% -50%;
-  box-shadow:0 1px 1.5px rgba(14,23,34,.6),inset 0 -1px 2px rgba(0,0,0,.25);
+  box-shadow:1px 1.5px 2px rgba(14,23,34,.5);
+}
+.mstone::before{
+  content:"";position:absolute;inset:5% 0;border-radius:50%;
+  rotate:var(--r,0deg);scale:var(--s,1);
+  box-shadow:inset 0 0 0 .5px rgba(14,23,34,.35),inset -1px -1.5px 2px rgba(0,0,0,.22);
 }
 .mstore .mstone{width:19%}
-.mstone.tone-0{background:radial-gradient(circle at 35% 30%,#FFFFFF,#D3DAE2 45%,#97A3AF)}
-.mstone.tone-1{background:radial-gradient(circle at 35% 30%,#E6EBF0,#9AA6B3 50%,#5D6976)}
-.mstone.tone-2{background:radial-gradient(circle at 35% 30%,#B6C0CA,#5B6774 50%,#2C3641)}
-.mstone.is-new{animation:mstone-drop .34s both}
-@keyframes mstone-drop{
-  0%{opacity:0;transform:translateY(-150%) scale(1.15);animation-timing-function:cubic-bezier(.55,0,1,.45)}
-  62%{opacity:1;transform:none;animation-timing-function:cubic-bezier(0,.55,.45,1)}
-  80%{transform:translateY(-20%)}
-  100%{transform:none}
-}
+.mstone.tone-0::before{background:radial-gradient(circle at 34% 30%,#FFFFFF,#D3DAE2 45%,#97A3AF)}
+.mstone.tone-1::before{background:radial-gradient(circle at 34% 30%,#E6EBF0,#9AA6B3 50%,#5D6976)}
+.mstone.tone-2::before{background:radial-gradient(circle at 34% 30%,#B6C0CA,#5B6774 50%,#2C3641)}
+.mstone.is-fly{animation:mfly .34s both}
+.mstone.is-lift{animation:mlift .15s var(--ease-in) both}
+.mstone.is-in{animation:wfade .25s ease-out both}
 /* Phones: the board stands up. Your pits run down the left to your store at the bottom. */
 @media (max-width:560px){
   .mancala{grid-template-columns:1fr 1fr;grid-template-areas:"bottom top" "board board" "line line";max-width:14rem}
   .mrow-mark{font-size:.85rem;padding:0}
-  .mrow-mark.is-top{justify-content:flex-end;text-align:right}
+  .mrow-mark.is-top{flex-direction:row-reverse}
   .mframe{border-radius:30px;padding:12px 10px}
   .mboard{grid-template-columns:1fr 1fr;gap:9px 8px}
   .mpit,.mstore{grid-column:var(--vc);grid-row:var(--vr)}
@@ -618,7 +637,7 @@
   .mpit .mcount{min-width:1.3em;text-align:center}
   .mstore{flex-direction:row;padding:0 .2rem}
   .mstore .mstones{min-height:0;height:3.3rem}
-  .mstore .mstone{width:8.5%}
+  .mstore .mstone{left:var(--px);top:var(--py);width:8.5%}
 }
 
 /* ─── Word Hunt: ivory letter tiles in an enamel tray ───────── */
@@ -856,6 +875,14 @@
   100%{opacity:1;transform:none}
 }
 @keyframes dcheer{0%,100%{transform:none}45%{transform:scale(1.16)}}
+@keyframes mfly{
+  0%{transform:translate(var(--dx),var(--dy)) scale(1.15);animation-timing-function:cubic-bezier(.2,.5,.5,1)}
+  48%{transform:translate(calc(var(--dx) * .44),calc(var(--dy) * .44 - var(--lift))) scale(1.24);animation-timing-function:cubic-bezier(.5,0,.85,.55)}
+  84%{transform:translate(0,0) scale(1);animation-timing-function:var(--ease-out)}
+  92%{transform:translate(0,-7%) scale(1.03);animation-timing-function:var(--ease-in)}
+  100%{transform:none}
+}
+@keyframes mlift{to{opacity:0;transform:translateY(-18%) scale(1.12)}}
 @keyframes sstrike{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 
 /* Reduced motion: every animation becomes a short fade at the same moment,
@@ -871,6 +898,9 @@
   .sdisc.is-win{box-shadow:0 0 0 3px var(--win)}
   .dline.is-new.is-h,.dline.is-new.is-v,.dbox.is-new .dwash{animation-name:wfade !important;animation-duration:.25s !important;animation-timing-function:ease-out !important}
   .dbox.is-cheer .dstamp{animation:none !important}
+  .mstone.is-fly,.mstone.is-lift{animation:none !important}
+  .mcount.is-tick{animation:none !important}
+  .mpit:not(:disabled):active .mstones{transform:none}
   .swin-line{stroke-dashoffset:0}
   .ffly{opacity:1}
   .whold-fill{transform:none;opacity:0;transition:opacity .15s}
