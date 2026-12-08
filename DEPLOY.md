@@ -487,7 +487,7 @@ game, guide, level). An online seat's token is in `sessionStorage` (a refresh
 takes the seat back) and `localStorage` (`pool-session`, so a reopened tab
 can offer to rejoin within five minutes).
 
-## The Wire: two-player games (/play/fronts/, /play/stack/, /play/sea/)
+## The Wire: two-player games (/play/fronts/, /play/stack/, /play/sea/, /play/dots/)
 
 Five Fronts, Stack Four and the games after them run on one shared room system, the Wire. No build
 step: the pages load plain ES modules from `wire/`.

@@ -2,5 +2,6 @@
 import fronts from './fronts.js';
 import stack from './stack.js';
 import sea from './sea.js';
+import dots from './dots.js';
 
-export const GAMES = { fronts, stack, sea };
+export const GAMES = { fronts, stack, sea, dots };

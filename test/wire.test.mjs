@@ -526,3 +526,74 @@ test('sea: views stay under the frame limit', () => {
   for (const you of [0, 1]) assert.ok(JSON.stringify({ t: 'state', d: r.view(you) }).length < 2048);
   assert.equal(FLEET.length, 5);
 });
+
+// ─── Dots and Boxes ─────────────────────────────────────────────────────
+
+import dots, { hLine, vLine, LINES } from '../wire/games/dots.js';
+
+function dotsPlay(lines, first = 0) {
+  let s = dots.setup({ first });
+  for (const line of lines) {
+    const m = [null, null];
+    m[s.turn] = { line };
+    assert.equal(dots.check(s, s.turn, { line }).ok, true, `line ${line}`);
+    s = dots.resolve(s, m);
+  }
+  return s;
+}
+
+test('dots: closing a box scores it and earns another line', () => {
+  // Seat 0 draws three sides of the top-left box, seat 1 draws elsewhere.
+  let s = dotsPlay([hLine(0, 0), hLine(5, 4), hLine(1, 0), hLine(5, 3), vLine(0, 0)]);
+  assert.equal(s.turn, 1);
+  s = dotsPlay([hLine(0, 0), hLine(5, 4), hLine(1, 0), hLine(5, 3), vLine(0, 0), vLine(0, 1)]);
+  assert.deepEqual(s.score, [0, 1]);
+  assert.equal(s.boxes[0], '1');
+  assert.equal(s.turn, 1);
+  assert.deepEqual(s.last.boxes, [0]);
+  assert.equal(dots.check(s, 1, { line: hLine(0, 0) }).ok, false);
+  assert.equal(dots.check(s, 1, { line: 60 }).ok, false);
+});
+
+test('dots: one line can close two boxes', () => {
+  // The two top-left boxes with every side but the one they share.
+  const s = dotsPlay([hLine(0, 0), hLine(0, 1), hLine(1, 0), hLine(1, 1), vLine(0, 0), vLine(0, 2), vLine(0, 1)]);
+  assert.deepEqual(s.last.boxes.sort(), [0, 1]);
+  assert.equal(s.score[s.last.seat], 2);
+});
+
+function dotsGame(levelA, levelB, seed) {
+  const rng = seeded(seed);
+  let s = dots.setup({ first: seed % 2 });
+  while (dots.toMove(s).length) {
+    const seat = s.turn;
+    const move = dots.bot(s, seat, rng, null, seat === 0 ? levelA : levelB);
+    assert.equal(dots.check(s, seat, move).ok, true);
+    const m = [null, null];
+    m[seat] = move;
+    s = dots.resolve(s, m);
+  }
+  assert.equal(s.score[0] + s.score[1], 25);
+  return dots.result(s).winner;
+}
+
+test('dots: harder house levels beat easier ones', () => {
+  let hardOverMedium = 0;
+  let mediumOverEasy = 0;
+  for (let g = 0; g < 30; g++) {
+    if (dotsGame('hard', 'medium', 500 + g) === 0) hardOverMedium++;
+    if (dotsGame('medium', 'easy', 700 + g) === 0) mediumOverEasy++;
+  }
+  assert.ok(mediumOverEasy >= 24, `medium beat easy ${mediumOverEasy}/30`);
+  assert.ok(hardOverMedium >= 18, `hard beat medium ${hardOverMedium}/30`);
+});
+
+test('dots: the house takes a free box and never opens a box it does not have to', () => {
+  const s = dotsPlay([hLine(0, 0), hLine(5, 4), hLine(1, 0), hLine(5, 3), vLine(0, 0)]);
+  for (const level of ['medium', 'hard']) {
+    assert.equal(dots.bot(s, 1, seeded(2), null, level).line, vLine(0, 1));
+    const fresh = dots.setup({ first: 0 });
+    const line = dots.bot(fresh, 0, seeded(3), null, level).line;
+    assert.ok(line >= 0 && line < LINES);
+  }
+});

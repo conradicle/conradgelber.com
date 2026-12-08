@@ -104,6 +104,11 @@
     },
     {
       "group": "Games",
+      "title": "Dots and Boxes",
+      "url": "/play/dots/"
+    },
+    {
+      "group": "Games",
       "title": "History Bowl Study",
       "url": "/historybowl/"
     },

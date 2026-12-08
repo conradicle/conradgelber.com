@@ -484,6 +484,34 @@
 .splace-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:.8rem 0 0}
 .splace-actions .wbtn.big{min-width:9rem}
 
+/* ─── Dots and Boxes: paper card in an enamel frame ─────────── */
+.dots{max-width:34rem;margin:0 auto}
+.dframe{
+  padding:clamp(10px,2.4vw,16px);
+  border:4px solid var(--brass);
+  border-radius:18px;
+  background:linear-gradient(180deg,#23395A,#172A43);
+  box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.14),inset 0 -3px 0 rgba(0,0,0,.25);
+}
+.dpaper{position:relative;border-radius:10px;background:var(--paper);box-shadow:inset 0 2px 6px rgba(14,23,34,.35)}
+.dsvg{display:block;width:100%;height:auto}
+.ddot{fill:url(#wire-brass);stroke:#0E1722;stroke-opacity:.6;stroke-width:.45}
+.dline{stroke:#1B2F4B;stroke-width:2.1;stroke-linecap:round}
+.dline.is-last{stroke:#0E1722;stroke-width:2.5}
+.dline.is-new{stroke-dasharray:1;stroke-dashoffset:1;animation:sdraw .3s ease-out forwards}
+.dghost{stroke:#0E1722;stroke-width:1.6;stroke-linecap:round;stroke-dasharray:.1 2.4;stroke-opacity:0;transition:stroke-opacity .12s}
+.dghost.is-on{stroke-opacity:.55}
+.dwash{stroke:#0E1722;stroke-opacity:.18;stroke-width:.4}
+.dbox.seat-0 .dwash{fill:#D9BC74;fill-opacity:.55}
+.dbox.seat-1 .dwash{fill:#FFFFFF;fill-opacity:.75}
+.dstamp{transform-box:fill-box;transform-origin:center}
+.dbox.is-new .dstamp{animation:smark-drop .5s .2s both}
+.dbox.is-new .dwash{animation:wfade .3s .15s both}
+.dhits{position:absolute;inset:0}
+.dhit{position:absolute;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.dhit:disabled{cursor:default}
+.wire .dhit:focus-visible{outline:2.5px solid var(--ink);outline-offset:-3px}
+
 /* ─── Motion ────────────────────────────────────────────────── */
 @keyframes wfade{from{opacity:0}to{opacity:1}}
 @keyframes wrise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -514,7 +542,7 @@
 /* Reduced motion: every animation becomes a short fade at the same moment,
    and movement is replaced by the end position. */
 @media (prefers-reduced-motion:reduce){
-  .shit.is-fresh,.smiss.is-fresh,.wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
+  .dbox.is-new .dstamp,.shit.is-fresh,.smiss.is-fresh,.wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
     animation-name:wfade !important;
     animation-duration:.25s !important;
     animation-timing-function:ease-out !important;
@@ -522,6 +550,7 @@
   .is-reveal .fline,.wside-points.is-pop,.sdisc.is-win{animation:none !important}
   .is-reveal .ffill{animation-duration:.25s !important}
   .sdisc.is-win{box-shadow:0 0 0 3px var(--win)}
+  .dline.is-new{animation:none;stroke-dashoffset:0}
   .swin-line{stroke-dashoffset:0}
   .ffly{opacity:1}
   .whold-fill{transform:none;opacity:0;transition:opacity .15s}

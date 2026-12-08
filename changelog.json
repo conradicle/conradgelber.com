@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.23.0",
+    "date": "2026-12-08",
+    "title": "Dots and Boxes",
+    "bullets": [
+      "Added Dots and Boxes: take turns drawing lines on a five-by-five grid, and close a box to claim it and draw again.",
+      "Lines have wide tap areas for phones, and each claimed box is stamped with its owner's mark, a brass ring or an ivory star.",
+      "Play a friend by link, pass one phone, or take on the house at three levels."
+    ]
+  },
+  {
     "version": "1.22.0",
     "date": "2026-12-08",
     "title": "Sea Battle",
