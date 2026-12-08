@@ -512,6 +512,76 @@
 .dhit:disabled{cursor:default}
 .wire .dhit:focus-visible{outline:2.5px solid var(--ink);outline-offset:-3px}
 
+/* ─── Mancala: long enamel board, paper pits, glass stones ──── */
+.mancala{display:grid;grid-template-areas:"top" "board" "bottom" "line";gap:.55rem;max-width:46rem;margin:0 auto}
+.mrow-mark{display:flex;align-items:center;gap:.45rem;padding:0 .4rem;color:var(--light-soft);font-size:.92rem}
+.mrow-mark .wicon,.mstore-mark .wicon{width:1.35rem;height:1.35rem}
+.mrow-mark.is-top{grid-area:top}
+.mrow-mark.is-bottom{grid-area:bottom}
+.mancala .sline{grid-area:line;margin-top:.3rem}
+.mframe{
+  grid-area:board;
+  padding:clamp(10px,2vw,16px);
+  border:4px solid var(--brass);
+  border-radius:clamp(22px,5vw,44px);
+  background:linear-gradient(180deg,#23395A,#172A43);
+  box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.14),inset 0 -3px 0 rgba(0,0,0,.25);
+}
+.mboard{display:grid;grid-template-columns:1.2fr repeat(6,1fr) 1.2fr;gap:clamp(5px,1.3vw,12px)}
+.mpit,.mstore{grid-column:var(--hc);grid-row:var(--hr)}
+.mpit{display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:0;border:0;background:none;color:var(--light);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.mpit.is-theirs{flex-direction:column-reverse}
+.mpit:disabled{cursor:default}
+.mstones{
+  position:relative;display:block;
+  background:radial-gradient(ellipse at 50% 30%,#F6EFDF,var(--paper) 55%,#D8CBAC);
+  box-shadow:inset 0 3px 8px rgba(14,23,34,.5),0 1px 0 rgba(255,255,255,.14);
+}
+.mpit .mstones{width:100%;aspect-ratio:1;border-radius:50%;transition:box-shadow .15s,transform .15s}
+.mpit:not(:disabled) .mstones{box-shadow:inset 0 3px 8px rgba(14,23,34,.5),0 0 0 2px rgba(191,176,138,.55)}
+.mpit:not(:disabled):hover .mstones{box-shadow:inset 0 3px 8px rgba(14,23,34,.5),0 0 0 3px var(--brass);transform:translateY(-1px)}
+.wire .mpit:focus-visible{outline:none}
+.wire .mpit:focus-visible .mstones{outline:3px solid var(--light);outline-offset:3px}
+.mpit.is-from .mstones{outline:2px dashed var(--brass);outline-offset:3px}
+.mcount{font-size:.88rem;line-height:1;font-variant-numeric:tabular-nums;color:var(--light-soft)}
+.mstore{display:flex;flex-direction:column;align-items:center;gap:.35rem}
+.mstore .mstones{flex:1;width:100%;min-height:7rem;border-radius:999px}
+.mstore .mcount{font-size:1.3rem;font-weight:600;color:var(--light)}
+.mstore.is-gain .mcount{animation:wpop .45s}
+.mstore-mark{display:flex}
+.mstone{
+  position:absolute;left:var(--x);top:var(--y);width:23%;aspect-ratio:1;border-radius:50%;
+  translate:-50% -50%;
+  box-shadow:0 1px 1.5px rgba(14,23,34,.6),inset 0 -1px 2px rgba(0,0,0,.25);
+}
+.mstore .mstone{width:19%}
+.mstone.tone-0{background:radial-gradient(circle at 35% 30%,#FFFFFF,#D3DAE2 45%,#97A3AF)}
+.mstone.tone-1{background:radial-gradient(circle at 35% 30%,#E6EBF0,#9AA6B3 50%,#5D6976)}
+.mstone.tone-2{background:radial-gradient(circle at 35% 30%,#B6C0CA,#5B6774 50%,#2C3641)}
+.mstone.is-new{animation:mstone-drop .34s both}
+@keyframes mstone-drop{
+  0%{opacity:0;transform:translateY(-150%) scale(1.15);animation-timing-function:cubic-bezier(.55,0,1,.45)}
+  62%{opacity:1;transform:none;animation-timing-function:cubic-bezier(0,.55,.45,1)}
+  80%{transform:translateY(-20%)}
+  100%{transform:none}
+}
+/* Phones: the board stands up. Your pits run down the left to your store at the bottom. */
+@media (max-width:560px){
+  .mancala{grid-template-columns:1fr 1fr;grid-template-areas:"bottom top" "board board" "line line";max-width:14rem}
+  .mrow-mark{font-size:.85rem;padding:0}
+  .mrow-mark.is-top{justify-content:flex-end;text-align:right}
+  .mframe{border-radius:30px;padding:12px 10px}
+  .mboard{grid-template-columns:1fr 1fr;gap:9px 8px}
+  .mpit,.mstore{grid-column:var(--vc);grid-row:var(--vr)}
+  .mpit{flex-direction:row;gap:.3rem}
+  .mpit.is-theirs{flex-direction:row-reverse}
+  .mpit .mstones{flex:1;width:auto}
+  .mpit .mcount{min-width:1.3em;text-align:center}
+  .mstore{flex-direction:row;padding:0 .2rem}
+  .mstore .mstones{min-height:0;height:3.3rem}
+  .mstore .mstone{width:8.5%}
+}
+
 /* ─── Motion ────────────────────────────────────────────────── */
 @keyframes wfade{from{opacity:0}to{opacity:1}}
 @keyframes wrise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -542,7 +612,7 @@
 /* Reduced motion: every animation becomes a short fade at the same moment,
    and movement is replaced by the end position. */
 @media (prefers-reduced-motion:reduce){
-  .dbox.is-new .dstamp,.shit.is-fresh,.smiss.is-fresh,.wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
+  .dbox.is-new .dstamp,.mstone.is-new,.mstore.is-gain .mcount,.shit.is-fresh,.smiss.is-fresh,.wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
     animation-name:wfade !important;
     animation-duration:.25s !important;
     animation-timing-function:ease-out !important;

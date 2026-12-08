@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.24.0",
+    "date": "2026-12-08",
+    "title": "Mancala",
+    "bullets": [
+      "New two-player game: Mancala, Kalah rules with four stones per pit. Play a friend by link, pass one device, or take on the house at three levels.",
+      "Stones drop one at a time as they are sown, and the board stands up on a phone so every pit stays easy to tap."
+    ]
+  },
+  {
     "version": "1.23.0",
     "date": "2026-12-08",
     "title": "Dots and Boxes",

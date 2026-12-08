@@ -109,6 +109,11 @@
     },
     {
       "group": "Games",
+      "title": "Mancala",
+      "url": "/play/mancala/"
+    },
+    {
+      "group": "Games",
       "title": "History Bowl Study",
       "url": "/historybowl/"
     },

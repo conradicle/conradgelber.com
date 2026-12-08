@@ -597,3 +597,93 @@ test('dots: the house takes a free box and never opens a box it does not have to
     assert.ok(line >= 0 && line < LINES);
   }
 });
+
+// ─── Mancala ────────────────────────────────────────────────────────────
+
+import mancala, { sow, STORE } from '../wire/games/mancala.js';
+
+function kalah(moves, first = 0) {
+  let s = mancala.setup({ first });
+  for (const pit of moves) {
+    const m = [null, null];
+    m[s.turn] = { pit };
+    assert.equal(mancala.check(s, s.turn, { pit }).ok, true, `pit ${pit}`);
+    s = mancala.resolve(s, m);
+  }
+  return s;
+}
+
+test('mancala: sowing skips the other store; ending in your store moves again', () => {
+  const s = mancala.setup({ first: 0 });
+  assert.equal(s.pits.reduce((a, b) => a + b, 0), 48);
+  // Pit 2 has four stones: 3, 4, 5, then the store.
+  const a = kalah([2]);
+  assert.deepEqual(a.last.path, [3, 4, 5, 6]);
+  assert.equal(a.pits[STORE[0]], 1);
+  assert.equal(a.turn, 0);
+  assert.equal(a.last.extra, true);
+  // A long sow passes seat 1's store without dropping a stone in it.
+  const pits = new Array(14).fill(0);
+  pits[5] = 10;
+  pits[8] = 1;
+  const r = sow(pits, 0, 5);
+  assert.ok(!r.path.includes(13));
+  assert.equal(r.path.length, 10);
+  assert.equal(mancala.check(a, 0, { pit: 2 }).ok, false);
+});
+
+test('mancala: last stone in your own empty pit captures the pit opposite', () => {
+  const pits = new Array(14).fill(0);
+  pits[1] = 2; // sows into 2 and 3; 3 is empty
+  pits[9] = 5; // faces pit 3
+  pits[12] = 1;
+  const r = sow(pits, 0, 1);
+  assert.deepEqual(r.capture, { at: 3, from: 9, count: 6 });
+  assert.equal(r.pits[STORE[0]], 6);
+  assert.equal(r.pits[3], 0);
+  assert.equal(r.pits[9], 0);
+});
+
+test('mancala: an empty side ends the game and each side takes its own stones', () => {
+  const pits = new Array(14).fill(0);
+  pits[5] = 1; // seat 0's last stone goes to its store
+  pits[STORE[0]] = 20;
+  pits[STORE[1]] = 20;
+  pits[7] = 3;
+  pits[10] = 4;
+  const r = sow(pits, 0, 5);
+  assert.deepEqual(r.sweep, [0, 7]);
+  assert.equal(r.pits[STORE[0]], 21);
+  assert.equal(r.pits[STORE[1]], 27);
+  const s = { ...mancala.setup({ first: 0 }), pits };
+  const end = mancala.resolve(s, [{ pit: 5 }, null]);
+  assert.equal(end.over, true);
+  assert.deepEqual(mancala.result(end), { winner: 1, reason: 'stones' });
+  assert.deepEqual(mancala.toMove(end), []);
+});
+
+function kalahGame(A, B, seed) {
+  const rng = seeded(seed);
+  let s = mancala.setup({ first: seed % 2 });
+  while (mancala.toMove(s).length) {
+    const seat = s.turn;
+    const move = mancala.bot(s, seat, rng, null, seat === 0 ? A : B);
+    assert.equal(mancala.check(s, seat, move).ok, true);
+    const m = [null, null];
+    m[seat] = move;
+    s = mancala.resolve(s, m);
+  }
+  assert.equal(s.pits[6] + s.pits[13], 48);
+  return mancala.result(s).winner;
+}
+
+test('mancala: harder house levels beat easier ones', () => {
+  let mediumWins = 0;
+  let hardWins = 0;
+  for (let g = 0; g < 12; g++) {
+    if (kalahGame('medium', 'easy', 40 + g) === 0) mediumWins++;
+    if (kalahGame('hard', 'medium', 60 + g) === 0) hardWins++;
+  }
+  assert.ok(mediumWins >= 10, `medium beat easy ${mediumWins}/12`);
+  assert.ok(hardWins >= 8, `hard beat medium ${hardWins}/12`);
+});

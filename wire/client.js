@@ -206,7 +206,7 @@ class Local {
       const move = rules.bot(r.match, 1, this.e.rng, r.memory[1], bot.level);
       this.e.moveAs(1, move);
       this.changed();
-    }, reduced.matches ? 150 : 550);
+    }, reduced.matches ? 150 : (gameView.houseDelay?.(this.e.view(-1)) ?? 550));
   }
 
   /** The seat the screen is playing for: whoever must still move. */

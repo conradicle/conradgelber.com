@@ -3,5 +3,6 @@ import fronts from './fronts.js';
 import stack from './stack.js';
 import sea from './sea.js';
 import dots from './dots.js';
+import mancala from './mancala.js';
 
-export const GAMES = { fronts, stack, sea, dots };
+export const GAMES = { fronts, stack, sea, dots, mancala };
