@@ -165,7 +165,7 @@ export class WireRoom extends DurableObject {
         if (!e || !e.snapshot().claimed) return fail('That room code is not free.');
         e.snapshot().game = game;
         e = this.engine = this.make(e.snapshot());
-        r = e.create(cleanName(d.name) ?? 'Player 1');
+        r = e.create(cleanName(d.name) ?? 'Player 1', typeof d.variant === 'string' ? d.variant : null);
       } else if (!e || e.isEmpty()) {
         r = 'This room has closed.';
       } else if (e.snapshot().game !== game) {
@@ -192,6 +192,9 @@ export class WireRoom extends DurableObject {
           break;
         case 'room:start':
           err = e.start(me);
+          break;
+        case 'room:variant':
+          err = e.setVariant(me, typeof d.variant === 'string' ? d.variant : null);
           break;
         case 'game:move':
           err = e.move(me, d.move);

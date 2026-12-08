@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.22.0",
+    "date": "2026-12-08",
+    "title": "Sea Battle",
+    "bullets": [
+      "Added Sea Battle: place five ships in secret on a chart of Biscayne Bay, then take turns firing at each other's waters.",
+      "Play Classic, one shot a turn, or Salvo, one shot for every ship you still have afloat.",
+      "Play a friend by link, pass one phone back and forth, or take on the house at three levels."
+    ]
+  },
+  {
     "version": "1.21.2",
     "date": "2026-12-08",
     "title": "Two-player games can wait overnight",

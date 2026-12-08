@@ -99,6 +99,11 @@
     },
     {
       "group": "Games",
+      "title": "Sea Battle",
+      "url": "/play/sea/"
+    },
+    {
+      "group": "Games",
       "title": "History Bowl Study",
       "url": "/historybowl/"
     },

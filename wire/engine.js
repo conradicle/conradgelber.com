@@ -9,7 +9,8 @@
  *   id, title         'fronts', 'Five Fronts'
  *   hidden            true when both players move at once in secret
  *   levels            [{ id, name }] for the house player, easiest first
- *   setup({ rng, first })            -> state (first: the seat that leads)
+ *   variants          [{ id, name }] optional rule choices, the default first
+ *   setup({ rng, first, variant })   -> state (first: the seat that leads)
  *   toMove(state)                    -> seats that must move now, [] when over
  *   check(state, seat, move)         -> { ok: true, move } | { ok: false, error }
  *   resolve(state, moves, rng)       -> next state (moves[seat] for each seat in toMove)
@@ -62,6 +63,7 @@ export function emptyRoom(code, game) {
     rematch: [false, false],
     memory: [null, null],
     clocks: [null, null],
+    variant: null,
     seq: 0,
   };
 }
@@ -144,8 +146,15 @@ export class RoomEngine {
 
   // ─── Seats ────────────────────────────────────────────────────────────
 
-  create(name) {
+  /** A rule choice the game offers (Salvo), or null for the default. */
+  cleanVariant(id) {
+    const list = this.rules.variants || [];
+    return list.some((v) => v.id === id) ? id : null;
+  }
+
+  create(name, variant = null) {
     if (this.r.seats.some(Boolean)) return 'That room is already open.';
+    this.r.variant = this.cleanVariant(variant);
     const seat = this.newSeat(name);
     this.r.seats[0] = seat;
     this.r.claimed = false;
@@ -180,7 +189,8 @@ export class RoomEngine {
   }
 
   /** Same device: both seats at one screen. `house` makes seat 1 the house at that level. */
-  createLocal(names, house = null) {
+  createLocal(names, house = null, variant = null) {
+    this.r.variant = this.cleanVariant(variant);
     this.r.seats = names.map((n) => this.newSeat(n, { local: true, connected: true }));
     if (house) Object.assign(this.r.seats[1], { bot: true, level: house, name: 'The house' });
     this.touch();
@@ -242,13 +252,24 @@ export class RoomEngine {
     this.r.seq++;
   }
 
+  /** Before a match, either player can change the rule choice. */
+  setVariant(id, variant) {
+    if (this.seatOf(id) < 0) return 'Not in this room.';
+    if (this.r.status === 'playing') return 'Finish the match first.';
+    if (!(this.rules.variants || []).length) return 'This game has one set of rules.';
+    this.r.variant = this.cleanVariant(variant);
+    this.touch();
+    this.r.seq++;
+    return null;
+  }
+
   // ─── The match ────────────────────────────────────────────────────────
 
   start(id) {
     if (this.seatOf(id) < 0) return 'Not in this room.';
     if (this.r.status === 'playing') return 'The match has already started.';
     if (!this.r.seats[0] || !this.r.seats[1]) return 'Waiting for a second player.';
-    this.r.match = this.rules.setup({ rng: this.rng, first: this.r.first });
+    this.r.match = this.rules.setup({ rng: this.rng, first: this.r.first, variant: this.r.variant || this.rules.variants?.[0]?.id || null });
     this.r.status = 'playing';
     this.r.pending = [null, null];
     this.r.clocks = [null, null];
@@ -431,6 +452,7 @@ export class RoomEngine {
       status: r.status,
       seats: r.seats.map((s) => s && { name: s.name, bot: s.bot, level: s.level || null, local: !!s.local, connected: s.bot || s.connected }),
       first: r.first,
+      variant: r.variant || this.rules.variants?.[0]?.id || null,
       series: r.series,
       match: r.match ? (this.rules.view ? this.rules.view(r.match, you, { started: you >= 0 && r.clocks[you] !== null }) : r.match) : null,
       toMove,

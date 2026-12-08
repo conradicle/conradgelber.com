@@ -1,8 +1,12 @@
 /**
  * Shared by the Wire's shell and the game views: element builders and the
- * Map Room's drawn pieces. Seat A is a teal circle with a diagonal hatch,
- * seat B an amber diamond with dots: shape and pattern carry the meaning
- * everywhere, so nothing depends on telling the two colors apart.
+ * drawn pieces. Two piece sets, one per game:
+ *
+ *   map    (Five Fronts, Stack Four) seat A a teal circle with a diagonal
+ *          hatch, seat B an amber diamond with dots.
+ *   brass  (the newer games) seat A brass with an embossed ring, seat B
+ *          ivory with an embossed star: one dark and one light, and the mark
+ *          differs in shape, so nothing depends on telling hues apart.
  */
 
 /** Text stand-ins for the two seats, for plain text. */
@@ -60,17 +64,78 @@ export function ensureDefs() {
         s('rect', { width: 1.3, height: 4, fill: '#0E1722', 'fill-opacity': 0.42 }),
       ),
       s('pattern', { id: 'wire-dots', width: 4.5, height: 4.5, patternUnits: 'userSpaceOnUse' }, s('circle', { cx: 2.25, cy: 2.25, r: 0.95, fill: '#0E1722', 'fill-opacity': 0.5 })),
+      s(
+        'radialGradient',
+        { id: 'wire-brass', cx: 0.38, cy: 0.32, r: 0.75 },
+        s('stop', { offset: 0, 'stop-color': '#F1DEA6' }),
+        s('stop', { offset: 0.45, 'stop-color': '#C9A253' }),
+        s('stop', { offset: 1, 'stop-color': '#8A6A2C' }),
+      ),
+      s(
+        'radialGradient',
+        { id: 'wire-ivory', cx: 0.38, cy: 0.32, r: 0.78 },
+        s('stop', { offset: 0, 'stop-color': '#FFFFFB' }),
+        s('stop', { offset: 0.55, 'stop-color': '#F3ECDC' }),
+        s('stop', { offset: 1, 'stop-color': '#CFC3A8' }),
+      ),
     ),
   );
   document.body.append(defs);
+}
+
+let pieceStyle = 'map';
+/** Which piece set seatIcon draws: 'map' or 'brass'. Set once per page. */
+export function setPieces(style) {
+  pieceStyle = style === 'brass' ? 'brass' : 'map';
+  document.documentElement.dataset.pieces = pieceStyle;
+}
+
+/** Points of a five-pointed star, top point up. */
+export function starPath(cx, cy, R, r) {
+  const pts = [];
+  for (let k = 0; k < 10; k++) {
+    const a = -Math.PI / 2 + (k * Math.PI) / 5;
+    const rad = k % 2 ? r : R;
+    pts.push(`${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`);
+  }
+  return `M${pts.join(' ')}Z`;
+}
+
+const STAR = starPath(25, 25.6, 12.5, 5.2);
+
+/**
+ * A brass or ivory piece, 50 units across: seat 0 brass with an embossed
+ * ring, seat 1 ivory with an embossed star. Each mark is drawn twice, a dark
+ * copy below right and a light one above left, so it reads as pressed in.
+ */
+export function piece(seat, cls = 'wpiece') {
+  const mark =
+    seat === 0
+      ? [
+          s('circle', { cx: 25.8, cy: 25.8, r: 12.5, fill: 'none', stroke: '#4E3A12', 'stroke-opacity': 0.55, 'stroke-width': 3 }),
+          s('circle', { cx: 24.4, cy: 24.4, r: 12.5, fill: 'none', stroke: '#FFF4CF', 'stroke-opacity': 0.75, 'stroke-width': 2 }),
+        ]
+      : [
+          s('path', { d: STAR, transform: 'translate(0.9 0.9)', fill: 'none', stroke: '#6F6249', 'stroke-opacity': 0.6, 'stroke-width': 2.6, 'stroke-linejoin': 'round' }),
+          s('path', { d: STAR, fill: '#E4D9C0', stroke: '#FFFFFF', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }),
+        ];
+  return s(
+    'svg',
+    { class: `${cls} seat-${seat}`, viewBox: '0 0 50 50', 'aria-hidden': 'true', focusable: 'false' },
+    s('circle', { cx: 25, cy: 26.5, r: 22.5, fill: '#0E1722', 'fill-opacity': 0.28 }),
+    s('circle', { cx: 25, cy: 25, r: 22.5, fill: seat === 0 ? 'url(#wire-brass)' : 'url(#wire-ivory)' }),
+    mark,
+    s('circle', { cx: 25, cy: 25, r: 22.5, fill: 'none', stroke: '#0E1722', 'stroke-opacity': seat === 0 ? 0.55 : 0.6, 'stroke-width': 1.6 }),
+  );
 }
 
 const TEAL = '#19A7B5';
 const AMBER = '#F6A821';
 const DIAMOND = 'M12 1.5 22.5 12 12 22.5 1.5 12Z';
 
-/** A seat's piece: teal hatched circle or amber dotted diamond. */
+/** A seat's piece in the page's set: teal hatched circle or amber dotted diamond, or brass ring or ivory star. */
 export function seatIcon(seat, cls = 'wicon') {
+  if (pieceStyle === 'brass') return piece(seat, cls);
   const shape =
     seat === 0
       ? [
@@ -129,7 +194,7 @@ export function modeIcon(kind) {
 }
 
 /** The sealed-orders envelope on the pass screen. */
-export function envelope() {
+export function envelope(label = 'ORDERS') {
   const ink = { fill: 'none', stroke: '#0E1722', 'stroke-opacity': 0.55, 'stroke-width': 1.5, 'stroke-linejoin': 'round' };
   return s(
     'svg',
@@ -142,6 +207,6 @@ export function envelope() {
     s('circle', { cx: 80, cy: 64, r: 15, fill: '#BFB08A' }),
     s('circle', { cx: 80, cy: 64, r: 10.5, fill: 'none', stroke: '#14202E', 'stroke-opacity': 0.45, 'stroke-width': 1.4 }),
     s('path', { d: 'M74.5 64h11M80 58.5v11', stroke: '#14202E', 'stroke-opacity': 0.45, 'stroke-width': 1.4, 'stroke-linecap': 'round' }),
-    s('text', { x: 80, y: 38, 'text-anchor': 'middle', class: 'wenvelope-text' }, document.createTextNode('ORDERS')),
+    s('text', { x: 80, y: 38, 'text-anchor': 'middle', class: 'wenvelope-text' }, document.createTextNode(label)),
   );
 }

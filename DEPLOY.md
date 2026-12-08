@@ -487,9 +487,9 @@ game, guide, level). An online seat's token is in `sessionStorage` (a refresh
 takes the seat back) and `localStorage` (`pool-session`, so a reopened tab
 can offer to rejoin within five minutes).
 
-## The Wire: two-player games (/play/fronts/, /play/stack/)
+## The Wire: two-player games (/play/fronts/, /play/stack/, /play/sea/)
 
-Five Fronts and Stack Four run on one shared room system, the Wire. No build
+Five Fronts, Stack Four and the games after them run on one shared room system, the Wire. No build
 step: the pages load plain ES modules from `wire/`.
 
 - `wire/engine.js` is the room engine: two seats, hidden moves, the house,
@@ -508,6 +508,11 @@ step: the pages load plain ES modules from `wire/`.
 - Room links are `/play/<game>/<CODE>`: `functions/play/[game]/[code].js`
   serves the game's page for a valid code. A link ending `#k=<key>` opens
   the seat that key belongs to (the page drops it from the address bar).
+- A rules module can offer `variants` (Sea Battle's Classic and Salvo):
+  picked on the home screen or in the lobby, kept through rematches.
+- A view can set `pieces: 'brass'` (brass with a ring against ivory with a
+  star, used by the newer games) and `passEveryTurn` (same-device games with
+  private boards: the screen covers between every turn).
 - A game with a time limit (Word Hunt) declares `roundMs` and `timeout` in
   its rules module. Each seat starts its own clock; the room stamps the start,
   refuses a move after the limit plus a three-second grace, and its alarm

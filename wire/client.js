@@ -19,7 +19,7 @@
 import { WS_PATH, cleanCode, cleanName, roomPath, NAME_MAX } from './protocol.js';
 import { RoomEngine, emptyRoom, SEAT_LABELS } from './engine.js';
 import { GAMES } from './games/index.js';
-import { h, s, seatIcon, modeIcon, envelope, ensureDefs } from './dom.js';
+import { h, s, seatIcon, modeIcon, envelope, ensureDefs, setPieces } from './dom.js';
 
 const root = document.getElementById('main');
 const GAME = root.dataset.game;
@@ -161,14 +161,14 @@ class Online {
 
 /** Same device, or the house in this browser: the room engine runs here. */
 class Local {
-  constructor({ house, snapshot, onState, onStatus }) {
+  constructor({ house, snapshot, variant, onState, onStatus }) {
     this.kind = house ? 'house' : 'local';
     this.onState = onState;
     const rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000;
     let snap = snapshot;
     if (!snap) {
       const e = new RoomEngine(emptyRoom('', GAME), { rules, rng, now: Date.now, autoBot: false });
-      e.createLocal(house ? [myName(), 'The house'] : ['Player 1', 'Player 2'], house);
+      e.createLocal(house ? [myName(), 'The house'] : ['Player 1', 'Player 2'], house, variant);
       snap = e.snapshot();
     }
     this.e = new RoomEngine(snap, { rules, rng, now: Date.now, autoBot: false });
@@ -247,7 +247,10 @@ const ui = {
   status: 'connecting',
   game: null, // the game's view instance
   passedTo: -1, // same device: the seat that has taken the screen
+  passTimer: null,
+  covering: false,
   lastSeq: -1,
+  variant: null, // the rule choice picked on the home screen
 };
 
 let gameView;
@@ -257,6 +260,8 @@ const HOLD_MS = 700;
 async function boot() {
   ensureDefs();
   gameView = (await import(`./games/${GAME}-view.js`)).default;
+  setPieces(gameView.pieces || 'map');
+  await gameView.load?.();
   const parts = location.pathname.split('/').filter(Boolean);
   const code = cleanCode(parts[2] || '');
   // A seat key from a link the other player sent: used once, then out of the address bar.
@@ -280,6 +285,31 @@ function nameField() {
   return { input, row: h('div.wfield', null, h('label', { for: 'wire-name' }, 'Your name'), input) };
 }
 
+/** A row of pill buttons, one checked: the house level, the rule choice. */
+function segControl(id, label, items, current, onPick) {
+  const buttons = items.map((it) =>
+    h(
+      'button.wseg-btn',
+      {
+        type: 'button',
+        role: 'radio',
+        'aria-checked': it.id === current ? 'true' : 'false',
+        onclick: () => {
+          buttons.forEach((b, k) => b.setAttribute('aria-checked', items[k].id === it.id ? 'true' : 'false'));
+          onPick(it.id);
+        },
+      },
+      it.name,
+    ),
+  );
+  return h('div.wseg-row', null, h('span.wseg-label', { id }, label), h('div.wseg', { role: 'radiogroup', 'aria-labelledby': id }, buttons));
+}
+
+function variantNote(id) {
+  const v = (rules.variants || []).find((x) => x.id === id);
+  return v && v.note ? h('p.wvariant-note', null, v.note) : null;
+}
+
 function rulesBox() {
   return h('details.wrules', null, h('summary', null, 'How to play'), gameView.rules());
 }
@@ -301,25 +331,16 @@ function showHome(notice) {
   const card = (kind, title, desc, onclick) =>
     h('button.wmode', { type: 'button', onclick }, h('span.wmode-art', null, modeIcon(kind)), h('span.wmode-title', null, title), h('span.wmode-desc', null, desc));
 
-  let seg = null;
-  if (pickLevel) {
-    const buttons = levels.map((l) =>
-      h(
-        'button.wseg-btn',
-        {
-          type: 'button',
-          role: 'radio',
-          'aria-checked': l.id === level ? 'true' : 'false',
-          onclick: () => {
-            level = l.id;
-            buttons.forEach((b, k) => b.setAttribute('aria-checked', levels[k].id === level ? 'true' : 'false'));
-          },
-        },
-        l.name,
-      ),
-    );
-    seg = h('div.wseg-row', null, h('span.wseg-label', { id: 'wire-level-label' }, 'House level'), h('div.wseg', { role: 'radiogroup', 'aria-labelledby': 'wire-level-label' }, buttons));
-  }
+  const seg = pickLevel ? segControl('wire-level-label', 'House level', levels, level, (id) => (level = id)) : null;
+  const variants = rules.variants || [];
+  if (!variants.some((x) => x.id === ui.variant)) ui.variant = variants[0]?.id || null;
+  const note = h('div.wvariant-slot', null, variantNote(ui.variant));
+  const vseg = variants.length
+    ? segControl('wire-variant-label', 'Rules', variants, ui.variant, (id) => {
+        ui.variant = id;
+        note.replaceChildren(variantNote(id) || '');
+      })
+    : null;
 
   const join = () => {
     const c = cleanCode(codeInput.value);
@@ -347,13 +368,15 @@ function showHome(notice) {
           keepName();
           openRoom(null, true);
         }),
-        card('local', 'Same device', rules.hidden ? 'Two players, one screen. Pass it across; orders stay sealed.' : 'Two players take turns on one screen.', () => startLocal(null)),
-        card('house', 'Vs house', rules.hidden ? 'Play the computer. It learns where you stack.' : 'Play the computer at the level below.', () => {
+        card('local', 'Same device', gameView.modes?.local || (rules.hidden ? 'Two players, one screen. Pass it across; orders stay sealed.' : 'Two players take turns on one screen.'), () => startLocal(null)),
+        card('house', 'Vs house', gameView.modes?.house || (rules.hidden ? 'Play the computer. It learns where you stack.' : 'Play the computer at the level below.'), () => {
           keepName();
           if (houseOnServer) openRoom(null, true, level);
           else startLocal(level);
         }),
       ),
+      vseg,
+      vseg ? note : null,
       seg,
       saved ? h('p.wresume', null, button('Resume the game on this device', () => startLocal(null, JSON.parse(saved)), 'quiet')) : null,
       h('div.wjoin', null, h('label', { for: 'wire-code' }, 'Have a room code?'), codeInput, button('Join', join, 'quiet')),
@@ -367,11 +390,18 @@ function showHome(notice) {
 
 function startLocal(house, snapshot = null) {
   ui.transport?.close();
-  ui.passedTo = -1;
+  resetPass();
   ui.lastSeq = -1;
   ui.game = null;
   ui.view = null;
-  ui.transport = new Local({ house, snapshot, onState, onStatus: (s) => (ui.status = s) });
+  ui.transport = new Local({ house, snapshot, variant: ui.variant, onState, onStatus: (s) => (ui.status = s) });
+}
+
+function resetPass() {
+  ui.passedTo = -1;
+  clearTimeout(ui.passTimer);
+  ui.passTimer = null;
+  ui.covering = false;
 }
 
 async function openRoom(code, create, houseLevel, key = null) {
@@ -388,6 +418,7 @@ async function openRoom(code, create, houseLevel, key = null) {
     },
     onFatal: (msg) => showHome(msg),
   });
+  if (create && ui.variant) t.createExtra = { variant: ui.variant };
   ui.transport = t;
   ui.view = null;
   ui.game = null;
@@ -436,6 +467,8 @@ function connBadge() {
 }
 
 function onState(view) {
+  // A new match after a rematch: the next hand-off covers at once.
+  if (ui.view && ui.view.status !== 'playing' && view.status === 'playing') resetPass();
   ui.view = view;
   render();
 }
@@ -518,8 +551,29 @@ function render() {
   let perspective = local ? localSeat(v) : v.you;
   if (local && t.kind === 'house') perspective = 0;
 
-  // Same device, hidden moves: cover the screen until the next player takes it.
-  if (t.kind === 'local' && rules.hidden && v.status === 'playing') {
+  // Same device, private boards (Sea Battle): the screen covers whenever the
+  // seat to play changes. The player who just moved keeps their own board for
+  // a moment, to see what their move did, then the cover comes up.
+  if (t.kind === 'local' && gameView.passEveryTurn && v.status === 'playing') {
+    const seat = localSeat(v);
+    if (seat >= 0 && seat !== ui.passedTo) {
+      if (ui.passedTo < 0 || ui.covering) return renderPass(v, seat, nm);
+      perspective = ui.passedTo;
+      if (!ui.passTimer) {
+        ui.passTimer = setTimeout(() => {
+          ui.passTimer = null;
+          const now = ui.view;
+          if (!now || now.status !== 'playing' || ui.transport?.kind !== 'local') return;
+          const next = localSeat(now);
+          if (next >= 0 && next !== ui.passedTo) {
+            ui.covering = true;
+            renderPass(now, next, names(now));
+          }
+        }, reduced.matches ? 500 : gameView.passDelay ?? 1300);
+      }
+    }
+  } else if (t.kind === 'local' && rules.hidden && v.status === 'playing') {
+    // Same device, hidden moves: cover the screen until the next player takes it.
     const seat = localSeat(v);
     const someoneIn = v.submitted.some(Boolean);
     if (seat >= 0 && someoneIn && ui.passedTo !== seat) return renderPass(v, seat, nm);
@@ -532,10 +586,17 @@ function render() {
     return;
   }
 
-  const canMove = v.status === 'playing' && perspective >= 0 && v.toMove.includes(perspective) && !(local ? v.submitted[perspective] : v.submitted[v.you]);
+  const canMove =
+    v.status === 'playing' &&
+    perspective >= 0 &&
+    v.toMove.includes(perspective) &&
+    !(local ? v.submitted[perspective] : v.submitted[v.you]) &&
+    !(t.kind === 'local' && gameView.passEveryTurn && perspective !== localSeat(v));
   if (!ui.game) {
     ui.game = gameView.mount({
       submit: (move) => act('game:move', ui.transport.kind !== 'online' ? { move, seat: ui.perspective } : { move }),
+      startClock: () => act('game:clock', ui.transport.kind !== 'online' ? { seat: ui.perspective } : {}),
+      flash,
       reduced,
       scoreEl: (i) => root.querySelector(`[data-score="${i}"]`),
     });
@@ -600,6 +661,8 @@ function playerState(v, i) {
   const s = v.seats[i];
   if (!s) return 'Waiting';
   if (!s.connected) return 'Away';
+  const custom = gameView.playerState?.(v, i);
+  if (custom !== undefined) return custom;
   if (v.status === 'over') return v.rematch[i] ? 'Wants a rematch' : '';
   if (v.status !== 'playing') return 'Ready';
   if (!v.toMove.includes(i)) return '';
@@ -643,19 +706,23 @@ function holdButton(label, seat, onDone) {
 }
 
 function renderPass(v, seat, nm) {
+  const text = gameView.passText?.(v, seat, nm) || { eyebrow: `${nm[1 - seat]} has sealed their orders`, note: 'Both sets of orders open together once they are in.' };
   frame(
     'pass',
     h(
       'div.wcover',
       { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'wire-pass-title' },
-      envelope(),
-      h('p.wcover-eyebrow', null, `${nm[1 - seat]} has sealed their orders`),
+      envelope(gameView.sealLabel),
+      text.eyebrow ? h('p.wcover-eyebrow', null, text.eyebrow) : null,
       h('h2.wcover-title', { id: 'wire-pass-title' }, `Pass to ${nm[seat]}`),
-      h('p.wcover-note', null, 'Both sets of orders open together once they are in.'),
+      h('p.wcover-note', null, text.note),
       holdButton('Hold to open', seat, () => {
         ui.passedTo = seat;
+        ui.covering = false;
+        clearTimeout(ui.passTimer);
+        ui.passTimer = null;
         render();
-        root.querySelector('.ftile-hit')?.focus();
+        root.querySelector('.ftile-hit, [data-key]:not(:disabled)')?.focus();
       }),
     ),
   );
@@ -694,6 +761,9 @@ function renderLobby(v, nm) {
     'div.wpanel.wlobby',
     null,
     h('div.wseats', null, seatCard(0), h('span.wvs', { 'aria-hidden': 'true' }, 'vs'), seatCard(1)),
+    (rules.variants || []).length
+      ? h('div.wlobby-rules', null, segControl('wire-lobby-variant', 'Rules', rules.variants, v.variant, (id) => act('room:variant', { variant: id })), variantNote(v.variant))
+      : null,
     empty >= 0
       ? h(
           'div.wshare',
@@ -764,6 +834,7 @@ async function leave() {
   ui.transport = null;
   ui.view = null;
   ui.game = null;
+  resetPass();
   history.replaceState(null, '', `/play/${GAME}/`);
   showHome();
 }

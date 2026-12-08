@@ -399,6 +399,91 @@
 .sline{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem;min-height:1.6em;margin:.8rem 0 0;color:var(--light-soft);text-align:center}
 .sturn{display:inline-flex}
 
+/* ─── Brass and ivory pieces (the newer games) ──────────────── */
+.wpiece{display:block;width:100%;height:100%;overflow:visible}
+.wvariant-note{margin:-.6rem 0 1.2rem;font-size:.88rem;color:var(--light-soft)}
+.wlobby-rules{margin:1.2rem 0 0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.wlobby-rules .wseg-row{justify-content:center;margin:0}
+.wlobby-rules .wvariant-note{margin:.5rem 0 0}
+
+/* ─── Sea Battle: charts of Biscayne Bay ────────────────────── */
+.sea{max-width:52rem;margin:0 auto}
+.sea-boards{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+.sea-boards.is-single{grid-template-columns:minmax(0,32rem);justify-content:center}
+.sea-boards.is-even{grid-template-columns:1fr 1fr}
+.seab-head{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;margin:0 0 8px}
+.seab-title{margin:0;font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.25rem;line-height:1.15;color:var(--light)}
+.seab-cap{font-size:.82rem;color:var(--light-soft)}
+.schart{
+  position:relative;
+  border:4px solid var(--brass);
+  border-radius:12px;
+  overflow:hidden;
+  background:var(--paper);
+  box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 0 0 1px rgba(14,23,34,.2);
+}
+.schart-svg{display:block;width:100%;height:auto}
+.sgrid{position:absolute;left:6.897%;top:6.897%;width:86.207%;height:86.207%;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr)}
+.scell{min-width:0;min-height:0;padding:0;border:0;border-radius:3px;background:transparent;cursor:default;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.is-live .scell{cursor:crosshair}
+.is-live .scell:hover{background:rgba(14,23,34,.08)}
+.wire .scell:focus-visible{outline:2.5px solid var(--ink);outline-offset:-2px}
+
+.sland{fill:#D9C9A1;stroke:#0E1722;stroke-opacity:.45;stroke-width:.45}
+.ssound{font-family:Spectral,Georgia,serif;font-style:italic;font-size:2.7px;fill:#0E1722;fill-opacity:.42;text-anchor:middle}
+.splabel{font-family:Spectral,Georgia,serif;font-style:italic;font-size:2.5px;fill:#0E1722;fill-opacity:.5;text-anchor:middle}
+.sbay{font-family:Spectral,Georgia,serif;font-style:italic;font-weight:600;font-size:5px;letter-spacing:1.6px;fill:#0E1722;fill-opacity:.17;text-anchor:middle}
+.snorth{font-family:Spectral,Georgia,serif;font-weight:600;font-size:2.6px;fill:#0E1722;fill-opacity:.4;text-anchor:middle}
+.sshore{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:500;font-size:2.2px;letter-spacing:.5px;fill:#0E1722;fill-opacity:.6;text-anchor:middle}
+.sshore.is-faint{fill-opacity:.42}
+.scoord{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:500;font-size:3.2px;fill:#0E1722;fill-opacity:.72;text-anchor:middle}
+.scoord.is-row{text-anchor:start;font-size:3px}
+
+/* Ships: navy enamel hulls with a brass rim. */
+.shull{fill:#1B2F4B;stroke:#BFB08A;stroke-width:.9;stroke-linejoin:round}
+.sturret{fill:#BFB08A;fill-opacity:.85}
+.ship.is-selected .shull{stroke:#F3EEE2;stroke-width:1.5;filter:drop-shadow(0 0 1.4px rgba(14,23,34,.9))}
+.ship.is-sunk .shull{fill:url(#wire-hatch);stroke:#0E1722;stroke-width:.9;stroke-opacity:.8}
+.ship.is-sunk .sturret{fill:#0E1722;fill-opacity:.45}
+.ship.is-ghost .shull{fill:none;stroke:#0E1722;stroke-width:.7;stroke-dasharray:1.4 1;stroke-opacity:.7}
+
+/* Hits: dark starbursts with a light cross. Misses: thin hollow rings. */
+.smark{transform-box:fill-box;transform-origin:center}
+.shit-burst{fill:#0E1722;stroke:#F3EEE2;stroke-width:.7;stroke-linejoin:round}
+.shit-x{stroke:#F3EEE2;stroke-width:1.1;stroke-linecap:round}
+.smiss-ring{fill:none;stroke:#0E1722;stroke-width:.85;stroke-opacity:.85}
+.smiss-dot{fill:#0E1722;fill-opacity:.7}
+.saim-ring{fill:rgba(191,176,138,.35);stroke:#5E4A1E;stroke-width:.9}
+.saim-tick{stroke:#5E4A1E;stroke-width:.9;stroke-linecap:round}
+.saim-n{font-family:"IBM Plex Sans",system-ui,sans-serif;font-weight:600;font-size:3px;fill:#0E1722;text-anchor:middle}
+.shit.is-fresh{animation:smark-drop .5s both}
+.smiss.is-fresh{animation:smark-splash .55s both}
+
+.stray{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:14px 0 0;padding:12px 14px;border:1px solid var(--brass-line);border-radius:12px;background:var(--panel)}
+.stray-label{font-weight:500}
+.sfire{min-width:9rem}
+.srosters{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 0}
+.sroster{padding:12px 14px;border:1px solid var(--brass-line);border-radius:12px;background:var(--panel)}
+.sroster-title{display:flex;align-items:center;gap:.5rem;margin:0 0 .5rem;font-weight:500}
+.sroster-title .wicon{width:22px;height:22px}
+.sroster ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.sroster li{display:flex;align-items:center;gap:.6rem;font-size:.9rem}
+.sroster-bar{display:inline-flex;gap:2px;flex:none;width:5.6rem}
+.sroster-bar span{width:15px;height:9px;border-radius:2px;background:var(--brass)}
+.sroster li.is-sunk .sroster-bar span{background:var(--hatch),rgba(243,238,226,.25)}
+.sroster li.is-sunk .sroster-name{text-decoration:line-through 2px;color:var(--light-soft)}
+.sroster-state{margin-left:auto;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--light-soft)}
+
+.splace{margin:14px auto 0;max-width:32rem}
+.splace-ships{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.splace-ship{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 .8rem;border:1px solid var(--brass-line);border-radius:999px;background:var(--table);color:var(--light);font:inherit;font-size:.88rem;cursor:pointer}
+.splace-ship .sroster-bar{width:auto}
+.splace-ship .sroster-bar span{width:9px}
+.splace-ship[aria-checked="true"]{border-color:var(--light);box-shadow:inset 0 0 0 1px var(--light)}
+.splace-hint{margin:.7rem 0 0;font-size:.88rem;color:var(--light-soft);text-align:center}
+.splace-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:.8rem 0 0}
+.splace-actions .wbtn.big{min-width:9rem}
+
 /* ─── Motion ────────────────────────────────────────────────── */
 @keyframes wfade{from{opacity:0}to{opacity:1}}
 @keyframes wrise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -418,11 +503,18 @@
 }
 @keyframes spulse{0%{transform:scale(1);box-shadow:0 0 0 0 var(--win)}50%{transform:scale(1.08);box-shadow:0 0 0 5px var(--win)}100%{transform:scale(1);box-shadow:0 0 0 3px var(--win)}}
 @keyframes sdraw{to{stroke-dashoffset:0}}
+@keyframes smark-drop{
+  0%{opacity:0;transform:translateY(-6px) scale(1.5);animation-timing-function:cubic-bezier(.55,0,1,.45)}
+  65%{opacity:1;transform:translateY(0) scale(1);animation-timing-function:cubic-bezier(0,.55,.45,1)}
+  82%{transform:translateY(-1.2px) scale(1.05)}
+  100%{transform:none}
+}
+@keyframes smark-splash{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.25)}100%{transform:scale(1)}}
 
 /* Reduced motion: every animation becomes a short fade at the same moment,
    and movement is replaced by the end position. */
 @media (prefers-reduced-motion:reduce){
-  .wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
+  .shit.is-fresh,.smiss.is-fresh,.wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
     animation-name:wfade !important;
     animation-duration:.25s !important;
     animation-timing-function:ease-out !important;
@@ -455,6 +547,12 @@
   .wside-points{font-size:1.8rem}
   .wseats{grid-template-columns:1fr 1fr}
   .wvs{display:none}
+
+  .sea-boards,.sea-boards.is-even{grid-template-columns:1fr}
+  .seab.is-small{max-width:78%;margin:0 auto}
+  .srosters{grid-template-columns:1fr}
+  .stray{position:sticky;bottom:8px;z-index:5;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+  .sfire{flex:1}
 
   .ftiles{grid-template-columns:1fr;gap:8px}
   .ftile{grid-template-columns:58px 1fr 46px;grid-template-rows:auto auto;justify-items:start;align-items:center;column-gap:12px;row-gap:8px;min-height:0;padding:10px 12px 12px}

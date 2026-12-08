@@ -395,3 +395,134 @@ test('/play/<game>/<CODE> serves the game page; anything else passes through', a
   assert.equal(await (await call('fronts', 'main.js')).text(), 'next');
   assert.equal(await (await call('pool', 'K7Q2')).text(), 'next');
 });
+
+// ─── Sea Battle ─────────────────────────────────────────────────────────
+
+import sea, { validFleet, randomFleet, shipCells, shotsDue, FLEET } from '../wire/games/sea.js';
+
+const FLEET_A = [[0, 0, 0], [2, 0, 0], [4, 0, 0], [6, 0, 0], [8, 0, 0]];
+const FLEET_B = [[0, 9, 1], [0, 7, 1], [0, 5, 1], [5, 5, 1], [8, 0, 0]];
+
+test('sea: fleets must fit the chart without overlapping', () => {
+  assert.equal(validFleet(FLEET_A), true);
+  assert.equal(validFleet([[0, 6, 0], ...FLEET_A.slice(1)]), false); // carrier runs off the right edge
+  assert.equal(validFleet([[0, 0, 1], [0, 0, 0], ...FLEET_A.slice(2)]), false); // overlap
+  assert.equal(validFleet(FLEET_A.slice(1)), false);
+  assert.equal(validFleet([[0, 0, 2], ...FLEET_A.slice(1)]), false);
+  const rng = seeded(4);
+  for (let k = 0; k < 50; k++) assert.equal(validFleet(randomFleet(rng, k % 2 === 0)), true);
+});
+
+function seaRoom(variant = null, seed = 1) {
+  const r = room(sea, seed);
+  const a = r.create('Ana', variant).seat;
+  const b = r.join('Ben').seat;
+  r.start(a.id);
+  return { r, a, b };
+}
+
+test('sea: fleets are placed in secret and stay hidden until sunk', () => {
+  const { r, a, b } = seaRoom();
+  assert.deepEqual(r.view(0).toMove, [0, 1]);
+  assert.equal(r.move(a.id, { ships: FLEET_A }), null);
+  const forB = r.view(1);
+  assert.equal(forB.match.fleets[0], null);
+  assert.ok(!JSON.stringify(forB).includes('[2,0,0]'));
+  assert.equal(r.move(b.id, { ships: FLEET_B }), null);
+  const v = r.view(1);
+  assert.equal(v.match.phase, 'fire');
+  assert.deepEqual(v.match.fleets[1], FLEET_B);
+  assert.deepEqual(v.match.fleets[0], [null, null, null, null, null]);
+  // Ana leads: she sinks Ben's destroyer at A9-B9.
+  assert.equal(r.move(b.id, { cells: [0] }), 'It is not your move.');
+  assert.equal(r.move(a.id, { cells: [80] }), null);
+  assert.equal(r.view(0).match.last.hits.length, 1);
+  assert.equal(r.move(b.id, { cells: [99] }), null);
+  assert.equal(r.move(a.id, { cells: [80] }), 'You already fired at A9.');
+  assert.equal(r.move(a.id, { cells: [81] }), null);
+  const after = r.view(0).match;
+  assert.deepEqual(after.last.sunk, [4]);
+  assert.deepEqual(after.fleets[1], [null, null, null, null, [8, 0, 0]]);
+  assert.equal(r.view(1).match.fleets[0][4], null);
+});
+
+test('sea: sinking the whole fleet wins and shows both fleets', () => {
+  const { r, a, b } = seaRoom();
+  r.move(a.id, { ships: FLEET_A });
+  r.move(b.id, { ships: FLEET_B });
+  const targets = FLEET_B.flatMap((sh, k) => shipCells(sh, k));
+  let miss = 0;
+  for (const i of targets) {
+    assert.equal(r.move(a.id, { cells: [i] }), null);
+    if (r.r.status === 'over') break;
+    // Ben fires down the empty right-hand side of Ana's chart.
+    while (FLEET_A.flatMap((sh, k) => shipCells(sh, k)).includes(miss)) miss++;
+    r.move(b.id, { cells: [miss++] });
+  }
+  assert.equal(r.r.status, 'over');
+  assert.deepEqual(r.r.result, { winner: 0, reason: 'sunk' });
+  assert.deepEqual(r.view(1).match.fleets[0], FLEET_A);
+});
+
+test('sea: Salvo fires one shot per ship afloat', () => {
+  const { r, a, b } = seaRoom('salvo');
+  assert.equal(r.view(0).variant, 'salvo');
+  r.move(a.id, { ships: FLEET_A });
+  r.move(b.id, { ships: FLEET_B });
+  assert.equal(shotsDue(r.r.match, 0), 5);
+  assert.match(r.move(a.id, { cells: [1, 2] }), /Pick 5 cells/);
+  assert.equal(r.move(a.id, { cells: [80, 81, 50, 60, 70] }), null);
+  // Ben lost his destroyer: four shots now.
+  assert.equal(shotsDue(r.r.match, 1), 4);
+  assert.match(r.move(b.id, { cells: [99, 98, 97, 97] }), /different/);
+  assert.equal(r.move(b.id, { cells: [99, 98, 97, 96] }), null);
+});
+
+test('sea: every house level fires legal shots, and harder levels need fewer', () => {
+  const avg = {};
+  for (const level of ['easy', 'medium', 'hard']) {
+    let total = 0;
+    const games = 24;
+    for (let g = 0; g < games; g++) {
+      const rng = seeded(300 + g);
+      let s = sea.setup({ first: 0, variant: 'classic' });
+      s = sea.resolve(s, [sea.bot(s, 0, rng, null, level), { ships: randomFleet(rng) }]);
+      assert.equal(validFleet(s.fleets[0]), true);
+      while (s.win === null) {
+        const move = s.turn === 0 ? sea.bot(s, 0, rng, null, level) : { cells: [s.shots[1].indexOf('.')] };
+        assert.equal(sea.check(s, s.turn, move).ok, true, `${level}: ${JSON.stringify(move)}`);
+        const m = [null, null];
+        m[s.turn] = move;
+        s = sea.resolve(s, m);
+      }
+      total += [...s.shots[0]].filter((x) => x !== '.').length;
+    }
+    avg[level] = total / games;
+  }
+  assert.ok(avg.hard < avg.medium && avg.medium < avg.easy, JSON.stringify(avg));
+  assert.ok(avg.hard < 62, JSON.stringify(avg));
+});
+
+test('sea: the house never reads the hidden fleet', () => {
+  // Two boards with the same shots and sunk ships but different hidden ships
+  // must get the same answer from the house.
+  const rng1 = seeded(9);
+  const rng2 = seeded(9);
+  let s = sea.setup({ first: 0, variant: 'classic' });
+  s = sea.resolve(s, [{ ships: FLEET_A }, { ships: FLEET_B }]);
+  const t = { ...s, fleets: [FLEET_A, [[9, 5, 0], [0, 0, 1], [3, 3, 0], [6, 2, 0], [8, 0, 0]]] };
+  for (const level of ['easy', 'medium', 'hard']) assert.deepEqual(sea.bot(s, 0, rng1, null, level), sea.bot(t, 0, rng2, null, level));
+});
+
+test('sea: views stay under the frame limit', () => {
+  const { r, a, b } = seaRoom('salvo');
+  r.move(a.id, { ships: FLEET_A });
+  r.move(b.id, { ships: FLEET_B });
+  for (let k = 0; k < 40 && r.r.status === 'playing'; k++) {
+    const seat = r.r.match.turn;
+    const move = sea.bot(r.r.match, seat, seeded(k), null, 'easy');
+    r.move(seat === 0 ? a.id : b.id, move);
+  }
+  for (const you of [0, 1]) assert.ok(JSON.stringify({ t: 'state', d: r.view(you) }).length < 2048);
+  assert.equal(FLEET.length, 5);
+});
