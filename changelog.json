@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.26.7",
+    "date": "2026-12-08",
+    "title": "Reversi polish",
+    "bullets": [
+      "Discs now flip over in 3D, in a ripple outward from the disc you place.",
+      "The board runs wider on a phone, so the squares are easier to hit.",
+      "The last move wears a thin ring, and the winner's discs lift once when the game ends."
+    ]
+  },
+  {
     "version": "1.26.6",
     "date": "2026-12-08",
     "title": "Word Hunt polish",

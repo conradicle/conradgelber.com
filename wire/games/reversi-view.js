@@ -2,15 +2,26 @@
  * Reversi in the browser: an 8x8 navy enamel board ruled in thin brass,
  * inside a brass rim, with file and rank letters on the paper margin. Discs
  * are the shared pieces: brass with a ring, ivory with a star. Legal moves
- * show as faint dots; a new disc drops in, and the discs it turns flip one
- * after another, nearest first.
+ * show as faint dots; a new disc drops in, and the discs it turns flip over
+ * in a ripple outward from it, each one tipping away from the new disc.
  * Game rules live in reversi.js; this file only draws.
  */
-import { h, piece } from '../dom.js';
+import { h, vars, piece } from '../dom.js';
 import { N, legalMoves, flipsFor, cellName, count } from './reversi.js';
 
 const plain = (n) => n.replace(' (you)', '');
+// A disc lands, then each ring of discs around it starts to turn a beat after the last.
+const DROP_MS = 130;
 const FLIP_STEP = 70;
+const FLIP_MS = 380;
+const CHEER_STEP = 24;
+
+const col = (i) => i % N;
+const row = (i) => Math.floor(i / N);
+/** Squares between two cells, counting diagonals as one. */
+const dist = (a, b) => Math.max(Math.abs(col(a) - col(b)), Math.abs(row(a) - row(b)));
+/** How long the last move takes to finish turning its discs. */
+const flipMs = (last) => (last && last.flips.length ? DROP_MS + (Math.max(...last.flips.map((i) => dist(i, last.at))) - 1) * FLIP_STEP + FLIP_MS : last ? 280 : 0);
 
 export default {
   pieces: 'brass',
@@ -43,7 +54,13 @@ export default {
   /** The house waits for the flips to finish. */
   houseDelay(v) {
     const last = v.match && v.match.last;
-    return last ? 650 + last.flips.length * FLIP_STEP : 550;
+    return last ? flipMs(last) + 380 : 550;
+  },
+
+  /** The count and the result wait for the last disc to finish turning. */
+  settle(v) {
+    const last = v.match && v.match.last;
+    return flipMs(last) + (v.status === 'over' ? 260 : 0);
   },
 
   mount(ctx) {
@@ -51,19 +68,35 @@ export default {
     let current = null;
     let shownMoves = -1;
     let focusAt = 27;
+    // When the last move and the end of the game were first drawn, so a redraw
+    // while they animate carries on instead of starting over or cutting short.
+    let movedAt = 0;
+    let wasPlaying = false;
+    let overAt = 0;
 
     function render(v, info) {
       current = { v, info };
       const m = v.match;
       const last = m.last;
-      const fresh = m.moves !== shownMoves && last && m.moves === shownMoves + 1 && !ctx.reduced.matches;
+      const now = performance.now();
+      const motion = !ctx.reduced.matches;
+      if (m.moves !== shownMoves) movedAt = last && m.moves === shownMoves + 1 ? now : 0;
       shownMoves = m.moves;
+      const busy = flipMs(last);
+      const skip = Math.round(now - movedAt);
+      // Still inside the last move's animation: draw it from where it has got to.
+      const fresh = motion && !!last && movedAt > 0 && skip < busy + 60;
       const moves = info.canMove ? legalMoves(m.board, m.turn) : [];
       if (moves.length && !moves.includes(focusAt)) focusAt = moves[0];
-
-      // Distance from the new disc, for the order of the flips.
-      const dist = (i) => (last ? Math.max(Math.abs((i % N) - (last.at % N)), Math.abs(Math.floor(i / N) - Math.floor(last.at / N))) : 0);
       const flipped = new Set(fresh ? last.flips : []);
+
+      // The end of a game we watched finish: the winner's discs lift once, in a wave.
+      if (v.status !== 'over') overAt = 0;
+      else if (!overAt && wasPlaying) overAt = now;
+      wasPlaying = v.status === 'playing';
+      const winner = v.status === 'over' && v.result ? v.result.winner : null;
+      const cheerSkip = Math.round(now - overAt);
+      const cheer = motion && overAt > 0 && winner !== null && winner !== undefined && cheerSkip < busy + 1100;
 
       const cells = [];
       for (let i = 0; i < N * N; i++) {
@@ -75,10 +108,19 @@ export default {
         if (ch !== '.') {
           const seat = Number(ch);
           if (flipped.has(i)) {
-            const wrap = h('span.rflip', null, h('span.rface.is-old', null, piece(1 - seat, 'rdisc')), h('span.rface.is-new', null, piece(seat, 'rdisc')));
-            wrap.style.setProperty('--d', `${120 + (dist(i) - 1) * FLIP_STEP}ms`);
-            disc = wrap;
-          } else disc = h(`span.rface${isNew ? '.is-drop' : ''}`, null, piece(seat, 'rdisc'));
+            // The disc tips over away from the new one: its axis lies across the line between them.
+            const dx = Math.sign(col(i) - col(last.at));
+            const dy = Math.sign(row(i) - row(last.at));
+            disc = vars(h('span.rflip', null, h('span.rface.is-old', null, piece(1 - seat, 'rdisc')), h('span.rface.is-new', null, piece(seat, 'rdisc'))), {
+              d: `${DROP_MS + (dist(i, last.at) - 1) * FLIP_STEP - skip}ms`,
+              ax: -dy,
+              ay: dx,
+            });
+          } else {
+            disc = h(`span.rface${isNew ? '.is-drop' : ''}${cheer && seat === winner ? '.is-cheer' : ''}`, null, piece(seat, 'rdisc'));
+            if (isNew) vars(disc, { d: `${-skip}ms` });
+            if (cheer && seat === winner) vars(disc, { d: `${busy + 120 + (col(i) + row(i)) * CHEER_STEP - cheerSkip}ms` });
+          }
         }
         const label = `${cellName(i)}, ${ch === '.' ? (legal ? `legal move, turns ${flipsFor(m.board, m.turn, i).length}` : 'empty') : `${plain(info.names[Number(ch)])}’s disc`}`;
         cells.push(
@@ -101,7 +143,8 @@ export default {
 
       const files = h('div.rfiles', { 'aria-hidden': 'true' }, [...'abcdefgh'].map((f) => h('span', null, f)));
       const ranks = h('div.rranks', { 'aria-hidden': 'true' }, Array.from({ length: N }, (_, k) => h('span', null, String(N - k))));
-      const board = h('div.rboard', { role: 'grid', 'aria-label': 'Board' }, cells);
+      // Legal-move dots wait for the discs to finish turning.
+      const board = vars(h(`div.rboard${fresh ? '.is-busy' : ''}`, { role: 'grid', 'aria-label': 'Board' }, cells), { after: `${Math.max(0, busy - skip)}ms` });
       board.addEventListener('keydown', (e) => {
         const i = Number(e.target?.dataset?.i);
         if (!Number.isInteger(i)) return;

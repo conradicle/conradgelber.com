@@ -763,42 +763,77 @@
 
 /* ─── Reversi: enamel board ruled in brass ──────────────────── */
 .reversi{max-width:34rem;margin:0 auto}
+/* A brushed brass rim around a paper margin that carries the file and rank
+   letters; the enamel board is let into the paper. */
 .rframe{
   padding:clamp(6px,1.6vw,10px);
-  border:4px solid var(--brass);
+  border:4px solid transparent;
   border-radius:16px;
-  background:var(--paper);
-  box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.5);
+  background:var(--grain) 0 0 / 220px padding-box,linear-gradient(150deg,#F7F0DF,var(--paper) 45%,#DCCFB1) padding-box,var(--brushed) border-box,var(--rim) border-box;
+  box-shadow:0 1px 2px rgba(0,0,0,.5),3px 12px 26px rgba(0,0,0,.42),inset 0 0 0 1px rgba(14,23,34,.5),inset 2px 3px 5px rgba(14,23,34,.22);
 }
 .rpaper{display:grid;grid-template-columns:clamp(14px,3.6vw,20px) 1fr;grid-template-rows:1fr clamp(14px,3.6vw,20px);grid-template-areas:"ranks board" ". files"}
 .rranks{grid-area:ranks;display:grid;grid-template-rows:repeat(8,1fr);align-items:center;text-align:center}
 .rfiles{grid-area:files;display:grid;grid-template-columns:repeat(8,1fr);align-items:center;text-align:center}
 .rranks span,.rfiles span{font-family:Spectral,Georgia,serif;font-size:clamp(.66rem,2.4vw,.82rem);color:#5C5240;line-height:1}
 .rboard{
+  position:relative;
   grid-area:board;display:grid;grid-template-columns:repeat(8,1fr);
   gap:1px;padding:1px;border-radius:6px;
-  background:#8C7D57;
-  box-shadow:inset 0 0 0 1px #6E6142;
+  background:linear-gradient(135deg,#A99766,#857650);
+  box-shadow:inset 0 0 0 1px #6E6142,0 0 0 1px rgba(14,23,34,.35),1px 2px 3px rgba(14,23,34,.3);
 }
+/* One sheen across the whole enamel, lit from the top left. */
+.rboard::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 90% at 0% 0%,rgba(255,255,255,.11),rgba(255,255,255,0) 58%),linear-gradient(135deg,rgba(255,255,255,0) 60%,rgba(8,14,24,.16))}
 .rcell{
   position:relative;display:grid;place-items:center;aspect-ratio:1;padding:0;border:0;border-radius:2px;
-  background:linear-gradient(180deg,#22385A,#1A2E4B);
+  background:#1D3251;
   cursor:default;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
+/* A square you can play lights a little under the pointer and dips when pressed. */
+.rcell::before{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(243,238,226,.17);opacity:0;transition:opacity .15s var(--ease-out)}
 .rcell.is-legal{cursor:pointer}
-.rcell.is-legal:hover{background:linear-gradient(180deg,#2B4469,#203857)}
+.rcell.is-legal:active::before{opacity:1}
+@media (hover:hover){.rcell.is-legal:hover::before{opacity:.55}}
 .wire .rcell:focus-visible{outline:3px solid var(--light);outline-offset:-3px;z-index:1}
-.rface,.rflip{position:absolute;inset:9%;display:block}
-.rface .rdisc,.rflip .rdisc{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.rface,.rflip{position:absolute;inset:8%;display:block}
+.rface .rdisc,.rflip .rdisc{display:block;width:100%;height:100%;overflow:visible}
 .rflip .rface{inset:0}
-.rface.is-drop{animation:smark-drop .45s both}
-.rflip .is-old{animation:rflip-out .16s var(--d,0ms) ease-in forwards}
-.rflip .is-new{transform:scaleX(0);animation:rflip-in .18s calc(var(--d,0ms) + .16s) ease-out forwards}
-.rdot{width:22%;height:22%;border-radius:50%;background:rgba(243,238,226,.32);box-shadow:inset 0 0 0 1px rgba(243,238,226,.25)}
-.rcell.is-legal:hover .rdot{background:rgba(243,238,226,.55)}
-.rcell.is-last::after{content:"";position:absolute;inset:auto auto 8% 50%;width:16%;height:4%;margin-left:-8%;border-radius:2px;background:var(--light);opacity:.75}
-@keyframes rflip-out{to{transform:scaleX(0)}}
-@keyframes rflip-in{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* The shadow a turning disc leaves on the board stays put under it. */
+.rflip::before{content:"";position:absolute;inset:8% 0 -6% 8%;border-radius:50%;background:radial-gradient(closest-side,rgba(5,10,18,.5),rgba(5,10,18,0))}
+.rface.is-drop{animation:rdrop .3s var(--d,0ms) both}
+/* Half a turn in two parts: the old face tips up onto its edge, lifting off
+   the board, then the new face comes down the other side. */
+.rflip .is-old{animation:rflip-out .17s var(--d,0ms) var(--ease-in) both}
+.rflip .is-new{animation:rflip-in .21s calc(var(--d,0ms) + .17s) var(--ease-out) both}
+.rface.is-cheer{animation:rcheer .46s var(--d,0ms) var(--ease-both) both}
+.rdot{position:relative;width:22%;height:22%;border-radius:50%;background:rgba(243,238,226,.34);box-shadow:inset 0 0 0 1px rgba(243,238,226,.28);transition:transform .12s var(--ease-out),opacity .15s var(--ease-out)}
+@media (hover:hover){.rcell.is-legal:hover .rdot{transform:scale(1.25);opacity:.95}}
+.rcell.is-legal:active .rdot{transform:scale(.8)}
+.rboard.is-busy .rdot{animation:rdot-in .26s var(--after,0ms) var(--ease-out) both}
+/* The last disc played wears a thin light ring. */
+.rcell.is-last::after{content:"";position:absolute;inset:3.5%;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(243,238,226,.78);pointer-events:none}
+.rboard.is-busy .rcell.is-last::after{animation:wfade .3s .16s var(--ease-out) both}
+/* A gentle nudge if the player to move waits: the dots breathe twice. */
+:root[data-pieces="brass"] .wire[data-idle="yes"] .rdot{animation:rdot-hint 1.5s var(--ease-both) 2}
+@keyframes rdrop{
+  0%{opacity:0;transform:translateY(-7%) scale(1.24);animation-timing-function:var(--ease-in)}
+  62%{opacity:1;transform:scale(.97);animation-timing-function:var(--ease-out)}
+  100%{transform:none}
+}
+@keyframes rflip-out{
+  0%{opacity:1;transform:perspective(260px) rotate3d(var(--ax,0),var(--ay,1),0,0deg) scale(1)}
+  98%{opacity:1}
+  100%{opacity:0;transform:perspective(260px) rotate3d(var(--ax,0),var(--ay,1),0,90deg) scale(1.14)}
+}
+@keyframes rflip-in{
+  0%{opacity:0;transform:perspective(260px) rotate3d(var(--ax,0),var(--ay,1),0,-90deg) scale(1.14)}
+  2%{opacity:1}
+  100%{opacity:1;transform:perspective(260px) rotate3d(var(--ax,0),var(--ay,1),0,0deg) scale(1)}
+}
+@keyframes rcheer{0%,100%{transform:none}42%{transform:translateY(-7%) scale(1.07)}}
+@keyframes rdot-in{from{opacity:0;transform:scale(.4)}}
+@keyframes rdot-hint{0%,100%{transform:none}50%{transform:scale(1.4)}}
 
 /* ─── The brass set: shared materials and feedback ──────────────
    Sea Battle, Dots and Boxes, Mancala, Word Hunt and Reversi are one set.
@@ -950,6 +985,8 @@
   .hbar-fill{transition:none}
   .rflip .is-old{animation:none;opacity:0}
   .rflip .is-new{animation:none;transform:none}
+  .rface.is-cheer,.rboard.is-busy .rdot,:root[data-pieces="brass"] .wire[data-idle="yes"] .rdot{animation:none !important}
+  .rcell.is-legal:hover .rdot,.rcell.is-legal:active .rdot{transform:none}
   /* The brass set: movement becomes a short fade at the same moment. */
   :root[data-pieces="brass"] .wover[data-fresh="yes"],:root[data-pieces="brass"] .wover[data-fresh="yes"] .wover-art .wicon,:root[data-pieces="brass"] .wover[data-fresh="yes"] .wover-title,:root[data-pieces="brass"] .sturn.is-turned{
     animation-name:wfade !important;
@@ -989,6 +1026,9 @@
   .wire:has(.hunt) .wside.seat-1{grid-template-columns:1fr auto auto;grid-template-areas:"text text icon" "pips pts pts"}
   .wire:has(.hunt) .wside-points{font-size:1.55rem;justify-self:start}
   .wire:has(.hunt) .wside.seat-1 .wside-points{justify-self:end}
+  /* Reversi runs nearly edge to edge, for squares a thumb can hit. */
+  .rframe{margin-inline:-10px;padding:4px;border-width:3px;border-radius:13px}
+  .rpaper{grid-template-columns:12px 1fr;grid-template-rows:1fr 13px}
 
   .sea-boards,.sea-boards.is-even{grid-template-columns:1fr}
   /* The chart you fire at runs nearly edge to edge, for bigger cells. */
