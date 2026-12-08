@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.26.4",
+    "date": "2026-12-08",
+    "title": "Dots and Boxes polish",
+    "bullets": [
+      "A new line draws in from the end you tapped, and a closed box fills from the middle before its mark is pressed in.",
+      "The brass studs sit on the paper with small shadows, a line darkens under your finger before you let go, and at the end the winner's marks press once more across the board."
+    ]
+  },
+  {
     "version": "1.26.3",
     "date": "2026-12-08",
     "title": "Sea Battle polish",

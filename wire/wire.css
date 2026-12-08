@@ -529,20 +529,26 @@
   padding:clamp(10px,2.4vw,16px);
   border-radius:18px;
 }
-.dpaper{position:relative;border-radius:10px;background:var(--paper);box-shadow:inset 0 2px 6px rgba(14,23,34,.35)}
+.dpaper{position:relative;border-radius:10px;background:var(--grain) 0 0 / 220px,var(--paper);box-shadow:inset 0 0 0 1px rgba(14,23,34,.3),inset 2px 3px 6px rgba(14,23,34,.34)}
 .dsvg{display:block;width:100%;height:auto}
 .ddot{fill:url(#wire-brass);stroke:#0E1722;stroke-opacity:.6;stroke-width:.45}
+.ddot-shadow{fill:#05090D;fill-opacity:.26}
 .dline{stroke:#1B2F4B;stroke-width:2.1;stroke-linecap:round}
 .dline.is-last{stroke:#0E1722;stroke-width:2.5}
-.dline.is-new{stroke-dasharray:1;stroke-dashoffset:1;animation:sdraw .3s ease-out forwards}
-.dghost{stroke:#0E1722;stroke-width:1.6;stroke-linecap:round;stroke-dasharray:.1 2.4;stroke-opacity:0;transition:stroke-opacity .12s}
-.dghost.is-on{stroke-opacity:.55}
-.dwash{stroke:#0E1722;stroke-opacity:.18;stroke-width:.4}
+/* A new line grows from the tapped end (its transform origin is set to that dot). */
+.dline.is-new.is-h{animation:dline-h .26s var(--ease-out) both}
+.dline.is-new.is-v{animation:dline-v .26s var(--ease-out) both}
+.dghost{stroke:#0E1722;stroke-width:1.6;stroke-linecap:round;stroke-dasharray:.1 2.4;opacity:0;transition:opacity .12s}
+.dghost.is-on{opacity:.55}
+.dghost.is-press{stroke-dasharray:none;stroke-width:2.1;opacity:.4}
+.dwash{stroke:#0E1722;stroke-opacity:.18;stroke-width:.4;transform-box:fill-box;transform-origin:center}
 .dbox.seat-0 .dwash{fill:#D9BC74;fill-opacity:.55}
 .dbox.seat-1 .dwash{fill:#FFFFFF;fill-opacity:.75}
 .dstamp{transform-box:fill-box;transform-origin:center}
-.dbox.is-new .dstamp{animation:smark-drop .5s .2s both}
-.dbox.is-new .dwash{animation:wfade .3s .15s both}
+/* A closed box: the wash spreads from the middle, then the mark is pressed in. */
+.dbox.is-new .dwash{animation:dwash-in .26s var(--ease-out) calc(.18s + var(--k,0) * 90ms) both}
+.dbox.is-new .dstamp{animation:dstamp-press .4s calc(.3s + var(--k,0) * 90ms) both}
+.dbox.is-cheer .dstamp{animation:dcheer .36s var(--ease-both) calc(.7s + var(--k,0) * 30ms) both}
 .dhits{position:absolute;inset:0}
 .dhit{position:absolute;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .dhit:disabled{cursor:default}
@@ -841,6 +847,15 @@
 @keyframes shit-flash{from{opacity:.9;transform:scale(.5)}to{opacity:0;transform:scale(1.9)}}
 @keyframes smiss-in{from{opacity:0;transform:scale(.45)}to{opacity:1;transform:none}}
 @keyframes smiss-splash{from{opacity:.65;transform:scale(.7)}to{opacity:0;transform:scale(2.5)}}
+@keyframes dline-h{from{transform:scaleX(0)}to{transform:none}}
+@keyframes dline-v{from{transform:scaleY(0)}to{transform:none}}
+@keyframes dwash-in{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes dstamp-press{
+  0%{opacity:0;transform:scale(1.55);animation-timing-function:var(--ease-in)}
+  55%{opacity:1;transform:scale(.9);animation-timing-function:var(--ease-out)}
+  100%{opacity:1;transform:none}
+}
+@keyframes dcheer{0%,100%{transform:none}45%{transform:scale(1.16)}}
 @keyframes sstrike{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 
 /* Reduced motion: every animation becomes a short fade at the same moment,
@@ -854,7 +869,8 @@
   .is-reveal .fline,.wside-points.is-pop,.sdisc.is-win{animation:none !important}
   .is-reveal .ffill{animation-duration:.25s !important}
   .sdisc.is-win{box-shadow:0 0 0 3px var(--win)}
-  .dline.is-new{animation:none;stroke-dashoffset:0}
+  .dline.is-new.is-h,.dline.is-new.is-v,.dbox.is-new .dwash{animation-name:wfade !important;animation-duration:.25s !important;animation-timing-function:ease-out !important}
+  .dbox.is-cheer .dstamp{animation:none !important}
   .swin-line{stroke-dashoffset:0}
   .ffly{opacity:1}
   .whold-fill{transform:none;opacity:0;transition:opacity .15s}
