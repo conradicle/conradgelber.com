@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.26.8",
+    "date": "2026-12-08",
+    "title": "Games page polish",
+    "bullets": [
+      "The small boards on the Games page are now shaded like the real ones: brass rims, enamel, paper and pieces lit from the top left.",
+      "Tiles lift a little under the pointer and settle when pressed."
+    ]
+  },
+  {
     "version": "1.26.7",
     "date": "2026-12-08",
     "title": "Reversi polish",

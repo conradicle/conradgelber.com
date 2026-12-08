@@ -6,25 +6,41 @@
 .shelf-title{margin:0;font-family:Spectral,Georgia,serif;font-size:1.45rem;font-weight:500;line-height:1.2;color:var(--ink)}
 .shelf-note{margin:.25rem 0 1rem;color:var(--ink-soft);font-size:.95rem}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.7rem;margin:0;padding:0;list-style:none}
+/* A tile lifts a little under the pointer and settles when pressed. Only
+   transform and opacity move: the outline and the shadow are one layer that
+   fades in. */
 .gtile{
-  position:relative;display:grid;grid-template-columns:64px 1fr;gap:.9rem;align-items:center;
+  position:relative;isolation:isolate;display:grid;grid-template-columns:64px 1fr;gap:.9rem;align-items:center;
   padding:.75rem .9rem;border:1px solid var(--rule);border-radius:12px;background:var(--surface);
-  transition:border-color .15s,transform .15s;
+  transition:transform .2s cubic-bezier(.2,.8,.2,1);
+  -webkit-tap-highlight-color:transparent;
 }
-.gtile:hover{border-color:var(--accent);transform:translateY(-1px)}
+.gtile::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:11px;pointer-events:none;
+  box-shadow:0 0 0 1px var(--accent),3px 8px 18px rgba(14,23,34,.13);
+  opacity:0;transition:opacity .2s cubic-bezier(.2,.8,.2,1);
+}
+@media (hover:hover){
+  .gtile:hover{transform:translateY(-2px)}
+  .gtile:hover::before{opacity:1}
+  .gtile:hover .gname a{color:var(--accent)}
+}
+.gtile:active{transform:translateY(0) scale(.985);transition-duration:.08s}
+.gtile:active::before{opacity:1}
 .gtile:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-.gthumb{display:block;width:64px;height:64px}
+/* The small board: a brass-rimmed square that sits on the tile, lit from the top left. */
+.gthumb{display:block;width:64px;height:64px;border-radius:11.5px;box-shadow:0 1px 1.5px rgba(14,23,34,.35),2px 5px 9px rgba(14,23,34,.2)}
+.gdefs{position:absolute;width:0;height:0;overflow:hidden}
 .gname{margin:0;font-family:Spectral,Georgia,serif;font-size:1.2rem;font-weight:500;line-height:1.2}
 .gname a{color:var(--ink);border-bottom:0;padding-bottom:0}
 .gname a:focus-visible{outline:none}
 .gname a::after{content:"";position:absolute;inset:0;border-radius:12px}
-.gtile:hover .gname a{color:var(--accent)}
 .gdesc{margin:.2rem 0 0;color:var(--ink-soft);font-size:.92rem;line-height:1.4}
 @media (max-width:420px){
   .gtile{grid-template-columns:56px 1fr;gap:.75rem;padding:.7rem .75rem}
-  .gthumb{width:56px;height:56px}
+  .gthumb{width:56px;height:56px;border-radius:10px}
 }
 @media (prefers-reduced-motion:reduce){
-  .gtile{transition:none}
-  .gtile:hover{transform:none}
+  .gtile,.gtile::before{transition:none}
+  .gtile:hover,.gtile:active{transform:none}
 }
