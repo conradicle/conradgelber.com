@@ -4,5 +4,6 @@ import stack from './stack.js';
 import sea from './sea.js';
 import dots from './dots.js';
 import mancala from './mancala.js';
+import hunt from './hunt.js';
 
-export const GAMES = { fronts, stack, sea, dots, mancala };
+export const GAMES = { fronts, stack, sea, dots, mancala, hunt };

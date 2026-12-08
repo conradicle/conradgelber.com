@@ -291,7 +291,8 @@ export class RoomEngine {
     if (this.r.status !== 'playing') return 'No match is running.';
     if (!this.rules.toMove(this.r.match).includes(i)) return 'It is not your move.';
     if (this.r.pending[i] !== null) return 'Your move is already in.';
-    const ms = this.clockMs(i);
+    // The house has no clock: it moves when it is asked to.
+    const ms = this.r.seats[i]?.bot ? 0 : this.clockMs(i);
     if (ms) {
       const t0 = this.r.clocks[i];
       if (t0 === null) return 'Start the clock first.';

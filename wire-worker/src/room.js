@@ -2,6 +2,11 @@ import { DurableObject } from 'cloudflare:workers';
 import { MAX_FRAME_BYTES, GAME_IDS, cleanName } from '../../wire/protocol.js';
 import { RoomEngine, emptyRoom } from '../../wire/engine.js';
 import { GAMES } from '../../wire/games/index.js';
+import { useDictionary } from '../../wire/games/hunt.js';
+// Word Hunt's word list, bundled as a text module (wrangler's default rule for .txt).
+import WORDS from '../../wire/words.txt';
+
+useDictionary(WORDS);
 
 const OPEN = 1;
 const RATE_PER_SECOND = 20;

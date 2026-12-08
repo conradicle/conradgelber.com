@@ -687,3 +687,95 @@ test('mancala: harder house levels beat easier ones', () => {
   assert.ok(mediumWins >= 10, `medium beat easy ${mediumWins}/12`);
   assert.ok(hardWins >= 8, `hard beat medium ${hardWins}/12`);
 });
+
+// ─── Word Hunt ──────────────────────────────────────────────────────────────
+import { readFileSync } from 'node:fs';
+import hunt, { useDictionary, isWord, isPrefix, findPath, solve, cleanList, points, listPoints, makeGrid, LIST_CAP, ROUND_MS } from '../wire/games/hunt.js';
+import { MAX_FRAME_BYTES } from '../wire/protocol.js';
+
+useDictionary(readFileSync(new URL('../wire/words.txt', import.meta.url), 'utf8'));
+
+test('hunt: the word list is sorted, lower case and searchable in place', () => {
+  const text = readFileSync(new URL('../wire/words.txt', import.meta.url), 'utf8');
+  const words = text.trim().split('\n');
+  assert.ok(words.length > 80000);
+  for (let i = 1; i < words.length; i++) assert.ok(words[i - 1] < words[i], `${words[i - 1]} before ${words[i]}`);
+  assert.ok(words.every((w) => /^[a-z]{3,16}$/.test(w)));
+  for (const w of ['cat', 'cats', 'walked', 'quiet', 'zebra', words[0], words.at(-1)]) assert.equal(isWord(w), true, w);
+  for (const w of ['ca', 'xqz', 'catz', 'zzzzz']) assert.equal(isWord(w), false, w);
+  assert.equal(isPrefix('qui'), true);
+  assert.equal(isPrefix('xqz'), false);
+});
+
+test('hunt: paths use touching tiles once each, and Qu fills one tile', () => {
+  // q u i t
+  // e a r s
+  // . . . .
+  const grid = 'qitxearsxxxxxxxx';
+  assert.deepEqual(findPath(grid, 'quit'), [0, 1, 2]);
+  assert.deepEqual(findPath(grid, 'ears'), [4, 5, 6, 7]);
+  assert.equal(findPath(grid, 'quite'), null); // e does not touch t
+  assert.equal(findPath(grid, 'sees'), null); // one e, used once
+  assert.deepEqual([3, 4, 5, 6, 7, 8, 9].map((n) => points('x'.repeat(n))), [100, 400, 800, 1400, 1800, 2200, 2600]);
+  assert.equal(points('quit'), 400);
+});
+
+test('hunt: lists are cleaned on arrival and stay small enough for a frame', () => {
+  const s = hunt.setup({ rng: seeded(5), first: 0 });
+  const all = solve(s.grid);
+  assert.ok(all.length > 10);
+  const c = hunt.check(s, 0, `${all.join(' ')} ${all[0]} notaword zz ${'x'.repeat(5)}`);
+  assert.equal(c.ok, true);
+  const words = c.move.split(' ');
+  assert.equal(new Set(words).size, words.length);
+  assert.ok(words.every((w) => isWord(w) && findPath(s.grid, w)));
+  assert.ok(c.move.length <= LIST_CAP);
+  assert.equal(hunt.check(s, 0, 'a '.repeat(2000)).ok, false);
+  assert.equal(cleanList(s.grid, ''), '');
+  // The biggest reveal: both lists full, in a view frame.
+  const end = hunt.resolve(s, [c.move, c.move]);
+  const frame = JSON.stringify({ t: 'room:state', d: { match: end, seats: [{ name: 'A'.repeat(20) }, { name: 'B'.repeat(20) }] } });
+  assert.ok(new TextEncoder().encode(frame).length < MAX_FRAME_BYTES - 400, `frame ${frame.length}`);
+});
+
+test('hunt: each seat starts its own clock; letters stay hidden until then; time up seals what is in', () => {
+  const clock = { t: 5000 };
+  const e = room(hunt, 3, clock);
+  const a = e.create('Ana').seat.id;
+  const b = e.join('Ben').seat.id;
+  assert.equal(e.start(a), null);
+  assert.equal(e.view(0).match.grid, null);
+  assert.equal(e.move(a, 'cat'), 'Start the clock first.');
+  assert.equal(e.startClock(a), null);
+  const grid = e.view(0).match.grid;
+  assert.equal(grid.length, 16);
+  assert.equal(e.view(1).match.grid, null);
+  const words = solve(grid).slice(0, 5);
+  clock.t += 40000;
+  assert.equal(e.move(a, words.join(' ')), null);
+  // Ben plays the next day; his clock runs out without a move.
+  clock.t += 86400000;
+  assert.equal(e.startClock(b), null);
+  clock.t += ROUND_MS + CLOCK_GRACE_MS + 5;
+  assert.equal(e.tick(), true);
+  const v = e.view(0);
+  assert.equal(v.status, 'over');
+  assert.equal(v.match.lists[1], '');
+  assert.equal(listPoints(v.match.lists[0]) > 0, true);
+  assert.equal(v.result.winner, 0);
+});
+
+test('hunt: the house finds more at harder levels and only real words', () => {
+  const rng = seeded(11);
+  const totals = { easy: 0, medium: 0, hard: 0 };
+  for (let g = 0; g < 20; g++) {
+    const s = { ...hunt.setup({ rng, first: 0 }) };
+    for (const lv of Object.keys(totals)) {
+      const list = hunt.bot(s, 1, rng, null, lv);
+      assert.equal(hunt.check(s, 1, list).move, list);
+      totals[lv] += listPoints(list);
+    }
+  }
+  assert.ok(totals.easy < totals.medium && totals.medium < totals.hard, JSON.stringify(totals));
+  assert.equal(makeGrid(seeded(2)).length, 16);
+});

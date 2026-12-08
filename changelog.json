@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.25.0",
+    "date": "2026-12-08",
+    "title": "Word Hunt",
+    "bullets": [
+      "New two-player game: Word Hunt. Both players get the same grid of sixteen letters and 80 seconds each to trace words; lists stay hidden until both are in, then open side by side.",
+      "Each player starts their own clock, so a game can wait for the other player overnight. Includes the best words nobody found, and you can type words on a keyboard."
+    ]
+  },
+  {
     "version": "1.24.0",
     "date": "2026-12-08",
     "title": "Mancala",

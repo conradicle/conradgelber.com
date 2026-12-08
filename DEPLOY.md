@@ -487,7 +487,7 @@ game, guide, level). An online seat's token is in `sessionStorage` (a refresh
 takes the seat back) and `localStorage` (`pool-session`, so a reopened tab
 can offer to rejoin within five minutes).
 
-## The Wire: two-player games (/play/fronts/, /play/stack/, /play/sea/, /play/dots/, /play/mancala/)
+## The Wire: two-player games (/play/fronts/, /play/stack/, /play/sea/, /play/dots/, /play/mancala/, /play/hunt/)
 
 Five Fronts, Stack Four and the games after them run on one shared room system, the Wire. No build
 step: the pages load plain ES modules from `wire/`.
@@ -517,6 +517,13 @@ step: the pages load plain ES modules from `wire/`.
   its rules module. Each seat starts its own clock; the room stamps the start,
   refuses a move after the limit plus a three-second grace, and its alarm
   makes the timeout move if none arrives.
+- Word Hunt checks words against `wire/words.txt` (one sorted word per line,
+  searched in place, never split). The Worker bundles the same file as a text
+  module (wrangler's default rule for `.txt`); the page fetches it. Its source
+  and license are in `wire/words-NOTICE.txt`. Changing the list means
+  redeploying the Worker too.
+- A view can set `houseDelay(view)` to hold the browser house until its
+  animation finishes (Mancala's sowing).
 - `/play/*` pages allow the share sheet (`web-share=(self)` in `_headers`);
   every other page keeps it off.
 

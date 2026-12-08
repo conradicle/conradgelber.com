@@ -114,6 +114,11 @@
     },
     {
       "group": "Games",
+      "title": "Word Hunt",
+      "url": "/play/hunt/"
+    },
+    {
+      "group": "Games",
       "title": "History Bowl Study",
       "url": "/historybowl/"
     },

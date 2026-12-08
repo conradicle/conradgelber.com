@@ -1,0 +1,12 @@
+Word Hunt word list (words.txt)
+
+Expanded from the en_US spelling dictionary (2006-02-07 release) used by
+OpenOffice.org and Hunspell. Only lower-case words of 3 to 16 letters a-z are
+kept; words the dictionary flags as taboo, and a short list of slurs, are
+removed.
+
+The word list is based on a subset of the English word list created by Kevin
+Atkinson for Pspell and Aspell, covered by his original LGPL license. The affix
+rules used to expand it come from Geoff Kuenning's Ispell english.aff, covered
+by his BSD license. This expanded list is offered under the same terms: the
+GNU Lesser General Public License, version 2.1 or later.
