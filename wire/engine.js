@@ -16,14 +16,30 @@
  *   result(state)                    -> null | { winner: 0 | 1 | null, reason }
  *   bot(state, seat, rng, memory, level) -> a legal move
  *   botLearn(memory, state, seat)    -> memory   (optional, after each resolve)
- *   view(state, seat)                -> what that seat may see (optional; default all)
+ *   view(state, seat, { started })   -> what that seat may see (optional; default all).
+ *                                      started: that seat's round clock is running
+ *   houseOnServer                    optional; default `hidden`. Where an online
+ *                                    room's house moves: on the Worker, or in the page
+ *
+ * An optional round clock, for games with a time limit on a move (Word Hunt):
+ *
+ *   roundMs(state, seat)  -> ms that seat has for the move it must make now, 0 for none
+ *   timeout(state, seat)  -> the move made for a seat whose time ran out
+ *
+ * A timed seat starts its own clock (startClock) when it is ready to play, so
+ * an async game can wait overnight. The room stamps the start time, refuses
+ * the move after the limit plus CLOCK_GRACE_MS, and when that passes with no
+ * move, makes the timeout move for the seat (tick, run by the alarm).
  *
  * Moves wait in `pending` until every seat that must move has moved, then
  * resolve together. A view never contains another seat's pending move, only
  * whether it is in.
  */
 
-export const IDLE_MS = 6 * 60 * 60_000;
+/** A week: a game can sit overnight, or over a weekend, and pick up from its link. */
+export const IDLE_MS = 7 * 24 * 60 * 60_000;
+/** A timed move may arrive this long after the clock runs out (the trip over the network). */
+export const CLOCK_GRACE_MS = 3_000;
 /** A code claimed by the Worker must be created within this long. */
 export const CLAIM_MS = 60_000;
 export const SEAT_LABELS = ['A', 'B'];
@@ -45,6 +61,7 @@ export function emptyRoom(code, game) {
     result: null,
     rematch: [false, false],
     memory: [null, null],
+    clocks: [null, null],
     seq: 0,
   };
 }
@@ -68,6 +85,8 @@ export class RoomEngine {
     this.rng = deps.rng;
     this.now = deps.now;
     this.autoBot = deps.autoBot !== false;
+    // Rooms saved before the round clock existed.
+    if (!this.r.clocks) this.r.clocks = [null, null];
   }
 
   snapshot() {
@@ -86,15 +105,19 @@ export class RoomEngine {
   nextAlarm() {
     if (this.isEmpty()) return null;
     if (!this.r.seats.some((s) => s && !s.bot)) return this.r.claimedAt + CLAIM_MS;
-    return this.r.touchedAt + IDLE_MS;
+    const idle = this.r.touchedAt + IDLE_MS;
+    const clock = this.clockDue();
+    return clock === null ? idle : Math.min(idle, clock);
   }
 
-  /** The alarm went off: close the room if it has been idle. */
+  /** The alarm went off: time out any clock that ran out, close the room if it has been idle. True if the match changed. */
   alarm() {
+    const changed = this.tick();
     if (this.r.touchedAt + IDLE_MS <= this.now()) {
       this.r.seats = [null, null];
       this.r.claimed = false;
     }
+    return changed;
   }
 
   seatOf(id) {
@@ -110,8 +133,13 @@ export class RoomEngine {
     return true;
   }
 
+  /**
+   * token: this device's proof of the seat. key: a shorter one carried in the
+   * links the other player sends ("Send your move"), so the seat opens from
+   * that link on any device.
+   */
   newSeat(name, extra = {}) {
-    return { id: randomId(this.rng), token: randomId(this.rng), name, bot: false, connected: false, ...extra };
+    return { id: randomId(this.rng), token: randomId(this.rng), key: randomId(this.rng).slice(0, 12), name, bot: false, connected: false, ...extra };
   }
 
   // ─── Seats ────────────────────────────────────────────────────────────
@@ -141,6 +169,13 @@ export class RoomEngine {
     const seat = typeof token === 'string' ? this.r.seats.find((s) => s && !s.bot && s.token === token) : null;
     if (!seat) return this.r.seats.some(Boolean) ? 'Your seat in this room is gone.' : 'This room has closed.';
     if (onlyIfAway && seat.connected) return 'in use';
+    return { seat, index: this.r.seats.indexOf(seat) };
+  }
+
+  /** A seat by the key in a link the other player sent. Works while another device holds the seat too. */
+  resumeByKey(key) {
+    const seat = typeof key === 'string' && key.length >= 8 ? this.r.seats.find((s) => s && !s.bot && !s.local && s.key === key) : null;
+    if (!seat) return this.r.seats.some(Boolean) ? 'That link is for a seat that is no longer here.' : 'This room has closed.';
     return { seat, index: this.r.seats.indexOf(seat) };
   }
 
@@ -203,6 +238,7 @@ export class RoomEngine {
     this.r.series = { wins: [0, 0], draws: 0 };
     this.r.first = 0;
     this.r.memory = [null, null];
+    this.r.clocks = [null, null];
     this.r.seq++;
   }
 
@@ -215,6 +251,7 @@ export class RoomEngine {
     this.r.match = this.rules.setup({ rng: this.rng, first: this.r.first });
     this.r.status = 'playing';
     this.r.pending = [null, null];
+    this.r.clocks = [null, null];
     this.r.result = null;
     this.r.rematch = [false, false];
     this.touch();
@@ -233,6 +270,12 @@ export class RoomEngine {
     if (this.r.status !== 'playing') return 'No match is running.';
     if (!this.rules.toMove(this.r.match).includes(i)) return 'It is not your move.';
     if (this.r.pending[i] !== null) return 'Your move is already in.';
+    const ms = this.clockMs(i);
+    if (ms) {
+      const t0 = this.r.clocks[i];
+      if (t0 === null) return 'Start the clock first.';
+      if (this.now() > t0 + ms + CLOCK_GRACE_MS) return 'Time is up.';
+    }
     const c = this.rules.check(this.r.match, i, raw);
     if (!c.ok) return c.error;
     this.r.pending[i] = c.move;
@@ -256,6 +299,7 @@ export class RoomEngine {
       for (const i of need) moves[i] = this.r.pending[i];
       this.r.match = this.rules.resolve(this.r.match, moves, this.rng);
       this.r.pending = [null, null];
+      this.r.clocks = [null, null];
       if (this.rules.botLearn) {
         this.r.seats.forEach((s, i) => {
           if (s && s.bot) this.r.memory[i] = this.rules.botLearn(this.r.memory[i], this.r.match, i);
@@ -271,6 +315,67 @@ export class RoomEngine {
       }
     }
     this.r.seq++;
+  }
+
+  // ─── The round clock ──────────────────────────────────────────────────
+
+  /** How long seat i has for the move it must make now; 0 when it is untimed. */
+  clockMs(i) {
+    const f = this.rules.roundMs;
+    if (!f || this.r.status !== 'playing' || !this.rules.toMove(this.r.match).includes(i)) return 0;
+    return f(this.r.match, i) || 0;
+  }
+
+  startClock(id) {
+    const i = this.seatOf(id);
+    if (i < 0) return 'Not in this room.';
+    return this.startClockAs(i);
+  }
+
+  /** The seat is ready: its time starts now. Asking again changes nothing. */
+  startClockAs(i) {
+    if (this.r.status !== 'playing') return 'No match is running.';
+    if (!this.rules.toMove(this.r.match).includes(i)) return 'It is not your move.';
+    if (this.r.pending[i] !== null) return 'Your move is already in.';
+    if (!this.clockMs(i)) return 'This move has no clock.';
+    if (this.r.clocks[i] === null) {
+      this.r.clocks[i] = this.now();
+      this.touch();
+      this.r.seq++;
+    }
+    return null;
+  }
+
+  /** When the next running clock runs out (with its grace), or null. */
+  clockDue() {
+    let due = null;
+    for (let i = 0; i < 2; i++) {
+      const ms = this.clockMs(i);
+      const t0 = this.r.clocks[i];
+      if (!ms || t0 === null || this.r.pending[i] !== null) continue;
+      const t = t0 + ms + CLOCK_GRACE_MS + 1;
+      if (due === null || t < due) due = t;
+    }
+    return due;
+  }
+
+  /** Make the timeout move for every seat whose clock has run out. True if any did. */
+  tick() {
+    if (this.r.status !== 'playing') return false;
+    let changed = false;
+    for (let i = 0; i < 2; i++) {
+      const ms = this.clockMs(i);
+      const t0 = this.r.clocks[i];
+      if (ms && t0 !== null && this.r.pending[i] === null && this.now() > t0 + ms + CLOCK_GRACE_MS) {
+        this.r.pending[i] = this.rules.timeout(this.r.match, i);
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.touch();
+      this.advance();
+    }
+    return changed;
   }
 
   /** Both players ask (the house always agrees); the other seat leads next. */
@@ -309,6 +414,16 @@ export class RoomEngine {
     const r = this.r;
     const playing = r.status === 'playing';
     const toMove = playing ? this.rules.toMove(r.match) : [];
+    const now = this.now();
+    const clock = this.rules.roundMs
+      ? [0, 1].map((i) => {
+          const ms = this.clockMs(i);
+          if (!ms) return null;
+          const t0 = r.clocks[i];
+          return { ms, left: t0 === null ? null : t0 + ms - now };
+        })
+      : null;
+    const other = you >= 0 ? r.seats[1 - you] : null;
     return {
       code: r.code,
       game: r.game,
@@ -317,8 +432,11 @@ export class RoomEngine {
       seats: r.seats.map((s) => s && { name: s.name, bot: s.bot, level: s.level || null, local: !!s.local, connected: s.bot || s.connected }),
       first: r.first,
       series: r.series,
-      match: r.match ? (this.rules.view ? this.rules.view(r.match, you) : r.match) : null,
+      match: r.match ? (this.rules.view ? this.rules.view(r.match, you, { started: you >= 0 && r.clocks[you] !== null }) : r.match) : null,
       toMove,
+      clock,
+      // The other player's key, for the link in "Send your move".
+      shareKey: other && !other.bot && !other.local ? other.key || null : null,
       submitted: r.pending.map((p) => p !== null),
       mine: you >= 0 ? r.pending[you] : null,
       result: r.result,

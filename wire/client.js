@@ -10,11 +10,16 @@
  *   house    against the house. Hidden-move games play it in an online room,
  *            so the page never holds the house's move; open games (Stack
  *            Four) play it here, where the search has the CPU it needs.
+ *            A rules module can choose with `houseOnServer`.
+ *
+ * A seat is held by a token this browser keeps. A link from the other
+ * player's "Send your move" button carries a key for the seat it was sent to
+ * (/play/<game>/<CODE>#k=...), so the seat opens on any device from it.
  */
 import { WS_PATH, cleanCode, cleanName, roomPath, NAME_MAX } from './protocol.js';
 import { RoomEngine, emptyRoom, SEAT_LABELS } from './engine.js';
 import { GAMES } from './games/index.js';
-import { h, seatIcon, modeIcon, envelope, ensureDefs } from './dom.js';
+import { h, s, seatIcon, modeIcon, envelope, ensureDefs } from './dom.js';
 
 const root = document.getElementById('main');
 const GAME = root.dataset.game;
@@ -23,6 +28,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const NAME_KEY = 'wire:name';
 const tokenKey = (code) => `wire:${GAME}:${code}`;
 const LOCAL_KEY = `wire:${GAME}:local`;
+const houseOnServer = rules.houseOnServer ?? rules.hidden;
 
 const store = {
   get(k, s = localStorage) {
@@ -55,10 +61,11 @@ function saveToken(code, token) {
 
 /** A room on the Worker. Reconnects by itself and resumes the seat by token. */
 class Online {
-  constructor({ code, create, onState, onStatus, onFatal }) {
+  constructor({ code, create, key, onState, onStatus, onFatal }) {
     this.kind = 'online';
     this.code = code;
     this.create = create;
+    this.key = key || null;
     this.onState = onState;
     this.onStatus = onStatus;
     this.onFatal = onFatal;
@@ -81,21 +88,30 @@ class Online {
         opened = true;
         this.tries = 0;
         // This tab's own seat first (it survives a refresh); then a seat this
-        // browser held in a tab since closed, unless that tab is still open.
+        // browser held in a tab since closed, unless that tab is still open;
+        // then the key from a link the other player sent.
         const own = this.code && store.get(tokenKey(this.code), sessionStorage);
         const shared = !own && this.code && store.get(tokenKey(this.code));
-        let r;
-        if (own) r = await this.send('session:resume', { token: own });
-        else if (shared) r = await this.send('session:resume', { token: shared, onlyIfAway: true });
-        else if (this.create) r = await this.send('room:create', { name: myName() });
-        else r = { ok: true, seated: false };
+        let r = null;
+        let inUse = false;
+        if (own || shared) {
+          r = await this.send('session:resume', own ? { token: own } : { token: shared, onlyIfAway: true });
+          if (!r.ok && r.error === 'in use') inUse = true;
+          else if (!r.ok) saveToken(this.code, null);
+        }
+        if (!r?.ok && this.key) {
+          const byKey = await this.send('session:resume', { key: this.key });
+          if (byKey.ok || !r) r = byKey;
+          this.key = null;
+        }
+        if (!r && this.create) r = await this.send('room:create', { name: myName(), ...this.createExtra });
+        if (!r) r = { ok: true, seated: false };
         if (r.ok && r.token) {
           this.code = r.code;
           this.create = false;
           saveToken(r.code, r.token);
         }
-        if (!r.ok && r.error === 'in use') r = { ok: true, seated: false };
-        else if (!r.ok && (own || shared)) saveToken(this.code, null);
+        if (!r.ok && inUse) r = { ok: true, seated: false };
         this.onStatus('live');
         resolve(r);
       });
@@ -158,7 +174,11 @@ class Local {
     this.e = new RoomEngine(snap, { rules, rng, now: Date.now, autoBot: false });
     this.kind = this.e.r.seats[1].bot ? 'house' : 'local';
     onStatus(this.kind);
-    queueMicrotask(() => this.changed());
+    queueMicrotask(() => {
+      // A clock that ran out while the page was closed.
+      this.e.tick();
+      this.changed();
+    });
   }
 
   get code() {
@@ -169,6 +189,10 @@ class Local {
     store.set(LOCAL_KEY, JSON.stringify(this.e.snapshot()), sessionStorage);
     this.onState(this.e.view(-1));
     this.houseTurn();
+    // The page plays the room's alarm: a clock that runs out makes its timeout move.
+    clearTimeout(this.clockTimer);
+    const due = this.e.clockDue();
+    if (due !== null) this.clockTimer = setTimeout(() => this.e.tick() && this.changed(), Math.max(0, due - Date.now()));
   }
 
   /** The house moves after a pause, so its move reads as a move. */
@@ -193,6 +217,8 @@ class Local {
     if (t === 'game:move') {
       const seat = typeof d.seat === 'number' ? d.seat : rules.toMove(r.match).find((i) => r.pending[i] === null && !r.seats[i].bot);
       err = seat === undefined ? 'Not your move.' : e.moveAs(seat, d.move);
+    } else if (t === 'game:clock') {
+      err = typeof d.seat === 'number' ? e.startClockAs(d.seat) : 'Not your move.';
     } else if (t === 'game:rematch') err = e.rematchAs(0);
     else if (t === 'room:leave') {
       clearTimeout(this.timer);
@@ -205,6 +231,7 @@ class Local {
 
   close() {
     clearTimeout(this.timer);
+    clearTimeout(this.clockTimer);
   }
 }
 
@@ -232,7 +259,10 @@ async function boot() {
   gameView = (await import(`./games/${GAME}-view.js`)).default;
   const parts = location.pathname.split('/').filter(Boolean);
   const code = cleanCode(parts[2] || '');
-  if (code) return openRoom(code, false);
+  // A seat key from a link the other player sent: used once, then out of the address bar.
+  const k = location.hash.match(/[#&]k=([a-z0-9]{8,32})/);
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (code) return openRoom(code, false, undefined, k ? k[1] : null);
   showHome();
 }
 
@@ -320,7 +350,7 @@ function showHome(notice) {
         card('local', 'Same device', rules.hidden ? 'Two players, one screen. Pass it across; orders stay sealed.' : 'Two players take turns on one screen.', () => startLocal(null)),
         card('house', 'Vs house', rules.hidden ? 'Play the computer. It learns where you stack.' : 'Play the computer at the level below.', () => {
           keepName();
-          if (rules.hidden) openRoom(null, true, level);
+          if (houseOnServer) openRoom(null, true, level);
           else startLocal(level);
         }),
       ),
@@ -344,12 +374,13 @@ function startLocal(house, snapshot = null) {
   ui.transport = new Local({ house, snapshot, onState, onStatus: (s) => (ui.status = s) });
 }
 
-async function openRoom(code, create, houseLevel) {
+async function openRoom(code, create, houseLevel, key = null) {
   ui.transport?.close();
   frame('wait', plate(code ? `Joining room ${code}` : 'Opening a room'), h('div.wpanel', null, h('p.wwait', null, 'Connecting…')));
   const t = new Online({
     code,
     create,
+    key,
     onState,
     onStatus: (s) => {
       ui.status = s;
@@ -510,12 +541,59 @@ function render() {
     });
   }
   ui.perspective = perspective;
-  const tail = v.status === 'over' ? renderOver(v, nm) : h('p.wactions.wactions-end', null, button(local ? 'Quit to menu' : 'Leave room', leave, 'quiet'));
+  const tail = v.status === 'over' ? renderOver(v, nm) : h('p.wactions.wactions-end', null, shareButton(v), button(local ? 'Quit to menu' : 'Leave room', leave, 'quiet'));
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   frame(v.status, scoreBar(v, nm), ui.game.el, tail, h('p.wflash', { role: 'alert' }));
   ui.game.render(v, { perspective, names: nm, local, canMove, mine: local ? null : v.mine, fresh: v.seq !== ui.lastSeq });
   ui.lastSeq = v.seq;
   if (keepFocus) root.querySelector(`[data-key="${keepFocus}"]`)?.focus();
+}
+
+/** A share-sheet glyph: a tray with an arrow out of it. */
+function shareIcon() {
+  const line = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  return s('svg', { class: 'wshare-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, s('path', { ...line, d: 'M12 3v12M8 7l4-4 4 4' }), s('path', { ...line, d: 'M7 11H5.5v9.5h13V11H17' }));
+}
+
+/**
+ * Online, once your move is in and the other player (a person, not the
+ * house) is up: one tap opens the phone's share sheet with a link that opens
+ * their seat. Without a share sheet, the message is copied instead.
+ */
+function shareButton(v) {
+  if (ui.transport.kind !== 'online' || v.status !== 'playing' || v.you < 0) return null;
+  const them = 1 - v.you;
+  const seat = v.seats[them];
+  if (!seat || seat.bot) return null;
+  const myTurn = v.toMove.includes(v.you) && !v.submitted[v.you];
+  const theirTurn = v.toMove.includes(them) && !v.submitted[them];
+  if (myTurn || !theirTurn) return null;
+  const url = `${location.origin}${roomPath(GAME, v.code)}${v.shareKey ? `#k=${v.shareKey}` : ''}`;
+  const text = `Your move in ${rules.title}`;
+  return h(
+    'button.wbtn.quiet.wsend',
+    {
+      type: 'button',
+      onclick: async () => {
+        if (navigator.share) {
+          try {
+            await navigator.share({ text, url });
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        try {
+          await navigator.clipboard.writeText(`${text}: ${url}`);
+          flash('Copied. Paste it into a message.');
+        } catch {
+          flash(`Send this link: ${url}`);
+        }
+      },
+    },
+    shareIcon(),
+    'Send your move',
+  );
 }
 
 function playerState(v, i) {
@@ -626,7 +704,7 @@ function renderLobby(v, nm) {
           h(
             'p.wactions',
             null,
-            rules.hidden
+            houseOnServer
               ? button('Play the house instead', () => act('room:house', { level: levels[0]?.id }), 'quiet')
               : // Open games play the house in this browser (see the top of this file).
                 button(

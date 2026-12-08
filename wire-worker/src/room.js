@@ -38,7 +38,7 @@ export function refuse(reason, waitUntil) {
 /**
  * One Durable Object per room, with the WebSocket Hibernation API. The whole
  * room is one snapshot saved after every change; its next deadline (idle
- * close, an unclaimed code) is the alarm, so a room survives hibernation,
+ * close, a round clock running out, an unclaimed code) is the alarm, so a room survives hibernation,
  * eviction and deploys. Every rule lives in wire/engine.js and the game's
  * rules module; this class only carries frames.
  */
@@ -171,7 +171,9 @@ export class WireRoom extends DurableObject {
       } else if (e.snapshot().game !== game) {
         r = 'That code is for another game.';
       } else {
-        r = frame.t === 'room:join' ? e.join(cleanName(d.name) ?? 'Player 2') : e.resume(d.token, d.onlyIfAway === true);
+        if (frame.t === 'room:join') r = e.join(cleanName(d.name) ?? 'Player 2');
+        else if (typeof d.key === 'string') r = e.resumeByKey(d.key);
+        else r = e.resume(d.token, d.onlyIfAway === true);
       }
       if (typeof r === 'string') return fail(r);
       ws.serializeAttachment({ ...att, seatId: r.seat.id });
@@ -183,7 +185,7 @@ export class WireRoom extends DurableObject {
       let err = null;
       switch (frame.t) {
         case 'room:house':
-          err = e.rules.hidden ? e.addHouse(me, typeof d.level === 'string' ? d.level : null) : 'The house plays this game in your browser.';
+          err = (e.rules.houseOnServer ?? e.rules.hidden) ? e.addHouse(me, typeof d.level === 'string' ? d.level : null) : 'The house plays this game in your browser.';
           break;
         case 'room:unhouse':
           err = e.removeHouse(me);
@@ -193,6 +195,9 @@ export class WireRoom extends DurableObject {
           break;
         case 'game:move':
           err = e.move(me, d.move);
+          break;
+        case 'game:clock':
+          err = e.startClock(me);
           break;
         case 'game:rematch':
           err = e.rematch(me);
@@ -245,7 +250,8 @@ export class WireRoom extends DurableObject {
       if (a && a.seatId === null && (a.openedAt ?? 0) + UNJOINED_MS <= now) ws.close(4408, 'No room joined.');
     }
     if (this.engine) {
-      this.engine.alarm();
+      // A round clock ran out: the timeout move went in, so everyone sees the result.
+      if (this.engine.alarm()) this.broadcast();
       if (this.engine.isEmpty()) for (const ws of this.sockets()) ws.close(4000, 'This room has closed.');
     }
     await this.save();

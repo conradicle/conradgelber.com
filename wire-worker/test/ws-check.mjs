@@ -80,6 +80,15 @@ for (let round = 1; round <= 7; round++) {
   await pause(80);
 }
 ok(!leaked, "Ben never saw Ana's split before the reveal");
+// Ana's view carries Ben's key for her "Send your move" link: a new device opens Ben's seat with it.
+const key = a.last.shareKey;
+ok(typeof key === 'string' && key.length >= 8 && key !== joined.token, 'Ana holds a link key for Ben');
+const elsewhere = await client(`room=${code}`);
+const byKey = await elsewhere.send('session:resume', { key });
+ok(byKey.ok && byKey.token === joined.token, "the key opened Ben's seat on another device");
+const wrong = await elsewhere.send('session:resume', { key: 'zzzzzzzzzzzz' });
+ok(!wrong.ok, 'a wrong key is refused');
+elsewhere.ws.close();
 ok(a.last.status === 'over' && a.last.match.log.length === 7, `match over: ${a.last.match.score.join('-')}`);
 ok(JSON.stringify(a.last.series) === JSON.stringify(b.last.series), `series agrees: ${JSON.stringify(a.last.series.wins)}`);
 await a.send('game:rematch');

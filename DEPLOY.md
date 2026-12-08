@@ -506,7 +506,14 @@ step: the pages load plain ES modules from `wire/`.
   its move. Open games (Stack Four) play the house in the browser, where the
   search can use more CPU than the Worker's free plan allows.
 - Room links are `/play/<game>/<CODE>`: `functions/play/[game]/[code].js`
-  serves the game's page for a valid code.
+  serves the game's page for a valid code. A link ending `#k=<key>` opens
+  the seat that key belongs to (the page drops it from the address bar).
+- A game with a time limit (Word Hunt) declares `roundMs` and `timeout` in
+  its rules module. Each seat starts its own clock; the room stamps the start,
+  refuses a move after the limit plus a three-second grace, and its alarm
+  makes the timeout move if none arrives.
+- `/play/*` pages allow the share sheet (`web-share=(self)` in `_headers`);
+  every other page keeps it off.
 
 To add a game: write `wire/games/<id>.js` and `<id>-view.js`, add it to
 `wire/games/index.js` and `GAME_IDS` in `wire/protocol.js`, copy
@@ -520,8 +527,10 @@ with the site's other tests.
 
 `wire-worker/` is a separate Cloudflare Worker, `wire`, routed only at
 `conradgelber.com/play/ws*`: one SQLite-backed Durable Object per room plus
-the per-IP `Limiter` from Pool's Worker (free plan). Rooms close after six
-hours idle. Never put a secret in this folder; Pages serves it publicly
+the per-IP `Limiter` from Pool's Worker (free plan). Rooms close after a
+week idle, so a game can sit overnight; the link brings each player back
+(the "Send your move" link also carries a key for the seat it is sent to,
+so it opens that seat on any device). Never put a secret in this folder; Pages serves it publicly
 (though `isBlockedPath` returns 404 for it). Worker routes exist only on the
 custom domain, so online rooms fail on `*.pages.dev` previews; same-device
 and Stack Four house games still work there.

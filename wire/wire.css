@@ -95,6 +95,8 @@
 .wbtn:disabled,.wbtn:disabled:hover{background:transparent;color:var(--neutral);border-color:rgba(138,148,163,.45);cursor:not-allowed;transform:none}
 .wactions{display:flex;flex-wrap:wrap;gap:.6rem;margin:1.2rem 0 0}
 .wactions-end{justify-content:center}
+.wsend{display:inline-flex;align-items:center;gap:.5rem}
+.wshare-icon{width:20px;height:20px;flex:none}
 
 /* ─── Home: three mode cards ─────────────────────────────────── */
 .wmodes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 1rem}

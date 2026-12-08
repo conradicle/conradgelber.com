@@ -7,6 +7,11 @@
   Strict-Transport-Security: max-age=63072000; includeSubDomains
   Speculation-Rules: "/js/speculation-rules.json"
 
+# The two-player games open the share sheet ("Send your move").
+/play/*
+  ! Permissions-Policy
+  Permissions-Policy: accelerometer=(), autoplay=(), bluetooth=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), web-share=(self), xr-spatial-tracking=()
+
 /js/speculation-rules.json
   Content-Type: application/speculationrules+json
 

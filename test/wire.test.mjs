@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RoomEngine, emptyRoom, IDLE_MS } from '../wire/engine.js';
+import { RoomEngine, emptyRoom, IDLE_MS, CLOCK_GRACE_MS } from '../wire/engine.js';
 import fronts, { frontWinners, ROUNDS } from '../wire/games/fronts.js';
 import stack, { at } from '../wire/games/stack.js';
 import { cleanCode, cleanName, isAllowedRoomCode, ROOM_CODE_ALPHABET } from '../wire/protocol.js';
@@ -209,14 +209,124 @@ test('engine: same device plays both seats from one screen', () => {
   assert.equal(r.r.status, 'playing');
 });
 
-test('engine: an idle room closes', () => {
+test('engine: a room waits a week, then closes', () => {
   const clock = { t: 1000 };
-  const r = room(fronts, 1, clock);
-  r.create('Ana');
+  const r = room(stack, 1, clock);
+  const a = r.create('Ana').seat;
+  const b = r.join('Ben').seat;
+  r.start(a.id);
+  r.move(a.id, { col: 3 });
+  assert.equal(IDLE_MS, 7 * 24 * 60 * 60_000);
   assert.equal(r.nextAlarm(), 1000 + IDLE_MS);
+  // Overnight, both players away: the room and the match are still there.
+  r.connected(a.id, false);
+  r.connected(b.id, false);
+  clock.t += 20 * 60 * 60_000;
+  r.alarm();
+  assert.equal(r.isEmpty(), false);
+  assert.equal(r.resume(b.token).index, 1);
+  assert.equal(r.move(b.id, { col: 3 }), null);
   clock.t += IDLE_MS;
   r.alarm();
   assert.equal(r.isEmpty(), true);
+});
+
+test('engine: the key in a sent link opens that seat from any device', () => {
+  const r = room(stack, 2);
+  const a = r.create('Ana').seat;
+  const b = r.join('Ben').seat;
+  r.start(a.id);
+  // Ana's view carries Ben's key (for her "Send your move" link), never her own.
+  assert.equal(r.view(0).shareKey, b.key);
+  assert.equal(r.view(1).shareKey, a.key);
+  assert.notEqual(b.key, b.token);
+  // Ben opens the link on a new device while his phone is still connected.
+  r.connected(b.id, true);
+  const back = r.resumeByKey(b.key);
+  assert.equal(back.index, 1);
+  assert.equal(back.seat.token, b.token);
+  assert.equal(typeof r.resumeByKey('nope-nope-nope'), 'string');
+  assert.equal(typeof r.resumeByKey(''), 'string');
+  // No key for the house.
+  const h = room(stack, 3);
+  const c = h.create('Cy').seat;
+  h.addHouse(c.id, 'easy');
+  assert.equal(h.view(0).shareKey, null);
+});
+
+// A tiny timed game for the round clock: both seats name a number in secret.
+const timed = {
+  id: 'timed',
+  title: 'Timed',
+  hidden: true,
+  setup: () => ({ picks: null }),
+  toMove: (s) => (s.picks ? [] : [0, 1]),
+  check: (s, seat, m) => (Number.isInteger(m?.n) ? { ok: true, move: { n: m.n } } : { ok: false, error: 'A number.' }),
+  resolve: (s, moves) => ({ picks: moves.map((m) => m.n) }),
+  result: (s) => (s.picks ? { winner: s.picks[0] === s.picks[1] ? null : s.picks[0] > s.picks[1] ? 0 : 1, reason: 'n' } : null),
+  roundMs: () => 80_000,
+  timeout: () => ({ n: -1 }),
+  view: (s, seat, ctx) => ({ ...s, started: ctx.started }),
+  bot: () => ({ n: 5 }),
+};
+
+test('clock: each seat starts its own clock, and late moves are refused', () => {
+  const clock = { t: 1000 };
+  const r = room(timed, 1, clock);
+  const a = r.create('Ana').seat;
+  const b = r.join('Ben').seat;
+  r.start(a.id);
+  assert.equal(r.move(a.id, { n: 3 }), 'Start the clock first.');
+  assert.equal(r.view(0).match.started, false);
+  assert.equal(r.startClock(a.id), null);
+  assert.equal(r.view(0).match.started, true);
+  assert.equal(r.view(1).match.started, false);
+  assert.deepEqual(r.view(1).clock, [{ ms: 80_000, left: 80_000 }, { ms: 80_000, left: null }]);
+  // Starting again does not reset the time.
+  clock.t += 10_000;
+  r.startClock(a.id);
+  assert.equal(r.view(0).clock[0].left, 70_000);
+  assert.equal(r.nextAlarm(), 1000 + 80_000 + CLOCK_GRACE_MS + 1);
+  // Within the grace period the move still counts.
+  clock.t = 1000 + 80_000 + CLOCK_GRACE_MS;
+  assert.equal(r.move(a.id, { n: 7 }), null);
+  // Ben plays the next morning: his clock only starts when he does.
+  clock.t += 12 * 60 * 60_000;
+  assert.equal(r.startClock(b.id), null);
+  clock.t += 80_000 + CLOCK_GRACE_MS + 1;
+  assert.equal(r.move(b.id, { n: 9 }), 'Time is up.');
+});
+
+test('clock: the alarm makes the timeout move when time runs out', () => {
+  const clock = { t: 0 };
+  const r = room(timed, 1, clock);
+  const a = r.create('Ana').seat;
+  const b = r.join('Ben').seat;
+  r.start(a.id);
+  r.startClock(a.id);
+  r.move(a.id, { n: 4 });
+  r.startClock(b.id);
+  assert.equal(r.alarm(), false);
+  clock.t = r.nextAlarm();
+  assert.equal(r.alarm(), true);
+  assert.equal(r.r.status, 'over');
+  assert.deepEqual(r.r.match.picks, [4, -1]);
+  assert.equal(r.r.result.winner, 0);
+  // A new round resets the clocks.
+  r.rematch(a.id);
+  r.rematch(b.id);
+  assert.deepEqual(r.r.clocks, [null, null]);
+});
+
+test('clock: the house is never timed and untimed games have no clock', () => {
+  const r = room(timed, 1);
+  const a = r.create('Ana').seat;
+  r.addHouse(a.id);
+  assert.deepEqual(r.view(0).submitted, [false, true]);
+  assert.equal(room(stack).view(0).clock, null);
+  assert.equal(r.startClock(a.id), null);
+  assert.equal(r.move(a.id, { n: 9 }), null);
+  assert.equal(r.r.result.winner, 0);
 });
 
 // ─── Stack Four ─────────────────────────────────────────────────────────
