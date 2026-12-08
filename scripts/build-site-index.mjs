@@ -43,9 +43,12 @@ function isPrivate(url) {
   return isGatedPath(resolved) || /^\/login(\/|$)/i.test(resolved);
 }
 
-// Each .entry on /games/ and /built/ has one linked h2.
-function entries(path, group) {
-  return [...page(path).matchAll(/<div class="entry">[\s\S]*?<h2><a href="([^"]+)">([\s\S]*?)<\/a><\/h2>/g)].map((m) => ({
+// Each .entry on /built/ has one linked h2; each tile on /games/ one linked h3.
+const ENTRY = /<div class="entry">[\s\S]*?<h2><a href="([^"]+)">([\s\S]*?)<\/a><\/h2>/g;
+const TILE = /<li class="gtile">[\s\S]*?<h3 class="gname"><a href="([^"]+)">([\s\S]*?)<\/a><\/h3>/g;
+
+function entries(path, group, pattern = ENTRY) {
+  return [...page(path).matchAll(pattern)].map((m) => ({
     group,
     title: text(m[2]),
     url: m[1].startsWith(ORIGIN) ? m[1].slice(ORIGIN.length) || "/" : m[1],
@@ -93,7 +96,7 @@ function contactLinks() {
 }
 
 export function buildIndex() {
-  const games = entries("/games/", "Games");
+  const games = entries("/games/", "Games", TILE);
   const built = entries("/built/", "Built");
   const taken = new Set([...games, ...built].map((item) => item.url));
   const items = [...pages(taken), ...games, ...essays(), ...built].filter((item) => !isPrivate(item.url));

@@ -1,0 +1,30 @@
+/* /games/: two shelves of uniform tiles. Each tile is a small board in the
+   two-player games' palette (navy enamel, brass, ivory), the name in Spectral
+   and one line about the game. The whole tile is the link. */
+.shelf{margin:2rem 0 0}
+.shelf:first-of-type{margin-top:1.2rem}
+.shelf-title{margin:0;font-family:Spectral,Georgia,serif;font-size:1.45rem;font-weight:500;line-height:1.2;color:var(--ink)}
+.shelf-note{margin:.25rem 0 1rem;color:var(--ink-soft);font-size:.95rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.7rem;margin:0;padding:0;list-style:none}
+.gtile{
+  position:relative;display:grid;grid-template-columns:64px 1fr;gap:.9rem;align-items:center;
+  padding:.75rem .9rem;border:1px solid var(--rule);border-radius:12px;background:var(--surface);
+  transition:border-color .15s,transform .15s;
+}
+.gtile:hover{border-color:var(--accent);transform:translateY(-1px)}
+.gtile:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.gthumb{display:block;width:64px;height:64px}
+.gname{margin:0;font-family:Spectral,Georgia,serif;font-size:1.2rem;font-weight:500;line-height:1.2}
+.gname a{color:var(--ink);border-bottom:0;padding-bottom:0}
+.gname a:focus-visible{outline:none}
+.gname a::after{content:"";position:absolute;inset:0;border-radius:12px}
+.gtile:hover .gname a{color:var(--accent)}
+.gdesc{margin:.2rem 0 0;color:var(--ink-soft);font-size:.92rem;line-height:1.4}
+@media (max-width:420px){
+  .gtile{grid-template-columns:56px 1fr;gap:.75rem;padding:.7rem .75rem}
+  .gthumb{width:56px;height:56px}
+}
+@media (prefers-reduced-motion:reduce){
+  .gtile{transition:none}
+  .gtile:hover{transform:none}
+}

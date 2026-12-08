@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.26.1",
+    "date": "2026-12-08",
+    "title": "Games page on two shelves",
+    "bullets": [
+      "The Games page now has a Two-player shelf and a Solo shelf, with one tile per game: a small picture of its board, its name and one line about it."
+    ]
+  },
+  {
     "version": "1.26.0",
     "date": "2026-12-08",
     "title": "Reversi",

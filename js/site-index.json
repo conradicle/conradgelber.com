@@ -59,46 +59,6 @@
     },
     {
       "group": "Games",
-      "title": "Pin drop",
-      "url": "/play/"
-    },
-    {
-      "group": "Games",
-      "title": "Flight Path",
-      "url": "/flight-path/"
-    },
-    {
-      "group": "Games",
-      "title": "Borderline",
-      "url": "/borderline/"
-    },
-    {
-      "group": "Games",
-      "title": "Cambio",
-      "url": "/cambio/"
-    },
-    {
-      "group": "Games",
-      "title": "Poker",
-      "url": "/poker/"
-    },
-    {
-      "group": "Games",
-      "title": "Pool",
-      "url": "/pool/"
-    },
-    {
-      "group": "Games",
-      "title": "Five Fronts",
-      "url": "/play/fronts/"
-    },
-    {
-      "group": "Games",
-      "title": "Stack Four",
-      "url": "/play/stack/"
-    },
-    {
-      "group": "Games",
       "title": "Sea Battle",
       "url": "/play/sea/"
     },
@@ -121,6 +81,46 @@
       "group": "Games",
       "title": "Reversi",
       "url": "/play/reversi/"
+    },
+    {
+      "group": "Games",
+      "title": "Five Fronts",
+      "url": "/play/fronts/"
+    },
+    {
+      "group": "Games",
+      "title": "Stack Four",
+      "url": "/play/stack/"
+    },
+    {
+      "group": "Games",
+      "title": "Pool",
+      "url": "/pool/"
+    },
+    {
+      "group": "Games",
+      "title": "Cambio",
+      "url": "/cambio/"
+    },
+    {
+      "group": "Games",
+      "title": "Poker",
+      "url": "/poker/"
+    },
+    {
+      "group": "Games",
+      "title": "Pin drop",
+      "url": "/play/"
+    },
+    {
+      "group": "Games",
+      "title": "Flight Path",
+      "url": "/flight-path/"
+    },
+    {
+      "group": "Games",
+      "title": "Borderline",
+      "url": "/borderline/"
     },
     {
       "group": "Games",
