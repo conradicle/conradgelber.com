@@ -1,6 +1,6 @@
 {
- "date": "2026-12-07",
- "seconds": 2124,
+ "date": "2026-12-08",
+ "seconds": 445,
  "counts": {
   "countries": 200,
   "hos": 200,
@@ -18,7 +18,16 @@
   "howChosen": 112
  },
  "kept": [],
- "changes": [],
+ "changes": [
+  {
+   "date": "2026-12-08",
+   "code": "IN",
+   "country": "India",
+   "role": "Head of state",
+   "from": "Droupadi Murmu",
+   "to": "Nathalie Tehio"
+  }
+ ],
  "rosters": [
   "AT National Council (183/183)",
   "CH National Council (192/200)",
@@ -28,7 +37,7 @@
   "LK Parliament (204/225)",
   "MY House of Representatives (217/223)",
   "SI National Assembly (83/90)",
-  "TR Grand National Assembly of Türkiye (567/600)"
+  "TR Grand National Assembly of Türkiye (566/600)"
  ],
  "fromOfficeHolder": [
   "BB hos: Sandra Mason -> Jeffrey Bostic (office holder since 2025-11-30)",
@@ -39,6 +48,7 @@
   "FJ hos: Wiliame Katonivere -> Naiqama Lalabalavu (office holder since 2024-11-12)",
   "GH hog: Nana Akufo-Addo -> John Mahama (office holder since 2025-01-07)",
   "GW hos: (none) -> Horta Inta-A Na Man (office holder since 2025-11-27)",
+  "IN hos: Droupadi Murmu -> Nathalie Tehio (office holder since 2024-05-20)",
   "IQ hog: Muhammad Shia' al-Sudani -> Ali Falih Al-Zaidi (office holder since 2026-04-27)",
   "KW hog: Sabah Al-Khalid Al-Sabah -> Ahmad Al Abdullah Al Sabah (office holder since 2024-05-15)",
   "MM hos: (none) -> Min Aung Hlaing (office holder since 2024-07-22)",
