@@ -668,6 +668,45 @@
 .hmissed .hcol-head{justify-content:center;color:var(--light-soft);font-size:.9rem}
 @keyframes hshake{20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 
+/* ─── Reversi: enamel board ruled in brass ──────────────────── */
+.reversi{max-width:34rem;margin:0 auto}
+.rframe{
+  padding:clamp(6px,1.6vw,10px);
+  border:4px solid var(--brass);
+  border-radius:16px;
+  background:var(--paper);
+  box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.5);
+}
+.rpaper{display:grid;grid-template-columns:clamp(14px,3.6vw,20px) 1fr;grid-template-rows:1fr clamp(14px,3.6vw,20px);grid-template-areas:"ranks board" ". files"}
+.rranks{grid-area:ranks;display:grid;grid-template-rows:repeat(8,1fr);align-items:center;text-align:center}
+.rfiles{grid-area:files;display:grid;grid-template-columns:repeat(8,1fr);align-items:center;text-align:center}
+.rranks span,.rfiles span{font-family:Spectral,Georgia,serif;font-size:clamp(.66rem,2.4vw,.82rem);color:#5C5240;line-height:1}
+.rboard{
+  grid-area:board;display:grid;grid-template-columns:repeat(8,1fr);
+  gap:1px;padding:1px;border-radius:6px;
+  background:#8C7D57;
+  box-shadow:inset 0 0 0 1px #6E6142;
+}
+.rcell{
+  position:relative;display:grid;place-items:center;aspect-ratio:1;padding:0;border:0;border-radius:2px;
+  background:linear-gradient(180deg,#22385A,#1A2E4B);
+  cursor:default;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+.rcell.is-legal{cursor:pointer}
+.rcell.is-legal:hover{background:linear-gradient(180deg,#2B4469,#203857)}
+.wire .rcell:focus-visible{outline:3px solid var(--light);outline-offset:-3px;z-index:1}
+.rface,.rflip{position:absolute;inset:9%;display:block}
+.rface .rdisc,.rflip .rdisc{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.rflip .rface{inset:0}
+.rface.is-drop{animation:smark-drop .45s both}
+.rflip .is-old{animation:rflip-out .16s var(--d,0ms) ease-in forwards}
+.rflip .is-new{transform:scaleX(0);animation:rflip-in .18s calc(var(--d,0ms) + .16s) ease-out forwards}
+.rdot{width:22%;height:22%;border-radius:50%;background:rgba(243,238,226,.32);box-shadow:inset 0 0 0 1px rgba(243,238,226,.25)}
+.rcell.is-legal:hover .rdot{background:rgba(243,238,226,.55)}
+.rcell.is-last::after{content:"";position:absolute;inset:auto auto 8% 50%;width:16%;height:4%;margin-left:-8%;border-radius:2px;background:var(--light);opacity:.75}
+@keyframes rflip-out{to{transform:scaleX(0)}}
+@keyframes rflip-in{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
 /* ─── Motion ────────────────────────────────────────────────── */
 @keyframes wfade{from{opacity:0}to{opacity:1}}
 @keyframes wrise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -698,7 +737,7 @@
 /* Reduced motion: every animation becomes a short fade at the same moment,
    and movement is replaced by the end position. */
 @media (prefers-reduced-motion:reduce){
-  .dbox.is-new .dstamp,.mstone.is-new,.hword.is-scored .hword-verdict,.mstore.is-gain .mcount,.shit.is-fresh,.smiss.is-fresh,.wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
+  .dbox.is-new .dstamp,.mstone.is-new,.rface.is-drop,.hword.is-scored .hword-verdict,.mstore.is-gain .mcount,.shit.is-fresh,.smiss.is-fresh,.wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
     animation-name:wfade !important;
     animation-duration:.25s !important;
     animation-timing-function:ease-out !important;
@@ -713,6 +752,8 @@
   .whold.is-holding .whold-fill{transform:none;opacity:1;transition:opacity .7s linear}
   .wmode:hover,.ftile.is-live:active,.wbtn:active{transform:none}
   .hword.is-shake .hword-text{animation:none}
+  .rflip .is-old{animation:none;opacity:0}
+  .rflip .is-new{animation:none;transform:none}
 }
 
 /* ─── Phones ────────────────────────────────────────────────── */

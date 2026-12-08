@@ -119,6 +119,11 @@
     },
     {
       "group": "Games",
+      "title": "Reversi",
+      "url": "/play/reversi/"
+    },
+    {
+      "group": "Games",
       "title": "History Bowl Study",
       "url": "/historybowl/"
     },

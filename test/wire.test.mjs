@@ -779,3 +779,78 @@ test('hunt: the house finds more at harder levels and only real words', () => {
   assert.ok(totals.easy < totals.medium && totals.medium < totals.hard, JSON.stringify(totals));
   assert.equal(makeGrid(seeded(2)).length, 16);
 });
+
+// ─── Reversi ────────────────────────────────────────────────────────────────
+import reversi, { legalMoves as revLegal, flipsFor, count as revCount } from '../wire/games/reversi.js';
+
+const sq = (name) => (8 - Number(name[1])) * 8 + 'abcdefgh'.indexOf(name[0]);
+
+test('reversi: the leader starts on d5 and e4 with four legal moves', () => {
+  const s = reversi.setup({ first: 1 });
+  assert.equal(s.board[sq('d5')], '1');
+  assert.equal(s.board[sq('e4')], '1');
+  assert.equal(s.board[sq('d4')], '0');
+  assert.deepEqual(revLegal(s.board, 1).sort((a, b) => a - b), ['e6', 'f5', 'c4', 'd3'].map(sq).sort((a, b) => a - b));
+  assert.deepEqual(reversi.toMove(s), [1]);
+  assert.equal(reversi.check(s, 1, { at: sq('a1') }).ok, false);
+  assert.equal(reversi.check(s, 0, { at: sq('d3') }).ok, false);
+});
+
+test('reversi: one disc can turn lines in several directions', () => {
+  // Seat 0 plays d4 between three lines of seat 1, each closed by a seat 0 disc.
+  const b = new Array(64).fill('.');
+  for (const [n, v] of [['d5', '1'], ['d6', '0'], ['e4', '1'], ['f4', '1'], ['g4', '0'], ['e5', '1'], ['f6', '0'], ['c4', '1']]) b[sq(n)] = v;
+  const board = b.join('');
+  assert.deepEqual(flipsFor(board, 0, sq('d4')).sort((a, b) => a - b), ['d5', 'e4', 'f4', 'e5'].map(sq).sort((a, b) => a - b));
+  const s = { ...reversi.setup({ first: 0 }), board };
+  const next = reversi.resolve(s, [{ at: sq('d4') }, null]);
+  assert.equal(next.board[sq('c4')], '1'); // not closed off: stays
+  assert.equal(revCount(next.board, 0), 8);
+});
+
+test('reversi: a player with no move passes; neither able to move ends it', () => {
+  // Seat 1's only disc is turned: seat 1 has nothing left and the game ends.
+  const b = new Array(64).fill('.');
+  b[sq('a1')] = '0';
+  b[sq('b1')] = '1';
+  const s = { ...reversi.setup({ first: 0 }), board: b.join('') };
+  const end = reversi.resolve(s, [{ at: sq('c1') }, null]);
+  assert.equal(end.over, true);
+  assert.deepEqual(reversi.result(end), { winner: 0, reason: 'discs' });
+  // Seat 1 is stuck but seat 0 can still play: seat 0 goes again.
+  const c = new Array(64).fill('.');
+  c[sq('a1')] = '0';
+  c[sq('b1')] = '1';
+  c[sq('h5')] = '0';
+  c[sq('g5')] = '1';
+  const s2 = { ...reversi.setup({ first: 0 }), board: c.join('') };
+  const after = reversi.resolve(s2, [{ at: sq('c1') }, null]);
+  assert.equal(after.over, false);
+  assert.equal(after.last.passed, 1);
+  assert.deepEqual(reversi.toMove(after), [0]);
+});
+
+function reversiGame(A, B, seed) {
+  const rng = seeded(seed);
+  let s = reversi.setup({ first: seed % 2 });
+  while (reversi.toMove(s).length) {
+    const seat = s.turn;
+    const move = reversi.bot(s, seat, rng, null, seat === 0 ? A : B);
+    assert.equal(reversi.check(s, seat, move).ok, true);
+    const m = [null, null];
+    m[seat] = move;
+    s = reversi.resolve(s, m);
+  }
+  return reversi.result(s).winner;
+}
+
+test('reversi: harder house levels beat easier ones', () => {
+  let mediumWins = 0;
+  let hardWins = 0;
+  for (let g = 0; g < 6; g++) {
+    if (reversiGame('medium', 'easy', 500 + g) === 0) mediumWins++;
+    if (reversiGame('hard', 'medium', 600 + g) === 0) hardWins++;
+  }
+  assert.ok(mediumWins >= 5, `medium beat easy ${mediumWins}/6`);
+  assert.ok(hardWins >= 4, `hard beat medium ${hardWins}/6`);
+});

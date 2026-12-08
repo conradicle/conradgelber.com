@@ -55,7 +55,7 @@ export function cleanName(raw) {
 }
 
 /** Games the Wire hosts. A game id is also its folder under /play/. */
-export const GAME_IDS = ['fronts', 'stack', 'sea', 'dots', 'mancala', 'hunt'];
+export const GAME_IDS = ['fronts', 'stack', 'sea', 'dots', 'mancala', 'hunt', 'reversi'];
 
 /** The page for a room: /play/<game>/<CODE>. */
 export function roomPath(game, code) {

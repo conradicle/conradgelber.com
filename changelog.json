@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.26.0",
+    "date": "2026-12-08",
+    "title": "Reversi",
+    "bullets": [
+      "New two-player game: Reversi on an eight by eight board. Play a friend by link, pass one device, or take on the house at three levels.",
+      "Faint dots mark every legal square, a new disc drops in, and the discs it turns flip over one after another."
+    ]
+  },
+  {
     "version": "1.25.0",
     "date": "2026-12-08",
     "title": "Word Hunt",
