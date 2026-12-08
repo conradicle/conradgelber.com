@@ -250,6 +250,9 @@ const ui = {
   passTimer: null,
   covering: false,
   lastSeq: -1,
+  lastTurn: null, // which seats owed a move on the last screen
+  lastStatus: null,
+  overWait: null, // ms the result panel waits for the last move to settle; null once shown
   variant: null, // the rule choice picked on the home screen
 };
 
@@ -319,6 +322,10 @@ function rulesBox() {
 function showHome(notice) {
   ui.transport?.close();
   ui.transport = null;
+  ui.lastTurn = null;
+  ui.lastStatus = null;
+  armIdle(false);
+  syncScores({ points: null }, 0);
   const levels = rules.levels || [];
   const pickLevel = levels.length > 1;
   let level = levels[Math.min(1, levels.length - 1)]?.id;
@@ -392,6 +399,8 @@ function startLocal(house, snapshot = null) {
   ui.transport?.close();
   resetPass();
   ui.lastSeq = -1;
+  ui.lastTurn = null;
+  ui.lastStatus = null;
   ui.game = null;
   ui.view = null;
   ui.transport = new Local({ house, snapshot, variant: ui.variant, onState, onStatus: (s) => (ui.status = s) });
@@ -512,23 +521,121 @@ function pips(n, max, label) {
   );
 }
 
+/** Which seats still owe a move. */
+function turnFlags(v) {
+  return [0, 1].map((i) => v.status === 'playing' && v.toMove.includes(i) && !v.submitted[i]);
+}
+
+const pointsText = (n) => Number(n).toLocaleString('en-US');
+
+/**
+ * The score bar's numbers count up to a new score instead of jumping (the
+ * brass games only). The bar is rebuilt on every render, so the number being
+ * shown lives here and each frame writes it into whichever bar is on screen.
+ */
+const tick = { shown: null, from: null, to: null, start: 0, raf: 0 };
+const TICK_MS = 450;
+
+function shownPoints(sc, i) {
+  return tick.shown ? tick.shown[i] : sc.points[i];
+}
+
+function syncScores(sc, wait) {
+  const stop = () => {
+    cancelAnimationFrame(tick.raf);
+    tick.raf = 0;
+    tick.to = null;
+  };
+  if (!sc.points) {
+    stop();
+    tick.shown = null;
+    return;
+  }
+  const next = sc.points.map(Number);
+  const settled = tick.to || tick.shown;
+  if (settled && settled.every((n, i) => n === next[i])) return;
+  // A lower score is a new match: show it at once.
+  if (!tick.shown || !brassSet() || reduced.matches || next.some((n, i) => n < tick.shown[i])) {
+    stop();
+    tick.shown = next;
+    return;
+  }
+  tick.from = tick.shown.slice();
+  tick.to = next;
+  tick.start = performance.now() + wait;
+  if (!tick.raf) tick.raf = requestAnimationFrame(tickFrame);
+}
+
+function tickFrame(now) {
+  tick.raf = 0;
+  if (!tick.to) return;
+  const p = Math.min(1, Math.max(0, (now - tick.start) / TICK_MS));
+  const eased = 1 - (1 - p) ** 3;
+  tick.shown = tick.from.map((a, i) => Math.round(a + (tick.to[i] - a) * eased));
+  tick.shown.forEach((n, i) => {
+    const el = root.querySelector(`[data-score="${i}"]`);
+    const text = pointsText(n);
+    if (el && el.textContent !== text) el.textContent = text;
+  });
+  if (p < 1) tick.raf = requestAnimationFrame(tickFrame);
+  else tick.to = null;
+}
+
+const brassSet = () => document.documentElement.dataset.pieces === 'brass';
+
+/** Seats whose turn has just come up, for the score bar's turn-change animation. */
+let turned = [false, false];
+/** And seats whose turn has just passed. */
+let left = [false, false];
+
+/**
+ * A gentle nudge when it is your move and nothing has happened for a while:
+ * the frame takes data-idle for a few seconds, and the styles pulse the
+ * things you can tap. Any tap or key puts it off again.
+ */
+const IDLE_MS = 9000;
+const IDLE_SHOW_MS = 3400;
+let idleTimer = null;
+let idleOn = false;
+
+function armIdle(on = idleOn) {
+  idleOn = on;
+  clearTimeout(idleTimer);
+  root.querySelector('.wire[data-idle]')?.removeAttribute('data-idle');
+  if (!on) return;
+  idleTimer = setTimeout(() => {
+    root.querySelector('.wire')?.setAttribute('data-idle', 'yes');
+    idleTimer = setTimeout(armIdle, IDLE_SHOW_MS);
+  }, IDLE_MS);
+}
+for (const type of ['pointerdown', 'keydown']) root.addEventListener(type, () => idleOn && armIdle(), { passive: true });
+
 /** The top bar: each player's piece, name, score and pips; the room in the middle. */
 function scoreBar(v, nm) {
   const sc = gameView.score(v);
   const t = ui.transport;
+  const up = turnFlags(v);
+  const won = v.status === 'over' && v.result ? v.result.winner : null;
+  const points = (i) => {
+    const text = pointsText(shownPoints(sc, i));
+    const el = h('span.wside-points', { 'data-score': String(i), 'aria-label': `${sc.points[i]} points` }, text);
+    // Room for the final number, so the bar holds still while it counts up.
+    el.style.setProperty('--w', String(Math.max(2, pointsText(sc.points[i]).length)));
+    return el;
+  };
   const side = (i) =>
     h(
       `div.wside.seat-${i}`,
-      { 'data-turn': v.status === 'playing' && v.toMove.includes(i) && !v.submitted[i] ? 'yes' : 'no', 'data-open': v.seats[i] ? null : 'yes' },
+      { 'data-turn': up[i] ? 'yes' : 'no', 'data-turned': turned[i] ? 'yes' : null, 'data-left': left[i] ? 'yes' : null, 'data-won': won === i ? 'yes' : null, 'data-open': v.seats[i] ? null : 'yes' },
       seatIcon(i, 'wicon wicon-lg'),
       h('span.wside-text', null, h('span.wside-name', null, nm[i]), h('span.wside-state', null, playerState(v, i))),
-      sc.points ? h('span.wside-points', { 'data-score': String(i), 'aria-label': `${sc.points[i]} points` }, String(sc.points[i])) : null,
+      sc.points ? points(i) : null,
       pips(Math.min(sc.pips[i], sc.pipMax), sc.pipMax, `${sc.pips[i]} ${sc.pipLabel}`),
     );
   const series = v.series.wins[0] + v.series.wins[1] + v.series.draws ? `Series ${v.series.wins[0]}–${v.series.wins[1]}${v.series.draws ? `, ${v.series.draws} drawn` : ''}` : null;
   return h(
     'div.wscore',
-    null,
+    { 'data-live': up.some(Boolean) || won !== null ? 'yes' : null },
     side(0),
     h(
       'div.wmeta',
@@ -581,6 +688,12 @@ function render() {
   }
 
   if (v.status === 'lobby') {
+    turned = [false, false];
+    left = [false, false];
+    ui.lastTurn = null;
+    ui.lastStatus = 'lobby';
+    armIdle(false);
+    syncScores(gameView.score(v), 0);
     frame('lobby', scoreBar(v, nm), renderLobby(v, nm), h('p.wflash', { role: 'alert' }));
     ui.lastSeq = v.seq;
     return;
@@ -602,12 +715,25 @@ function render() {
     });
   }
   ui.perspective = perspective;
+  // What changed since the last screen: whose turn came up, and whether the match just ended.
+  const up = turnFlags(v);
+  turned = up.map((on, i) => on && !!ui.lastTurn && !ui.lastTurn[i] && !reduced.matches);
+  left = up.map((on, i) => !on && !!ui.lastTurn && ui.lastTurn[i] && v.status === 'playing' && !reduced.matches);
+  ui.lastTurn = up;
+  const settle = reduced.matches ? 0 : gameView.settle?.(v) ?? 0;
+  const justOver = v.status === 'over' && ui.lastStatus === 'playing';
+  if (v.status !== ui.lastStatus) ui.overWait = justOver ? settle : null;
+  ui.lastStatus = v.status;
+  syncScores(gameView.score(v), v.seq !== ui.lastSeq ? settle : 0);
   const tail = v.status === 'over' ? renderOver(v, nm) : h('p.wactions.wactions-end', null, shareButton(v), button(local ? 'Quit to menu' : 'Leave room', leave, 'quiet'));
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   frame(v.status, scoreBar(v, nm), ui.game.el, tail, h('p.wflash', { role: 'alert' }));
   ui.game.render(v, { perspective, names: nm, local, canMove, mine: local ? null : v.mine, fresh: v.seq !== ui.lastSeq });
   ui.lastSeq = v.seq;
   if (keepFocus) root.querySelector(`[data-key="${keepFocus}"]`)?.focus();
+  // The piece under the board swaps in when the turn changes hands.
+  if (turned.some(Boolean)) root.querySelectorAll('.sturn').forEach((el) => el.classList.add('is-turned'));
+  armIdle(canMove);
 }
 
 /** A share-sheet glyph: a tray with an arrow out of it. */
@@ -808,9 +934,13 @@ function renderOver(v, nm) {
   else if (!local && res.winner === v.you) headline = 'You win';
   else headline = `${plain(res.winner)} wins`;
   const askedAlready = !local && v.rematch[v.you];
-  return h(
+  // The first time the result shows, it plays its short entrance once the last move has settled.
+  const fresh = ui.overWait !== null && ui.overWait !== undefined;
+  const wait = ui.overWait || 0;
+  ui.overWait = null;
+  const panel = h(
     'div.wover',
-    { role: 'status', 'data-winner': res.winner === null ? 'none' : String(res.winner) },
+    { role: 'status', 'data-winner': res.winner === null ? 'none' : String(res.winner), 'data-fresh': fresh ? 'yes' : null },
     h('div.wover-art', null, res.winner === null ? [seatIcon(0, 'wicon wicon-xl'), seatIcon(1, 'wicon wicon-xl')] : seatIcon(res.winner, 'wicon wicon-xxl')),
     h('h2.wover-title', null, headline),
     h('p.wover-why', null, gameView.reason(v, nm)),
@@ -823,6 +953,8 @@ function renderOver(v, nm) {
     ),
     h('p.wsmall', null, 'A rematch swaps who leads.'),
   );
+  panel.style.setProperty('--wait', `${wait}ms`);
+  return panel;
 }
 
 async function leave() {

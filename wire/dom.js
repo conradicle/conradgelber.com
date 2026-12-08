@@ -78,6 +78,27 @@ export function ensureDefs() {
         s('stop', { offset: 0.55, 'stop-color': '#F3ECDC' }),
         s('stop', { offset: 1, 'stop-color': '#CFC3A8' }),
       ),
+      // A soft contact shadow: dark under the piece's edge, gone a little way out.
+      s(
+        'radialGradient',
+        { id: 'wire-shadow', cx: 0.5, cy: 0.5, r: 0.5 },
+        s('stop', { offset: 0.7, 'stop-color': '#05090D', 'stop-opacity': 0.5 }),
+        s('stop', { offset: 0.88, 'stop-color': '#05090D', 'stop-opacity': 0.28 }),
+        s('stop', { offset: 1, 'stop-color': '#05090D', 'stop-opacity': 0 }),
+      ),
+      // A bevel for a piece's edge: lit from the top left, shaded bottom right.
+      s(
+        'linearGradient',
+        { id: 'wire-bevel', x1: 0.15, y1: 0.15, x2: 0.85, y2: 0.85 },
+        s('stop', { offset: 0, 'stop-color': '#FFFFFF', 'stop-opacity': 0.75 }),
+        s('stop', { offset: 0.42, 'stop-color': '#FFFFFF', 'stop-opacity': 0 }),
+        s('stop', { offset: 0.58, 'stop-color': '#0E1722', 'stop-opacity': 0 }),
+        s('stop', { offset: 1, 'stop-color': '#0E1722', 'stop-opacity': 0.42 }),
+      ),
+      // Navy enamel for a ship's hull, lit from the top left of the screen:
+      // one gradient for hulls that run across, one for hulls turned to run down.
+      s('linearGradient', { id: 'wire-hull', x1: 0, y1: 0, x2: 0.12, y2: 1 }, s('stop', { offset: 0, 'stop-color': '#34507A' }), s('stop', { offset: 0.5, 'stop-color': '#1F3555' }), s('stop', { offset: 1, 'stop-color': '#14243B' })),
+      s('linearGradient', { id: 'wire-hull-v', x1: 0, y1: 1, x2: 0.12, y2: 0 }, s('stop', { offset: 0, 'stop-color': '#34507A' }), s('stop', { offset: 0.5, 'stop-color': '#1F3555' }), s('stop', { offset: 1, 'stop-color': '#14243B' })),
     ),
   );
   document.body.append(defs);
@@ -107,6 +128,8 @@ const STAR = starPath(25, 25.6, 12.5, 5.2);
  * A brass or ivory piece, 50 units across: seat 0 brass with an embossed
  * ring, seat 1 ivory with an embossed star. Each mark is drawn twice, a dark
  * copy below right and a light one above left, so it reads as pressed in.
+ * The light comes from the top left: a bevel on the edge, and a soft shadow
+ * where the piece meets the board, below and to the right.
  */
 export function piece(seat, cls = 'wpiece') {
   const mark =
@@ -122,9 +145,10 @@ export function piece(seat, cls = 'wpiece') {
   return s(
     'svg',
     { class: `${cls} seat-${seat}`, viewBox: '0 0 50 50', 'aria-hidden': 'true', focusable: 'false' },
-    s('circle', { cx: 25, cy: 26.5, r: 22.5, fill: '#0E1722', 'fill-opacity': 0.28 }),
+    s('circle', { cx: 26.3, cy: 27.4, r: 24.6, fill: 'url(#wire-shadow)' }),
     s('circle', { cx: 25, cy: 25, r: 22.5, fill: seat === 0 ? 'url(#wire-brass)' : 'url(#wire-ivory)' }),
     mark,
+    s('circle', { cx: 25, cy: 25, r: 21.2, fill: 'none', stroke: 'url(#wire-bevel)', 'stroke-width': 1.5 }),
     s('circle', { cx: 25, cy: 25, r: 22.5, fill: 'none', stroke: '#0E1722', 'stroke-opacity': seat === 0 ? 0.55 : 0.6, 'stroke-width': 1.6 }),
   );
 }

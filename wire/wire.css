@@ -21,6 +21,15 @@
   --amber:#F6A821;
   --neutral:#8A94A3;
   --win:#FFFFFF;
+  /* Materials for the brass set. One light, from the top left. */
+  --rim:linear-gradient(135deg,#F0E4BE 0%,#CFC093 16%,#A89768 44%,#C6B78C 66%,#8A7B54 100%);
+  --brushed:repeating-linear-gradient(96deg,rgba(255,255,255,.09) 0 1px,rgba(14,23,34,.05) 1px 2px,transparent 2px 4px);
+  --enamel:linear-gradient(155deg,#2A4466 0%,#1F3555 40%,#15263F 100%);
+  --sheen:radial-gradient(130% 95% at 0% 0%,rgba(255,255,255,.1),rgba(255,255,255,0) 55%);
+  --grain:url(/wire/grain.svg);
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+  --ease-in:cubic-bezier(.55,0,1,.45);
+  --ease-both:cubic-bezier(.45,0,.25,1);
   --hatch:repeating-linear-gradient(45deg,rgba(14,23,34,.3) 0 2px,transparent 2px 7px);
   --dots:radial-gradient(rgba(14,23,34,.42) 1.6px,transparent 1.9px);
   position:relative;
@@ -488,10 +497,7 @@
 .dots{max-width:34rem;margin:0 auto}
 .dframe{
   padding:clamp(10px,2.4vw,16px);
-  border:4px solid var(--brass);
   border-radius:18px;
-  background:linear-gradient(180deg,#23395A,#172A43);
-  box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.14),inset 0 -3px 0 rgba(0,0,0,.25);
 }
 .dpaper{position:relative;border-radius:10px;background:var(--paper);box-shadow:inset 0 2px 6px rgba(14,23,34,.35)}
 .dsvg{display:block;width:100%;height:auto}
@@ -522,10 +528,7 @@
 .mframe{
   grid-area:board;
   padding:clamp(10px,2vw,16px);
-  border:4px solid var(--brass);
   border-radius:clamp(22px,5vw,44px);
-  background:linear-gradient(180deg,#23395A,#172A43);
-  box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.14),inset 0 -3px 0 rgba(0,0,0,.25);
 }
 .mboard{display:grid;grid-template-columns:1.2fr repeat(6,1fr) 1.2fr;gap:clamp(5px,1.3vw,12px)}
 .mpit,.mstore{grid-column:var(--hc);grid-row:var(--hr)}
@@ -586,10 +589,7 @@
 .hunt{max-width:30rem;margin:0 auto}
 .hframe{
   padding:clamp(10px,2.6vw,16px);
-  border:4px solid var(--brass);
   border-radius:20px;
-  background:linear-gradient(180deg,#23395A,#172A43);
-  box-shadow:0 12px 26px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.14),inset 0 -3px 0 rgba(0,0,0,.25);
 }
 .hgrid{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(7px,2.2vw,12px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .htile{
@@ -707,10 +707,77 @@
 @keyframes rflip-out{to{transform:scaleX(0)}}
 @keyframes rflip-in{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 
+/* ─── The brass set: shared materials and feedback ──────────────
+   Sea Battle, Dots and Boxes, Mancala, Word Hunt and Reversi are one set.
+   The light comes from the top left in all five: highlights sit on top and
+   left edges, shadows fall below and to the right. Everything here is scoped
+   to the brass piece set, so Five Fronts and Stack Four keep their look. */
+:root[data-pieces="brass"] .wire{background:var(--sheen),var(--table)}
+
+/* A brushed brass rim around navy enamel: the rim is the border box, the
+   enamel the padding box, with a dark hairline where they meet. */
+.dframe,.mframe,.hframe{
+  border:4px solid transparent;
+  background:var(--sheen) padding-box,var(--enamel) padding-box,var(--brushed) border-box,var(--rim) border-box;
+  box-shadow:0 1px 2px rgba(0,0,0,.5),3px 12px 26px rgba(0,0,0,.42),inset 0 0 0 1px rgba(14,23,34,.65),inset 1px 2px 0 1px rgba(255,255,255,.11),inset -1px -3px 0 1px rgba(0,0,0,.22);
+}
+
+/* Whose move: the side to play sits on a lit plate and the other side dims,
+   so it reads at a glance without the words. */
+:root[data-pieces="brass"] .wside{position:relative;isolation:isolate}
+:root[data-pieces="brass"] .wside::before{content:"";position:absolute;inset:-7px -9px;z-index:-1;border:1px solid rgba(191,176,138,.5);border-radius:12px;background:linear-gradient(160deg,rgba(191,176,138,.2),rgba(191,176,138,.08));opacity:0}
+:root[data-pieces="brass"] .wside[data-turn="yes"]::before,:root[data-pieces="brass"] .wside[data-won="yes"]::before{opacity:1}
+:root[data-pieces="brass"] .wside[data-turn="yes"] .wside-name{text-decoration:none}
+:root[data-pieces="brass"] .wscore[data-live="yes"] .wside[data-turn="no"]:not([data-won]) > *{opacity:.58}
+:root[data-pieces="brass"] .wside[data-turned="yes"]::before{animation:wplate-in .32s var(--ease-out) both}
+:root[data-pieces="brass"] .wside[data-turned="yes"] .wicon-lg{animation:wpiece-up .42s var(--ease-out) both}
+:root[data-pieces="brass"] .wside[data-left="yes"]::before{animation:wplate-out .24s ease-in both}
+:root[data-pieces="brass"] .wscore[data-live="yes"] .wside[data-left="yes"] > *{animation:wdim .3s ease-out both}
+:root[data-pieces="brass"] .wside-points{min-width:calc(var(--w,2) * 1ch)}
+:root[data-pieces="brass"] .sline{text-wrap:balance}
+:root[data-pieces="brass"] .sturn .wicon{width:1.5em;height:1.5em}
+:root[data-pieces="brass"] .sturn.is-turned{animation:wpiece-in .36s var(--ease-out) both}
+
+/* Nothing touched for a while on your move: the piece on your plate lifts twice. */
+:root[data-pieces="brass"] .wire[data-idle="yes"] .wside[data-turn="yes"] .wicon-lg{animation:whint-lift 1.7s var(--ease-both) 2}
+
+/* Pressed states. */
+:root[data-pieces="brass"] .wbtn{transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .12s var(--ease-out)}
+:root[data-pieces="brass"] .wbtn:not(.quiet):not(:disabled){box-shadow:inset 1px 1px 0 rgba(255,255,255,.42),inset -1px -1px 0 rgba(14,23,34,.14),0 1px 2px rgba(5,9,13,.4)}
+:root[data-pieces="brass"] .wbtn:active:not(:disabled){transform:scale(.97)}
+:root[data-pieces="brass"] .wmode{transition:border-color .15s,box-shadow .15s,transform .15s var(--ease-out)}
+:root[data-pieces="brass"] .wmode:active{transform:scale(.985);box-shadow:none}
+:root[data-pieces="brass"] .wseg-btn{transition:background-color .15s,color .15s,transform .12s var(--ease-out)}
+:root[data-pieces="brass"] .wseg-btn:active{transform:scale(.96)}
+
+/* The result: it waits for the last move to settle (--wait), then the
+   winner's piece drops in with a single ring, the words follow, and it rests. */
+:root[data-pieces="brass"] .wover{animation:none;box-shadow:inset 1px 1px 0 rgba(255,255,255,.05),0 10px 24px rgba(5,9,13,.3)}
+:root[data-pieces="brass"] .wover-art{position:relative}
+:root[data-pieces="brass"] .wover[data-fresh="yes"]{animation:wrise .42s var(--ease-out) var(--wait,0ms) both}
+:root[data-pieces="brass"] .wover[data-fresh="yes"] .wover-art .wicon{animation:wwin-drop .5s calc(var(--wait,0ms) + .18s) both}
+:root[data-pieces="brass"] .wover[data-fresh="yes"]:not([data-winner="none"]) .wover-art::after{content:"";position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border:1.5px solid var(--brass);border-radius:50%;opacity:0;pointer-events:none;animation:wwin-ring .6s ease-out calc(var(--wait,0ms) + .5s) both}
+:root[data-pieces="brass"] .wover[data-fresh="yes"] .wover-title{animation:wrise .36s var(--ease-out) calc(var(--wait,0ms) + .42s) both}
+:root[data-pieces="brass"] .wover[data-fresh="yes"] :is(.wover-why,.wactions,.wsmall){animation:wfade .3s ease-out calc(var(--wait,0ms) + .62s) both}
+
 /* ─── Motion ────────────────────────────────────────────────── */
 @keyframes wfade{from{opacity:0}to{opacity:1}}
 @keyframes wrise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes wpop{50%{transform:scale(1.25)}}
+@keyframes wplate-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@keyframes wplate-out{from{opacity:1}to{opacity:0}}
+@keyframes wdim{from{opacity:1}to{opacity:.58}}
+@keyframes wpiece-up{0%{transform:none;animation-timing-function:var(--ease-out)}45%{transform:translateY(-5px) scale(1.08);animation-timing-function:var(--ease-in)}100%{transform:none}}
+@keyframes wpiece-in{from{opacity:0;transform:translateY(5px) scale(.8)}to{opacity:1;transform:none}}
+@keyframes whint-lift{0%,100%{transform:none}50%{transform:translateY(-3px)}}
+@keyframes whint-pulse{0%,100%{opacity:var(--rest,.6)}50%{opacity:1}}
+@keyframes wwin-drop{
+  0%{opacity:0;transform:translateY(-26px) scale(1.22);animation-timing-function:var(--ease-in)}
+  58%{opacity:1;transform:none;animation-timing-function:var(--ease-out)}
+  76%{transform:translateY(-5px);animation-timing-function:var(--ease-in)}
+  100%{opacity:1;transform:none}
+}
+@keyframes wwin-ring{from{opacity:.6;transform:scale(.85)}to{opacity:0;transform:scale(1.7)}}
 @keyframes fflip{from{transform:perspective(300px) rotateY(90deg)}to{transform:perspective(300px) rotateY(0)}}
 @keyframes fslide-l{from{opacity:0;transform:translateX(-140%)}to{opacity:1;transform:none}}
 @keyframes fslide-r{from{opacity:0;transform:translateX(140%)}to{opacity:1;transform:none}}
@@ -754,6 +821,14 @@
   .hword.is-shake .hword-text{animation:none}
   .rflip .is-old{animation:none;opacity:0}
   .rflip .is-new{animation:none;transform:none}
+  /* The brass set: movement becomes a short fade at the same moment. */
+  :root[data-pieces="brass"] .wover[data-fresh="yes"],:root[data-pieces="brass"] .wover[data-fresh="yes"] .wover-art .wicon,:root[data-pieces="brass"] .wover[data-fresh="yes"] .wover-title,:root[data-pieces="brass"] .sturn.is-turned{
+    animation-name:wfade !important;
+    animation-duration:.25s !important;
+    animation-timing-function:ease-out !important;
+  }
+  :root[data-pieces="brass"] .wover[data-fresh="yes"] .wover-art::after,:root[data-pieces="brass"] .wire[data-idle="yes"] .wside[data-turn="yes"] .wicon-lg{animation:none !important}
+  :root[data-pieces="brass"] .wbtn:active:not(:disabled),:root[data-pieces="brass"] .wmode:active,:root[data-pieces="brass"] .wseg-btn:active{transform:none}
 }
 
 /* ─── Phones ────────────────────────────────────────────────── */
@@ -774,6 +849,9 @@
   .wside-points{font-size:1.8rem}
   .wseats{grid-template-columns:1fr 1fr}
   .wvs{display:none}
+  :root[data-pieces="brass"] .wscore{row-gap:14px;column-gap:22px}
+  :root[data-pieces="brass"] .wside::before{inset:-6px -8px}
+  :root[data-pieces="brass"] .sline{min-height:5em;align-content:flex-start}
 
   .sea-boards,.sea-boards.is-even{grid-template-columns:1fr}
   .seab.is-small{max-width:78%;margin:0 auto}
