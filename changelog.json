@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.26.6",
+    "date": "2026-12-08",
+    "title": "Word Hunt polish",
+    "bullets": [
+      "The trace now runs under the letters and follows your finger, and tiles sink as you cross them.",
+      "A found word floats up with its score, and the two lists arrive a word at a time at the end.",
+      "Long scores no longer squeeze the names on a phone."
+    ]
+  },
+  {
     "version": "1.26.5",
     "date": "2026-12-08",
     "title": "Mancala polish",

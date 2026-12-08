@@ -646,61 +646,84 @@
   padding:clamp(10px,2.6vw,16px);
   border-radius:20px;
 }
-.hgrid{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(7px,2.2vw,12px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.htile{
-  position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:14%;
-  background:radial-gradient(circle at 40% 30%,#FFFFFB,#F3ECDC 55%,#D9CDB2);
-  box-shadow:0 3px 0 #A79B80,0 5px 8px rgba(0,0,0,.35),inset 0 1px 0 #fff;
-  transition:transform .08s,box-shadow .08s,background .08s;
-}
-.htile-face{font-family:Spectral,Georgia,serif;font-weight:600;font-size:clamp(1.7rem,8.5vw,2.6rem);line-height:1;color:var(--ink)}
-.htile.is-on{transform:translateY(2px);box-shadow:0 1px 0 #A79B80,0 2px 4px rgba(0,0,0,.3),inset 0 0 0 3px #1B2F4B}
-.htile.is-good{background:radial-gradient(circle at 40% 30%,#F1DEA6,#C9A253 55%,#8A6A2C);box-shadow:0 1px 0 #6C5320,0 2px 4px rgba(0,0,0,.3),inset 0 0 0 3px #0E1722}
-.htile.is-dup{background:radial-gradient(circle at 40% 30%,#E6E0D2,#BDB49F 60%,#9B927D)}
-.hlines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.htrace{fill:none;stroke:#0E1722;stroke-opacity:.55;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
-.hgrid.is-blank .htile{background:radial-gradient(circle at 40% 30%,#E9E2D1,#D8CCB0 60%,#BFB194)}
+/* A tile is a stack: edge, ivory body, traced ring, brass tint, then the
+   letter. The trace line sits between the tints and the letters, so the tile
+   itself must never become a stacking context: only its layers move or fade. */
+.hgrid{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(7px,2.2vw,12px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.htile{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:14%}
+.htile::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#A79B80;transform:translate(1px,3px);box-shadow:2px 4px 7px rgba(0,0,0,.34)}
+.htile-body,.htile-ring,.htile-tint{position:absolute;inset:0;border-radius:inherit}
+.htile > span{transition:transform .13s var(--ease-out),opacity .16s var(--ease-out)}
+.htile-body{background:radial-gradient(circle at 30% 24%,#FFFFFB,#F3ECDC 55%,#DCD0B6);box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 rgba(120,104,70,.22)}
+.htile-ring{box-shadow:inset 0 0 0 3px #1B2F4B;opacity:0}
+.htile-tint{background:radial-gradient(circle at 30% 24%,#F1DEA6,#C9A253 55%,#8F6F30);box-shadow:inset 0 0 0 3px #0E1722,inset 2px 2px 0 rgba(255,255,255,.3);opacity:0}
+.htile-face{position:relative;z-index:2;font-family:Spectral,Georgia,serif;font-weight:600;font-size:clamp(1.7rem,8.5vw,2.6rem);line-height:1;color:var(--ink);text-shadow:0 1px 0 rgba(255,255,255,.55)}
+/* A traced tile sinks onto its edge. */
+.htile.is-on > span{transform:translate(.5px,2px)}
+.htile.is-on .htile-ring{opacity:1}
+.htile.is-good .htile-tint{opacity:1}
+.htile.is-good .htile-face{text-shadow:0 1px 0 rgba(255,255,255,.3)}
+.htile.is-dup .htile-body{opacity:.66}
+.hlines{position:absolute;z-index:1;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.htrace{fill:none;stroke:#16273D;stroke-opacity:.5;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}
+.htrace-ghost{opacity:0}
+.htrace-ghost.is-gone{animation:htrace-out .26s var(--ease-in) both}
+.hgrid.is-deal .htile > span{animation:htile-in .26s var(--ease-out) backwards;animation-delay:calc(var(--k,0) * 26ms)}
+.hgrid.is-deal .htile::before{animation:wfade .26s var(--ease-out) backwards;animation-delay:calc(var(--k,0) * 26ms)}
+.hgrid.is-blank .htile-body{background:radial-gradient(circle at 30% 24%,#E9E2D1,#D8CCB0 60%,#C2B598)}
 .hgrid.is-small{gap:6px}
 .hgrid.is-small .htile-face{font-size:clamp(1rem,4.6vw,1.45rem)}
-.hgrid.is-small .htile{box-shadow:0 2px 0 #A79B80,0 3px 5px rgba(0,0,0,.3)}
-.hgrid.is-small .htile.is-on{background:radial-gradient(circle at 40% 30%,#F1DEA6,#C9A253 55%,#8A6A2C);box-shadow:0 1px 0 #6C5320,inset 0 0 0 2px #0E1722}
+.hgrid.is-small .htile::before{transform:translate(.5px,2px);box-shadow:1px 3px 5px rgba(0,0,0,.3)}
+.hgrid.is-small .htile.is-on > span{transform:translate(0,1px)}
+.hgrid.is-small .htile.is-on .htile-ring{opacity:0}
+.hgrid.is-small .htile.is-on .htile-tint{opacity:1}
+.hgrid.is-small .htile-tint{box-shadow:inset 0 0 0 2px #0E1722}
 
 .hready{position:relative}
-.hready-card{position:absolute;inset:18% 8% auto;display:grid;justify-items:center;gap:.5rem;padding:1.2rem 1rem 1.3rem;border:1px solid var(--brass-line);border-radius:14px;background:rgba(20,32,46,.94);box-shadow:0 14px 30px rgba(0,0,0,.45);text-align:center}
+.hready-card{position:absolute;inset:18% 8% auto;display:grid;justify-items:center;gap:.5rem;padding:1.2rem 1rem 1.3rem;border:1px solid var(--brass-line);border-radius:14px;background:rgba(20,32,46,.94);box-shadow:4px 14px 30px rgba(0,0,0,.45),inset 1px 1px 0 rgba(255,255,255,.06);text-align:center}
+.hready-card.is-fresh{animation:hrise .32s var(--ease-out) both}
 .hready-eyebrow{margin:0;font-family:Spectral,Georgia,serif;font-size:1.35rem;color:var(--light)}
-.hready-note{margin:0;color:var(--light-soft);font-size:.95rem}
+.hready-note{margin:0;color:var(--light-soft);font-size:.95rem;text-wrap:pretty}
 .hstart{min-width:9rem;margin-top:.3rem}
 
 .hplay{display:grid;gap:.65rem}
 .hclock{position:relative;display:flex;align-items:baseline;gap:.75rem;padding:.55rem .8rem .7rem;border:1px solid var(--brass-line);border-radius:12px;background:var(--panel);overflow:hidden}
 .hbar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(191,176,138,.18)}
-.hbar-fill{position:absolute;inset:0;background:var(--brass);transform-origin:left;transform:scaleX(var(--left,1))}
-.hclock.is-low .hbar-fill{background:var(--light)}
+/* The bar runs at a steady rate between ticks: it is a clock, so it does not ease. */
+.hbar-fill{position:absolute;inset:0;background:var(--brass);transform-origin:left;transform:scaleX(var(--left,1));transition:transform .2s linear}
+.hbar-fill::after{content:"";position:absolute;inset:0;background:var(--light);opacity:0;transition:opacity .4s var(--ease-out)}
+.hclock.is-low .hbar-fill::after{opacity:1}
 .htime{font-family:Spectral,Georgia,serif;font-size:2rem;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;color:var(--light)}
 .hclock.is-low .htime{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
-.hstat{margin-left:auto;color:var(--light-soft);font-size:.92rem}
+.hstat{margin-left:auto;color:var(--light-soft);font-size:.92rem;font-variant-numeric:tabular-nums}
 .htotal{font-size:1.15rem;font-weight:600;color:var(--light);font-variant-numeric:tabular-nums}
-.hword{display:flex;align-items:baseline;justify-content:center;gap:.6rem;min-height:2.2rem;color:var(--light)}
+.hword{position:relative;display:flex;align-items:baseline;justify-content:center;gap:.6rem;min-height:2.2rem;color:var(--light)}
 .hword-text{font-family:Spectral,Georgia,serif;font-size:1.6rem;font-weight:600;letter-spacing:.06em}
-.hword-verdict{font-size:.95rem;color:var(--light-soft)}
+.hword-verdict{font-size:.95rem;color:var(--light-soft);font-variant-numeric:tabular-nums}
 .hword.is-new .hword-verdict{color:var(--brass);font-weight:600}
-.hword.is-no .hword-text,.hword.is-dup .hword-text{opacity:.6}
-.hword.is-scored .hword-verdict{animation:wpop .4s}
-.hword.is-shake .hword-text{animation:hshake .3s}
+.hword.is-no > .hword-text,.hword.is-dup > .hword-text{opacity:.6}
+/* A word that counts leaves upward with its score; the line under it goes quiet. */
+.hword.is-scored > .hword-text,.hword.is-scored > .hword-verdict{opacity:0}
+.hfloat{position:absolute;inset:0;display:flex;align-items:baseline;justify-content:center;gap:.6rem;pointer-events:none;animation:hfloat .62s var(--ease-out) both}
+.hfloat .hword-verdict{color:var(--brass);font-weight:600}
+.hword.is-shake > .hword-text{animation:hshake .3s var(--ease-both)}
 .hunder{display:flex;gap:.6rem;align-items:center}
 .htype{flex:1;min-width:0;min-height:44px;padding:0 .8rem;border:1px solid var(--brass-line);border-radius:10px;background:var(--table);color:var(--light);font:inherit}
 .htype::placeholder{color:rgba(243,238,226,.45)}
 .wire .htype:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .hfinish{flex:none}
+.hgrid{transition:opacity .25s var(--ease-out)}
 .hunt.is-ended .hgrid{opacity:.55}
-.hfound{display:flex;flex-wrap:wrap;gap:.35rem;margin:0;padding:0;list-style:none}
+.hfound{display:flex;flex-wrap:wrap;gap:.35rem;margin:0;padding:0;list-style:none;min-height:1.9rem}
 .hfound li{padding:.2rem .55rem;border:1px solid var(--brass-line);border-radius:999px;color:var(--light);font-size:.85rem;letter-spacing:.03em}
-.hfound li span{color:var(--light-soft);font-size:.78rem}
+.hfound li span{color:var(--light-soft);font-size:.78rem;font-variant-numeric:tabular-nums}
+.hfound li.is-new{animation:hchip-in .3s var(--ease-out) .12s both}
 
 .hsealed{display:grid;gap:.6rem;justify-items:center;text-align:center;padding:1rem 0}
-.hsealed-title{display:flex;align-items:center;gap:.5rem;margin:0;font-family:Spectral,Georgia,serif;font-size:1.25rem;color:var(--light)}
-.hsealed-title .wicon{width:1.5rem;height:1.5rem}
-.hsealed-note{margin:0;color:var(--light-soft)}
+.hsealed.is-fresh{animation:hrise .32s var(--ease-out) both}
+.hsealed-title{display:flex;align-items:center;gap:.5rem;margin:0;font-family:Spectral,Georgia,serif;font-size:1.25rem;color:var(--light);text-wrap:balance}
+.hsealed-title .wicon{width:1.5rem;height:1.5rem;flex:none}
+.hsealed-note{margin:0;color:var(--light-soft);text-wrap:pretty}
 .hfound.is-sealed{justify-content:center;margin-top:.4rem}
 
 .hreveal{display:grid;gap:1rem}
@@ -714,14 +737,29 @@
 .hcol-pts{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
 .hcol-empty{margin:0;color:var(--light-soft)}
 .hlist{margin:0;padding:0;list-style:none}
-.hword-btn{display:flex;justify-content:space-between;gap:.5rem;width:100%;min-height:32px;padding:.15rem .3rem;border:0;border-radius:6px;background:none;color:var(--light);font:inherit;font-size:.92rem;letter-spacing:.03em;text-align:left;cursor:pointer}
+.hword-btn{display:flex;justify-content:space-between;align-items:center;gap:.5rem;width:100%;min-height:36px;padding:.15rem .4rem;border:0;border-radius:6px;background:none;color:var(--light);font:inherit;font-size:.92rem;letter-spacing:.03em;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hword-btn:hover{background:rgba(191,176,138,.12)}
+.hword-btn:active{background:rgba(191,176,138,.22)}
 .wire .hword-btn:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 .hpts{color:var(--light-soft);font-variant-numeric:tabular-nums}
 .hlist .is-both .hword-btn{opacity:.5}
 .hmissed{max-width:18rem;margin:0 auto;width:100%}
 .hmissed .hcol-head{justify-content:center;color:var(--light-soft);font-size:.9rem}
+/* The two lists arrive a word at a time. --skip is how far into the reveal a
+   redraw happens, so a redraw carries on instead of starting over. */
+.hreveal.is-fresh .hreveal-board,.hreveal.is-fresh .hcol-head{animation:hrise .34s var(--ease-out) both;animation-delay:calc(0ms - var(--skip,0ms))}
+.hreveal.is-fresh .hcol-head{animation-delay:calc(120ms - var(--skip,0ms))}
+.hreveal.is-fresh .hlist li{animation:hrow-in .3s var(--ease-out) both;animation-delay:calc(260ms + var(--k,0) * 45ms - var(--skip,0ms))}
+.hreveal.is-fresh .hmissed .hcol-head{animation-delay:calc(760ms - var(--skip,0ms))}
+.hreveal.is-fresh .hmissed .hlist li{animation-delay:calc(860ms + var(--k,0) * 45ms - var(--skip,0ms))}
+.hreveal.is-fresh .hreveal-hint{animation:wfade .3s var(--ease-out) both;animation-delay:calc(500ms - var(--skip,0ms))}
 @keyframes hshake{20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@keyframes htile-in{from{opacity:0;transform:translateY(7px) scale(.94)}}
+@keyframes htrace-out{from{opacity:1}to{opacity:0}}
+@keyframes hfloat{0%{opacity:1;transform:none}45%{opacity:1}100%{opacity:0;transform:translateY(-1.15rem)}}
+@keyframes hchip-in{from{opacity:0;transform:translateY(-6px) scale(.92)}}
+@keyframes hrise{from{opacity:0;transform:translateY(8px)}}
+@keyframes hrow-in{from{opacity:0;transform:translateY(5px)}}
 
 /* ─── Reversi: enamel board ruled in brass ──────────────────── */
 .reversi{max-width:34rem;margin:0 auto}
@@ -888,7 +926,7 @@
 /* Reduced motion: every animation becomes a short fade at the same moment,
    and movement is replaced by the end position. */
 @media (prefers-reduced-motion:reduce){
-  .dbox.is-new .dstamp,.mstone.is-new,.rface.is-drop,.hword.is-scored .hword-verdict,.mstore.is-gain .mcount,.shit.is-fresh,.smiss.is-fresh,.wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
+  .dbox.is-new .dstamp,.mstone.is-new,.rface.is-drop,.mstore.is-gain .mcount,.shit.is-fresh,.smiss.is-fresh,.wover,.wcover,.ftile.is-flip .fmedal,.is-reveal .fstack.side-0,.is-reveal .fstack.side-1,.is-reveal .fstamp,.is-reveal .ffly,.sdisc.is-drop,.sdisc.is-drop.is-win,.swin-line{
     animation-name:wfade !important;
     animation-duration:.25s !important;
     animation-timing-function:ease-out !important;
@@ -906,7 +944,10 @@
   .whold-fill{transform:none;opacity:0;transition:opacity .15s}
   .whold.is-holding .whold-fill{transform:none;opacity:1;transition:opacity .7s linear}
   .wmode:hover,.ftile.is-live:active,.wbtn:active{transform:none}
-  .hword.is-shake .hword-text{animation:none}
+  .hword.is-shake > .hword-text{animation:none}
+  .hfound li.is-new,.hready-card.is-fresh,.hsealed.is-fresh{animation-name:wfade !important;animation-duration:.2s !important;animation-delay:0s !important}
+  .htile.is-on > span,.hgrid.is-small .htile.is-on > span{transform:none}
+  .hbar-fill{transition:none}
   .rflip .is-old{animation:none;opacity:0}
   .rflip .is-new{animation:none;transform:none}
   /* The brass set: movement becomes a short fade at the same moment. */
@@ -942,6 +983,12 @@
   :root[data-pieces="brass"] .wscore{row-gap:14px;column-gap:22px}
   :root[data-pieces="brass"] .wside::before{inset:-6px -8px}
   :root[data-pieces="brass"] .sline{min-height:5em;align-content:flex-start}
+  /* Word Hunt scores run to five figures: they get the width of the whole
+     side, so a long number never squeezes the name above it. */
+  .wire:has(.hunt) .wside{grid-template-columns:auto auto 1fr;grid-template-areas:"icon text text" "pts pts pips"}
+  .wire:has(.hunt) .wside.seat-1{grid-template-columns:1fr auto auto;grid-template-areas:"text text icon" "pips pts pts"}
+  .wire:has(.hunt) .wside-points{font-size:1.55rem;justify-self:start}
+  .wire:has(.hunt) .wside.seat-1 .wside-points{justify-self:end}
 
   .sea-boards,.sea-boards.is-even{grid-template-columns:1fr}
   /* The chart you fire at runs nearly edge to edge, for bigger cells. */
