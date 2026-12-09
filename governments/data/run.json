@@ -1,6 +1,6 @@
 {
- "date": "2026-12-08",
- "seconds": 445,
+ "date": "2026-12-09",
+ "seconds": 1068,
  "counts": {
   "countries": 200,
   "hos": 200,
@@ -13,28 +13,18 @@
   "seats": 200,
   "partyBreakdown": 124,
   "nextElection": 186,
-  "roster": 9,
+  "roster": 8,
   "flag": 200,
   "howChosen": 112
  },
  "kept": [],
- "changes": [
-  {
-   "date": "2026-12-08",
-   "code": "IN",
-   "country": "India",
-   "role": "Head of state",
-   "from": "Droupadi Murmu",
-   "to": "Nathalie Tehio"
-  }
- ],
+ "changes": [],
  "rosters": [
   "AT National Council (183/183)",
   "CH National Council (192/200)",
   "GB House of Commons (650/650)",
   "IT Senate (200/205)",
   "KE National Assembly (325/350)",
-  "LK Parliament (204/225)",
   "MY House of Representatives (217/223)",
   "SI National Assembly (83/90)",
   "TR Grand National Assembly of Türkiye (566/600)"
