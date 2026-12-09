@@ -1,0 +1,54 @@
+/* /play/snake/: two-player Snake. Loads after /wire/wire.css and borrows its
+   table, plate, mode cards, score bar and buttons. Only the board is new:
+   a cream paper sheet inside a brass rim, drawn on a canvas. */
+
+.sk-modes{grid-template-columns:repeat(2,1fr)}
+.sk-mark{width:22px;height:22px;flex:none}
+.wover-art .sk-mark{width:46px;height:46px}
+
+/* The board: brass rim, navy enamel lip, paper. Square at any width, and
+   short enough on a laptop that the score bar and the board fit together. */
+.sk-frame{
+  width:min(100%,calc(100vh - 300px));
+  width:min(100%,calc(100svh - 300px));
+  min-width:min(100%,280px);
+  aspect-ratio:1;
+  margin:0 auto;
+  padding:clamp(5px,1.2vw,9px);
+  border-radius:clamp(12px,2.4vw,18px);
+  background:var(--rim);
+  box-shadow:0 14px 30px rgba(5,9,13,.45),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.sk-paper{
+  width:100%;
+  height:100%;
+  padding:clamp(3px,.7vw,5px);
+  border-radius:clamp(8px,1.8vw,13px);
+  background:var(--enamel);
+  box-shadow:inset 0 0 0 1px rgba(14,23,34,.6);
+}
+.sk-canvas{
+  display:block;
+  width:100%;
+  height:100%;
+  border-radius:clamp(5px,1.2vw,9px);
+  background:var(--paper);
+  box-shadow:inset 0 2px 6px rgba(14,23,34,.25);
+}
+.sk-frame.is-shake{animation:skshake .3s var(--ease-both)}
+@keyframes skshake{20%{transform:translate(-4px,1px)}40%{transform:translate(4px,-1px)}60%{transform:translate(-2px,1px)}80%{transform:translate(2px,0)}}
+
+/* While a round runs, a swipe on the table steers instead of scrolling. */
+.sk[data-phase="play"],.sk[data-phase="countdown"]{touch-action:none;user-select:none;-webkit-user-select:none}
+.sk-hint{text-align:center}
+.sk .wscore{margin-bottom:12px}
+.sk .wover{max-width:28rem;margin-left:auto;margin-right:auto}
+
+@media (max-width:560px){
+  .sk-modes{grid-template-columns:1fr}
+  .sk .wmode{min-height:0}
+  .sk .wside-points{font-size:1.6rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .sk-frame.is-shake{animation:none}
+}

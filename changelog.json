@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.27.0",
+    "date": "2026-12-09",
+    "title": "Snake",
+    "bullets": [
+      "A new two-player game: two snakes on one board. Eat to grow, cut the other off, and make them crash first, or reach a length of 15.",
+      "Play a friend on one keyboard or one phone, or the computer at three levels. Best of five, with one dash each round and an edge that closes in after 45 seconds."
+    ]
+  },
+  {
     "version": "1.26.8",
     "date": "2026-12-08",
     "title": "Games page polish",

@@ -59,6 +59,11 @@
     },
     {
       "group": "Games",
+      "title": "Snake",
+      "url": "/play/snake/"
+    },
+    {
+      "group": "Games",
       "title": "Sea Battle",
       "url": "/play/sea/"
     },
