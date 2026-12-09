@@ -89,14 +89,9 @@ main{padding-bottom:24px}
 :root[data-theme=light] .tier-select{background:#f7f8fa}
 @media(max-width:600px){.tier-select{min-height:44px;font-size:12px}}
 
-/* A separate, clipped atmospheric layer. It never enters the explorer stage. */
 .intro{position:relative;isolation:isolate;overflow:hidden;min-height:150px}
 .intro>div{position:relative;z-index:1}
-.desk-jellyfish{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1.5s}
-.desk-jellyfish.is-live{opacity:1}
-:root[data-theme=light] .desk-jellyfish{visibility:hidden}
 @media(max-width:600px){.intro{min-height:120px}}
-@media(prefers-reduced-motion:reduce){.desk-jellyfish{transition:none}}
 
 /* Use the shared site palette around the unchanged explorer. */
 :root[data-theme=dark]{--bg:var(--paper);--panel:var(--surface);--panel2:var(--surface-elevated);--rule:#394e58;--text:var(--ink);--muted:var(--ink-soft);--cyan:var(--accent)}

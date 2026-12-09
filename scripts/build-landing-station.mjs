@@ -1,0 +1,159 @@
+// Bakes the data behind the homepage's Landing Station hero into
+// js/landing-station-data.json, so the page fetches nothing from elsewhere.
+//
+// Inputs, downloaded by hand into one folder (pass it as the only argument):
+//   cable-geo.json          https://www.submarinecablemap.com/api/v3/cable/cable-geo.json
+//   landing-point-geo.json  https://www.submarinecablemap.com/api/v3/landing-point/landing-point-geo.json
+//   lp/<id>.json            https://www.submarinecablemap.com/api/v3/landing-point/<id>.json
+//                           for every Florida landing point in landing-point-geo.json
+//   cab/<id>.json           https://www.submarinecablemap.com/api/v3/cable/<id>.json
+//                           for every cable those landing points list
+//   ne_50m_land.geojson     Natural Earth 1:50m land (public domain), from
+//                           https://github.com/nvkelso/natural-earth-vector
+//
+//   node scripts/build-landing-station.mjs /path/to/downloads 2026-12-09
+
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const [dir, pulled] = process.argv.slice(2);
+if (!dir || !/^\d{4}-\d{2}-\d{2}$/.test(pulled || "")) {
+  console.error("usage: node scripts/build-landing-station.mjs <downloads folder> <YYYY-MM-DD pulled>");
+  process.exit(1);
+}
+const read = (name) => JSON.parse(readFileSync(join(dir, name), "utf8"));
+
+// Everything outside this window is cut away. It is wider than any view the
+// page draws, so a cable leaving the screen still leaves in the right direction.
+const BOX = { west: -170, east: 15, south: -45, north: 62 };
+const round = (n) => Math.round(n * 100) / 100;
+
+/* ----------------------------------------------------------- simplifying */
+
+function sqSegDist(p, a, b) {
+  let x = a[0], y = a[1], dx = b[0] - x, dy = b[1] - y;
+  if (dx || dy) {
+    const t = ((p[0] - x) * dx + (p[1] - y) * dy) / (dx * dx + dy * dy);
+    if (t > 1) { x = b[0]; y = b[1]; } else if (t > 0) { x += dx * t; y += dy * t; }
+  }
+  dx = p[0] - x; dy = p[1] - y;
+  return dx * dx + dy * dy;
+}
+function simplify(points, tolerance) {
+  if (points.length <= 2) return points;
+  const sq = tolerance * tolerance, keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+  while (stack.length) {
+    const [first, last] = stack.pop();
+    let max = 0, index = 0;
+    for (let i = first + 1; i < last; i++) {
+      const d = sqSegDist(points[i], points[first], points[last]);
+      if (d > max) { max = d; index = i; }
+    }
+    if (max > sq) { keep[index] = 1; stack.push([first, index], [index, last]); }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+
+/* ------------------------------------------------------------------ land */
+
+// Sutherland-Hodgman against each side of the box, which is enough for filled
+// rings: a ring cut by the box gains straight edges along it, off screen.
+function clipRing(ring) {
+  const sides = [
+    [(p) => p[0] >= BOX.west, (a, b) => cross(a, b, 0, BOX.west)],
+    [(p) => p[0] <= BOX.east, (a, b) => cross(a, b, 0, BOX.east)],
+    [(p) => p[1] >= BOX.south, (a, b) => cross(a, b, 1, BOX.south)],
+    [(p) => p[1] <= BOX.north, (a, b) => cross(a, b, 1, BOX.north)],
+  ];
+  let out = ring;
+  for (const [inside, meet] of sides) {
+    const input = out; out = [];
+    for (let i = 0; i < input.length; i++) {
+      const cur = input[i], prev = input[(i + input.length - 1) % input.length];
+      if (inside(cur)) { if (!inside(prev)) out.push(meet(prev, cur)); out.push(cur); }
+      else if (inside(prev)) out.push(meet(prev, cur));
+    }
+    if (!out.length) break;
+  }
+  return out;
+}
+function cross(a, b, axis, value) {
+  const t = (value - a[axis]) / (b[axis] - a[axis]);
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+function area(ring) {
+  let s = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) s += (ring[j][0] - ring[i][0]) * (ring[j][1] + ring[i][1]);
+  return Math.abs(s / 2);
+}
+
+const land = [];
+for (const feature of read("ne_50m_land.geojson").features) {
+  const g = feature.geometry;
+  const polygons = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+  for (const polygon of polygons) {
+    // Outer rings only: lakes are too small to see at this scale.
+    const ring = clipRing(polygon[0]);
+    if (ring.length < 3) continue;
+    const thin = simplify(ring, 0.12).map(([x, y]) => [round(x), round(y)]);
+    // Keep small islands (the Bahamas, the Antilles) but drop specks.
+    if (thin.length < 3 || area(thin) < 0.02) continue;
+    land.push(thin.flat());
+  }
+}
+
+/* ---------------------------------------------------------------- cables */
+
+const points = new Map(read("landing-point-geo.json").features.map((f) => [f.properties.id, f.geometry.coordinates]));
+const florida = readdirSync(join(dir, "lp")).filter((f) => f.endsWith(".json")).map((f) => read(join("lp", f)));
+const cableIds = [...new Set(florida.flatMap((p) => p.cables.map((c) => c.id)))].sort();
+const shapes = new Map();
+for (const f of read("cable-geo.json").features) {
+  if (!cableIds.includes(f.properties.id)) continue;
+  shapes.set(f.properties.id, [...(shapes.get(f.properties.id) || []), ...f.geometry.coordinates]);
+}
+
+const city = (name) => name.split(",")[0].trim().replace(/\u2019/g, "'");
+// "City, Country" for the label, with short forms where the full one is long.
+const SHORT = {
+  "Virgin Islands (U.S.)": "USVI", "Virgin Islands (U.K.)": "BVI", "Turks and Caicos Islands": "Turks and Caicos",
+  "Antigua and Barbuda": "Antigua", "Bonaire, Sint Eustatius and Saba": "Bonaire", "Dominican Republic": "Dominican Rep.",
+};
+function place(name) {
+  const parts = name.split(",").map((s) => s.trim().replace(/\u2019/g, "'"));
+  if (parts.at(-1) === "United States") return `${parts[0]}, ${parts[1]}`;
+  const country = detailCountry(name);
+  return `${parts[0]}, ${SHORT[country] || country}`;
+}
+const detailCountry = (name) => {
+  for (const full of Object.keys(SHORT)) if (name.endsWith(full)) return full;
+  return name.split(",").at(-1).trim();
+};
+const isFlorida = (name) => /, FL, United States$/.test(name);
+
+const cables = cableIds.map((id) => {
+  const detail = read(join("cab", `${id}.json`));
+  const landings = detail.landing_points.map((p) => {
+    const [lon, lat] = points.get(p.id);
+    return { name: city(p.name), place: place(p.name), florida: isFlorida(p.name), lon: round(lon), lat: round(lat) };
+  });
+  const paths = shapes.get(id)
+    .map((line) => simplify(line, 0.08).map(([x, y]) => [round(x), round(y)]))
+    .filter((line) => line.length > 1)
+    .map((line) => line.flat());
+  const year = parseInt(String(detail.rfs).match(/\d{4}/)?.[0] || "0", 10);
+  return { id, name: detail.name, year, planned: Boolean(detail.is_planned), landings, paths };
+});
+
+const out = {
+  _comment: `Submarine cables with a Florida landing point, from TeleGeography's public Submarine Cable Map data (submarinecablemap.com, api/v3 cable and landing point GeoJSON), pulled ${pulled}. Routes are simplified. Land outlines are Natural Earth 1:50m land (public domain). Rebuilt by scripts/build-landing-station.mjs.`,
+  source: "https://www.submarinecablemap.com",
+  pulled,
+  cables,
+  land,
+};
+writeFileSync(new URL("../js/landing-station-data.json", import.meta.url), JSON.stringify(out) + "\n");
+const bytes = JSON.stringify(out).length;
+console.log(`${cables.length} cables, ${land.length} land rings, ${(bytes / 1024).toFixed(1)} KB`);

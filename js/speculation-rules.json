@@ -18,8 +18,7 @@
           { "not": { "href_matches": "/historybowl{/*}?" } },
           { "not": { "href_matches": "/12axes{/*}?" } },
           { "not": { "href_matches": "/aspen{/*}?" } },
-          { "not": { "href_matches": "/governments{/*}?" } },
-          { "not": { "href_matches": "/jellyfish-lab{/*}?" } }
+          { "not": { "href_matches": "/governments{/*}?" } }
         ]
       },
       "eagerness": "moderate"

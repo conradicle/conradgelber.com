@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.28.0",
+    "date": "2026-12-09",
+    "title": "Landing Station",
+    "bullets": [
+      "The homepage background is now Landing Station, a map drawn in characters of the real undersea internet cables that land in Florida, with a few amber packets traveling along them.",
+      "The jellyfish background and the jellyfish lab are retired, and the share preview image shows the new map."
+    ]
+  },
+  {
     "version": "1.27.0",
     "date": "2026-12-09",
     "title": "Snake",

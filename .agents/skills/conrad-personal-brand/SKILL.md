@@ -29,7 +29,7 @@ The website defaults to dark mode and supports a visitor-selectable light mode. 
 | `--rule` | `#526267` | `#c7cdd7` |
 | `--accent` | `#9bd2d6` | `#14675e` |
 
-Use CSS variables instead of scattered hard-coded colors. The page's HTML metadata separately uses browser `theme-color: #13233C`. The dark homepage hero customizes link and underline colors (`#eaf0f2` and `#8eaab1`), link hover (`#a9d7dc`), and secondary text (`#c3ced1`); do not treat those as global tokens. The atmospheric hero has a jellyfish canvas, hidden in light mode. Never replace this palette with the navy-and-gold identity of Miami-Dade Commission Watch.
+Use CSS variables instead of scattered hard-coded colors. The page's HTML metadata separately uses browser `theme-color: #13233C`. The dark homepage hero customizes link and underline colors (`#eaf0f2` and `#8eaab1`), link hover (`#a9d7dc`), and secondary text (`#c3ced1`); do not treat those as global tokens. The hero background is Landing Station, a character map of the submarine cables that land in Florida, drawn by `js/landing-station.js` in both themes. Never replace this palette with the navy-and-gold identity of Miami-Dade Commission Watch.
 
 ## Typography and fonts
 **Spectral** is the self-hosted serif typeface for headings, mastheads, and editorial accents, with normal weights 400, 500, 600; fallback Georgia, serif. **IBM Plex Sans** is the self-hosted body, navigation, and interface typeface, weights 400–500; fallback system-ui, -apple-system, Segoe UI, sans-serif.
