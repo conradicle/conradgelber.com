@@ -6,7 +6,7 @@ import { buildIndex, renderIndex, newestChangelogDate } from "../scripts/build-s
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 const NORMAL_PAGES = ["index.html", "404.html", "work/index.html", "built/index.html", "writing/index.html", "next/index.html", "off-the-clock/index.html", "games/index.html", "accessibility/index.html", "changelog/index.html"];
-const APP_PAGES = ["play/index.html", "flight-path/index.html", "borderline/index.html", "pool/index.html", "historybowl/index.html", "12axes/index.html", "aspen/index.html"];
+const APP_PAGES = ["play/index.html", "flight-path/index.html", "borderline/index.html", "pool/index.html", "historybowl/index.html", "12axes/index.html", "aspen/index.html", "tidewright/index.html"];
 const NO_SCRIPT_PAGES = ["connect/index.html", "login/index.html", "hub/index.html", "hub/tools/daily-tasks/index.html", "hurricanes/index.html", "observatory/index.html"];
 
 test("the committed search index is up to date", () => {
