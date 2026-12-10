@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tidewright &middot; Conrad Gelber</title>
-<meta name="description" content="Tidewright, a forge-crafting game in the works. So far: smelt the ore, pour the casting and hammer out its flaws.">
+<meta name="description" content="Tidewright, a forge-crafting game in the works. So far: smelt the ore, pour the casting, hammer out its flaws, grind the edge and rig the anchor.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://conradgelber.com/tidewright/">
 <meta name="theme-color" content="#12233F">
@@ -17,8 +17,8 @@
 <link rel="stylesheet" href="/style.css?v=16">
 <script src="/js/site.js?v=2" data-app></script>
 <link rel="stylesheet" href="/play/play.css?v=4">
-<link rel="stylesheet" href="/tidewright/tidewright.css?v=3">
-<script src="/tidewright/tidewright.js?v=3" defer></script>
+<link rel="stylesheet" href="/tidewright/tidewright.css?v=4">
+<script src="/tidewright/tidewright.js?v=4" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -32,11 +32,11 @@
   <main id="main" class="game tw">
     <div class="tw-head">
       <h1 class="game-title" id="title">Tidewright</h1>
-      <p class="tw-step" id="tw-step">Step 3 of 7 &middot; furnace, pour and hammer</p>
+      <p class="tw-step" id="tw-step">Step 4 of 7 &middot; furnace to rigging</p>
     </div>
 
     <div class="tw-stage">
-      <canvas id="tw-canvas" role="img" aria-label="A forge drawn in flat cartoon shading: a stone furnace and bellows, a crucible that tips over a sand mold, and an anvil."></canvas>
+      <canvas id="tw-canvas" role="img" aria-label="A forge drawn in flat cartoon shading: a stone furnace and bellows, a crucible that tips over a sand mold, an anvil, a grindstone, and a workbench where the anchor is rigged."></canvas>
       <p class="tw-fallback" id="tw-fallback" hidden>This page needs WebGL, which this browser has turned off or does not support.</p>
 
       <div class="tw-hud" id="tw-hud" hidden>
@@ -87,9 +87,35 @@
           <button type="button" class="tw-strike" id="tw-strike">Strike the nearest ring</button>
         </div>
 
+        <div class="tw-grind" id="tw-grind" hidden>
+          <button type="button" class="tw-strike" id="tw-grind-key">Arrow keys: along the edge, and lean</button>
+          <ol class="tw-cells" id="tw-cells" aria-hidden="true"></ol>
+        </div>
+
+        <div class="tw-rig" id="tw-rig" hidden>
+          <button type="button" class="tw-reheat tw-hand-over" id="tw-hand-over" hidden>
+            <svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#tw-i-check"></use></svg>Hand it over
+          </button>
+          <div class="tw-rig-row">
+            <span class="tw-rig-label">Order</span>
+            <div class="tw-pics" id="tw-order-pics" aria-hidden="true"></div>
+            <button type="button" class="tw-peek" id="tw-peek">
+              <svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#tw-i-eye"></use></svg><span id="tw-peek-cost"></span>
+            </button>
+          </div>
+          <div class="tw-clue-timer" aria-hidden="true"><div class="tw-clue-bar" id="tw-clue-bar"></div></div>
+          <p class="visually-hidden" id="tw-order-text" role="status"></p>
+          <div class="tw-rig-row">
+            <span class="tw-rig-label">Yours</span>
+            <div class="tw-pics" id="tw-yours" role="group" aria-label="Fittings on the anchor"></div>
+          </div>
+          <div class="tw-tiles" id="tw-tiles" role="group"></div>
+        </div>
+
         <section class="tw-card" id="tw-card" hidden aria-labelledby="tw-card-title">
           <h2 class="tw-card-title" id="tw-card-title"></h2>
           <p class="tw-card-line" id="tw-card-line"></p>
+          <div class="tw-card-extra" id="tw-card-extra" hidden></div>
           <ol class="tw-stamps" id="tw-stamps" aria-label="Quality passport"></ol>
           <div class="tw-card-actions">
             <button type="button" class="tw-btn" id="tw-next"></button>
@@ -104,7 +130,9 @@
       <p><strong>Smelt.</strong> Pick an ore, hold anywhere on the forge to pump the bellows, and let go while the heat mark sits inside the bracket.</p>
       <p><strong>Pour.</strong> Drag right or down to tip the crucible, and keep the stream in the cup while the mold rolls with the tide. Let go to stop.</p>
       <p><strong>Hammer.</strong> Tap each flaw as its ring closes on it. The metal cools as you work; a reheat costs time.</p>
-      <p>On a keyboard: hold Space to pump, use the arrow keys on the tilt slider, and press Space on the strike button.</p>
+      <p><strong>Grind.</strong> Press and drag sideways to rock the crown along the wheel. Drag up or down to change the lean until the sparks fly level.</p>
+      <p><strong>Rig.</strong> The order shows for a few seconds. Drag a grip, a rope, a float and a paint onto the anchor to match it. Another look costs time.</p>
+      <p>On a keyboard: hold Space to pump, use the arrow keys on the tilt slider, press Space on the strike button, use the arrow keys on the grind pad, and press Enter on a fitting.</p>
     </div>
 
     <div id="tw-look" hidden>
@@ -138,6 +166,24 @@
       <symbol id="tw-i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500" fill="none" stroke="currentColor" stroke-width="2.200"/><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M12 7.500V12l3 2"/></symbol>
       <symbol id="tw-i-pot" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M5 6h14l-2 13H7z"/></symbol>
       <symbol id="tw-i-mold" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M3 8h6v5h6V8h6v10H3z"/></symbol>
+      <symbol id="tw-i-wheel" viewBox="0 0 24 24"><circle cx="11" cy="13" r="7.500" fill="none" stroke="currentColor" stroke-width="2.200"/><circle cx="11" cy="13" r="1.800" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M17 5l4-1.500M18.500 8.500l3.500.500"/></symbol>
+      <symbol id="tw-i-anchor" viewBox="0 0 24 24"><circle cx="12" cy="4.800" r="2.200" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M12 7v13.500M8 10.500h8M4.500 14c0 4 3.300 6.500 7.500 6.500s7.500-2.500 7.500-6.500"/></symbol>
+      <symbol id="tw-i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" d="M12 19.500V5M5.500 11.500L12 5l6.500 6.500"/></symbol>
+      <symbol id="tw-i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" d="M12 4.500V19M5.500 12.500L12 19l6.500-6.500"/></symbol>
+      <symbol id="tw-i-level" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" d="M3.500 12H20M14 6l6 6-6 6"/></symbol>
+      <symbol id="tw-i-eye" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M2.500 12s3.500-6 9.500-6 9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.600" fill="currentColor"/></symbol>
+      <symbol id="tw-i-grip-cord" viewBox="0 0 24 24"><rect x="2.500" y="7.500" width="19" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="1.800" d="M6 16.500l3-9M10 16.500l3-9M14 16.500l3-9M18 16.500l2-6"/></symbol>
+      <symbol id="tw-i-grip-leather" viewBox="0 0 24 24"><rect x="2.500" y="7" width="19" height="10" rx="5" fill="currentColor"/><path fill="none" stroke="#12233F" stroke-width="1.800" stroke-dasharray="2 2.200" d="M6 12h12"/></symbol>
+      <symbol id="tw-i-grip-bands" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" d="M2.500 12h19"/><path fill="currentColor" d="M5 5.500h3.200v13H5zM10.400 5.500h3.200v13h-3.200zM15.800 5.500H19v13h-3.200z"/></symbol>
+      <symbol id="tw-i-rope-line" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" d="M3 6c7 0 2 12 9 12s2-12 9-12"/></symbol>
+      <symbol id="tw-i-rope-hawser" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" d="M4 7c6 0 2 10 8 10s2-10 8-10"/><path fill="none" stroke="#12233F" stroke-width="1.400" stroke-dasharray="1.200 3.200" d="M4 7c6 0 2 10 8 10s2-10 8-10"/></symbol>
+      <symbol id="tw-i-rope-chain" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.200"><rect x="1.500" y="8.500" width="9" height="7" rx="3.500"/><rect x="7.500" y="8.500" width="9" height="7" rx="3.500"/><rect x="13.500" y="8.500" width="9" height="7" rx="3.500"/></g></symbol>
+      <symbol id="tw-i-float-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/><path fill="none" stroke="#12233F" stroke-width="2.600" d="M4 12h16"/></symbol>
+      <symbol id="tw-i-float-cone" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.500l6.500 12.500v5h-13v-5z"/><path fill="none" stroke="#12233F" stroke-width="2.200" d="M5.500 15.500h13"/></symbol>
+      <symbol id="tw-i-float-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500" fill="none" stroke="currentColor" stroke-width="5"/></symbol>
+      <symbol id="tw-i-paint-one" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="20" rx="1" fill="none" stroke="currentColor" stroke-width="1.600"/><rect x="6.500" y="7.500" width="11" height="9" fill="#FF6B4A" stroke="#F6E7C8" stroke-width=".800"/></symbol>
+      <symbol id="tw-i-paint-two" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="20" rx="1" fill="none" stroke="currentColor" stroke-width="1.600"/><rect x="6.500" y="5.500" width="11" height="5" fill="#1F7A8C" stroke="#F6E7C8" stroke-width=".800"/><rect x="6.500" y="13.500" width="11" height="5" fill="#1F7A8C" stroke="#F6E7C8" stroke-width=".800"/></symbol>
+      <symbol id="tw-i-paint-three" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="20" rx="1" fill="none" stroke="currentColor" stroke-width="1.600"/><rect x="6.500" y="4" width="11" height="3.600" fill="#12233F" stroke="#F6E7C8" stroke-width="1.300"/><rect x="6.500" y="10.200" width="11" height="3.600" fill="#12233F" stroke="#F6E7C8" stroke-width="1.300"/><rect x="6.500" y="16.400" width="11" height="3.600" fill="#12233F" stroke="#F6E7C8" stroke-width="1.300"/></symbol>
       <symbol id="tw-i-press" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></symbol>
     </svg>
   </main>

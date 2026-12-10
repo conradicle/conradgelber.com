@@ -5,11 +5,14 @@ import { PALETTE, MOLTEN, OUTLINE, RENDER, LIGHTS, QUALITY, GLOW, HOT, moltenCol
 import {
   anchor, workbench, room, hammer, ropeCoil, buoy, ingots, bucket, barrel, lantern, weld, furnace, bellows, crucible, flame, oreLump,
   anchorBlank, mold, castingTable, pourPost, tipper, anvil, striker, flawMark, closingRing, MOLD, POUR_SPOT, FLAW_SPOTS, ANCHOR_FLAT,
+  anchorCrown, crownBand, grindstone, wheelStand, rigPart, slotMark, CROWN, WHEEL, RIG_AT,
 } from "../src/tidewright/parts.js";
 import {
   BLENDS, STATS, TIERS, SMELT, POUR, HAMMER, STRIKES, tierOf, newOrder, stepHeat, zoneOf, scorching, scoreSmelt,
   warmthOf, coolBy, heatTo, pourRate, pourReach, moldDrift, streamWobble, caught, newPour, stepPour, pourEnded, scorePour,
   flawCount, strikeWindow, judgeStrike, scoreHammer, clockText,
+  GRIND, RIG, RIG_SLOTS, grindSeconds, newEdge, trueLean, leanError, cutQuality, sparkTilt, sparkWord, cellAt, cellDone, stepGrind,
+  edgeGround, edgeDone, cellQuality, scoreGrind, newClue, rigComplete, scoreRig, clueText,
 } from "../src/tidewright/order.js";
 
 const triangles = (geometry) => geometry.attributes.position.count / 3;
@@ -283,4 +286,142 @@ test("iron on the anvil glows brighter the hotter it is, and is bare steel when 
   assert.ok(brightness(0.1) > 0, "cold iron still shows a dull ember");
   assert.ok(brightness(0.1) < brightness(0.5) && brightness(0.5) < brightness(1));
   assert.ok(HOT.dull > 0 && HOT.dull < 0.5);
+});
+
+const forged = (strength, blend = BLENDS[1]) => {
+  const order = newOrder(blend);
+  order.passport.strength = strength;
+  return order;
+};
+
+test("grinding: the true lean stays on the scale, and wanders more on a badly forged piece", () => {
+  for (const strength of [0, 0.5, 1]) {
+    for (let seed = 0; seed < 10; seed += 1) {
+      const edge = newEdge(forged(strength), () => seed / 10);
+      for (let i = 0; i <= 100; i += 1) {
+        const lean = trueLean(edge, i / 100);
+        assert.ok(lean > 0.2 && lean < 0.8, `${lean}`);
+      }
+    }
+  }
+  assert.ok(newEdge(forged(0.2)).wander > newEdge(forged(0.95)).wander);
+  assert.ok(grindSeconds(BLENDS[0]) > grindSeconds(BLENDS[1]) && grindSeconds(BLENDS[1]) > grindSeconds(BLENDS[2]));
+});
+
+test("grinding: sparks fly level on the true lean, high above it and low below it", () => {
+  assert.equal(sparkTilt(0), 0);
+  assert.equal(sparkWord(0.01), "level");
+  assert.equal(sparkWord(0.2), "high");
+  assert.equal(sparkWord(-0.2), "low");
+  assert.ok(sparkTilt(0.1) > 0 && sparkTilt(-0.1) < 0);
+  assert.equal(sparkTilt(5), 1);
+  assert.equal(sparkTilt(-5), -1);
+  assert.equal(cutQuality(0), 1);
+  assert.equal(cutQuality(GRIND.sweet), 1);
+  assert.ok(cutQuality(0.1) > 0 && cutQuality(0.1) < 1);
+  assert.equal(cutQuality(GRIND.tolerance), 0);
+  assert.equal(cutQuality(-0.5), 0);
+});
+
+test("grinding: a true hand makes a perfect edge, a wandering one a worse edge, and each cell is ground once", () => {
+  const run = (hold) => {
+    const edge = newEdge(forged(0.7), () => 0.3);
+    let seconds = 0;
+    // Sweep back and forth along the edge until it is all ground.
+    for (let step = 0; !edgeDone(edge) && step < 20000; step += 1) {
+      const sweep = (step * 0.004) % 2;
+      const along = sweep < 1 ? sweep : 2 - sweep;
+      stepGrind(edge, { along, lean: hold(edge, along), dt: 1 / 60 });
+      seconds += 1 / 60;
+    }
+    return { edge, seconds };
+  };
+  const steady = run((edge, along) => trueLean(edge, along));
+  assert.ok(edgeDone(steady.edge));
+  assert.ok(scoreGrind(steady.edge) > 0.99);
+  assert.equal(tierOf(scoreGrind(steady.edge)).id, "perfect");
+  assert.ok(steady.seconds > 6 && steady.seconds < 40, `${steady.seconds} s`);
+  const flat = run(() => 0.5);
+  const off = run((edge, along) => trueLean(edge, along) + 0.3);
+  assert.ok(scoreGrind(flat.edge) < scoreGrind(steady.edge));
+  assert.ok(scoreGrind(off.edge) <= 0.05 + 1e-9);
+
+  const edge = newEdge(forged(0.7), () => 0.3);
+  assert.equal(cellQuality(edge, 3), null);
+  const along = 3.5 / GRIND.cells;
+  assert.equal(cellAt(along), 3);
+  assert.equal(cellAt(1), GRIND.cells - 1);
+  for (let i = 0; i < 600; i += 1) stepGrind(edge, { along, lean: trueLean(edge, along), dt: 1 / 60 });
+  assert.ok(cellDone(edge, 3));
+  assert.ok(Math.abs(edge.good[3] - 1) < 1e-6, "a done cell takes no more grinding");
+  assert.ok(Math.abs(edgeGround(edge) - 1 / GRIND.cells) < 1e-6);
+  assert.equal(stepGrind(edge, { along, lean: 0, dt: 1 }).off, 0);
+});
+
+test("rigging: the order names one fitting for each slot, and Fit is the share that match", () => {
+  for (let i = 0; i < 30; i += 1) {
+    const clue = newClue();
+    for (const slot of RIG_SLOTS) assert.ok(slot.options.some((option) => option.id === clue[slot.id]));
+  }
+  assert.deepEqual(newClue(() => 0), { grip: "cord", rope: "line", float: "ball", paint: "one" });
+  assert.deepEqual(newClue(() => 0.9999), { grip: "bands", rope: "chain", float: "ring", paint: "three" });
+  const clue = { grip: "cord", rope: "chain", float: "ring", paint: "two" };
+  assert.equal(rigComplete({ grip: "cord", rope: "chain" }), false);
+  assert.equal(rigComplete(clue), true);
+  assert.deepEqual(scoreRig(clue, clue), { matches: 4, quality: 1 });
+  assert.equal(tierOf(scoreRig(clue, { ...clue, paint: "one" }).quality).id, "fine");
+  assert.equal(tierOf(scoreRig(clue, { ...clue, paint: "one", float: "ball" }).quality).id, "fair");
+  assert.equal(scoreRig(clue, { grip: "leather", rope: "line", float: "ball", paint: "one" }).matches, 0);
+  assert.ok(scoreRig(clue, {}).quality > 0);
+  assert.equal(clueText(clue), "Grip: Cord wrap. Rope: Chain. Float: Ring. Paint: Two bands.");
+  assert.ok(RIG.peekCost > 0 && RIG.clueSeconds > RIG.peekSeconds);
+  // Every option in a slot has its own id and name, so no two look alike in words.
+  for (const slot of RIG_SLOTS) assert.equal(new Set(slot.options.map((option) => option.label)).size, 3);
+});
+
+test("grinding: a length left a sliver short is finished by the stroke, never stranded", () => {
+  const edge = newEdge(forged(0.7), () => 0.3);
+  const along = 0.5;
+  // Stop and start on one cell in strokes of any length.
+  for (let step = 0; step < 400 && !cellDone(edge, cellAt(along)); step += 1) {
+    stepGrind(edge, { along, lean: trueLean(edge, along), dt: 0.001 + (step % 7) * 0.003 });
+    const ground = edge.good[cellAt(along)] + edge.bad[cellAt(along)];
+    assert.ok(ground <= 1 - GRIND.sliver + 1e-9 || cellDone(edge, cellAt(along)), `${ground}`);
+  }
+  assert.ok(cellDone(edge, cellAt(along)));
+});
+
+test("the wheel and the rigging bench stay inside the triangle budget", () => {
+  const count = (geometry) => (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
+  // The piece draws twice (body and outline hull) and again into the shadow map.
+  const wheel = count(weld(wheelStand())) + count(grindstone()) * 2 + count(anchorCrown()) * 3 + count(crownBand(GRIND.cells));
+  assert.ok(wheel < 12000, `${wheel} triangles at the wheel`);
+  // The heaviest fitting of each slot, all on at once.
+  let fittings = 0;
+  for (const slot of RIG_SLOTS) fittings += Math.max(...slot.options.map((option) => count(rigPart(slot.id, option.id))));
+  const bench = count(anchor({ bands: false })) * 3 + fittings * 2 + count(slotMark());
+  assert.ok(bench < 18000, `${bench} triangles on the bench`);
+});
+
+test("every fitting in the rules has a model, and sits where its slot is marked", () => {
+  for (const slot of RIG_SLOTS) {
+    assert.equal(RIG_AT.spots[slot.id].length, 3, slot.id);
+    for (const option of slot.options) {
+      const geometry = rigPart(slot.id, option.id);
+      geometry.computeBoundingBox();
+      const size = geometry.boundingBox.getSize(new THREE.Vector3());
+      assert.ok(size.length() > 0.1 && size.length() < 4, `${slot.id} ${option.id}`);
+      assert.ok(geometry.attributes.color, `${slot.id} ${option.id} carries its color`);
+    }
+  }
+  // A plain anchor leaves the stock bare for a grip.
+  assert.ok(anchor({ bands: false }).attributes.position.count < anchor().attributes.position.count);
+});
+
+test("the crown band has one strip to color for each length of the edge, on the arc the wheel grinds", () => {
+  const band = crownBand(GRIND.cells);
+  assert.equal(band.attributes.position.count, GRIND.cells * 6);
+  assert.equal(band.attributes.color.count, GRIND.cells * 6);
+  assert.ok(CROWN.to > CROWN.from && CROWN.radius > 0);
+  assert.ok(WHEEL.x > 5.5 && WHEEL.x < 8.5, "the wheel stands inside the widened room");
 });

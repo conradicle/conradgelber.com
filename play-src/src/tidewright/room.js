@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { MATERIALS, SHADE, MOLTEN, addLights, LIGHTS } from './look.js';
 import {
   paint, weld, place, workbench, room, hammer, ropeCoil, buoy, ingots, bucket, barrel, lantern, furnace, bellows,
-  castingTable, pourPost, anvil, BENCH_TOP, FURNACE, BELLOWS, POUR_SPOT, ANVIL,
+  castingTable, pourPost, anvil, wheelStand, BENCH_TOP, FURNACE, BELLOWS, POUR_SPOT, ANVIL, WHEEL,
 } from './parts.js';
 
 // `bare` leaves out the fixtures added since the look test, so that page
@@ -43,16 +43,20 @@ export function buildRoom(stage, glow, { bare = false } = {}) {
     paint(new THREE.BoxGeometry(1.0, 0.1, 0.4).translate(0, BENCH_TOP + 0.05, 0), SHADE.woodDark),
     ...hammer({ x: -1.0, y: BENCH_TOP, z: 0.3, ry: 0.5 }),
     ...ingots({ x: -1.2, y: BENCH_TOP, z: -0.3, ry: -0.3 }),
-    ...ropeCoil({ x: 1.12, y: BENCH_TOP, z: 0.22 }),
-    ...buoy({ x: 1.22, y: BENCH_TOP, z: -0.32 }),
     ...bucket({ x: 0.55, y: 0, z: 0.05 }),
     ...barrel({ x: 2.75, y: 0, z: -0.75 }),
     ...lamp.lit,
     ...hearth.lit,
     ...blower.fixed,
   ];
-  if (!bare) {
+  if (bare) {
+    lit.push(...ropeCoil({ x: 1.12, y: BENCH_TOP, z: 0.22 }), ...buoy({ x: 1.22, y: BENCH_TOP, z: -0.32 }));
+  } else {
+    // In the game the right of the bench is kept clear for rigging, and its
+    // rope and float wait at the back.
     lit.push(
+      ...ropeCoil({ x: -0.55, y: BENCH_TOP, z: -0.42 }),
+      ...place(wheelStand(), { x: WHEEL.x, z: WHEEL.z }),
       ...place(castingTable(2.3), { x: POUR_SPOT.moldX, z: POUR_SPOT.z }),
       ...place(pourPost(), { x: POUR_SPOT.x, z: POUR_SPOT.z }),
       ...place(anvil(), { x: ANVIL.x, z: ANVIL.z }),

@@ -136,16 +136,15 @@ function anchorBody() {
 
 // Admiralty-pattern anchor, crown at the origin, about 2.2 tall. Returned as
 // one geometry because it is a hero object and moves on its own.
-export function anchor() {
+export function anchor({ bands = true } = {}) {
   const body = anchorBody();
 
   const parts = [paint(body, PALETTE.steel)];
 
-  // The stock crosses the shank at right angles to the arms.
+  // The stock crosses the shank at right angles to the arms. Its iron bands
+  // are a fitting, so an anchor waiting to be rigged goes without them.
   parts.push(at(cyl(0.07, 0.07, 1.5, 6, SHADE.wood).rotateX(Math.PI / 2), 0, 0.78, 0));
-  for (const z of [-0.6, -0.2, 0.2, 0.6]) {
-    parts.push(at(cyl(0.088, 0.088, 0.07, 6, PALETTE.iron).rotateX(Math.PI / 2), 0, 0.78, z));
-  }
+  if (bands) parts.push(...stockBands(0.78));
   for (const z of [-0.78, 0.78]) parts.push(at(ball(0.11, PALETTE.iron), 0, 0.78, z));
 
   // The ring hangs through the eye, edge-on to the arms.
@@ -154,6 +153,10 @@ export function anchor() {
   const geometry = weld(parts);
   geometry.translate(0, 0.75, 0);
   return geometry;
+}
+
+function stockBands(y) {
+  return [-0.6, -0.2, 0.2, 0.6].map((z) => at(cyl(0.088, 0.088, 0.07, 6, PALETTE.iron).rotateX(Math.PI / 2), 0, y, z));
 }
 
 // Bench top sits at y = 1.03.
@@ -253,12 +256,13 @@ export function lantern(where) {
 export function room() {
   const lit = [];
   const flat = [];
-  // The room runs from x = -10.5 to 7.7. The furnace stands at its left end.
-  const width = 18.6, mid = -1.24;
+  // The room runs from x = -10.5 to 9.5. The furnace stands at its left end
+  // and the grinding wheel at its right.
+  const width = 20, mid = -0.5;
   for (let i = 0; i < 11; i += 1) {
     lit.push(at(box(width, 0.1, 0.78, i % 2 ? SHADE.floorA : SHADE.floorB), mid, -0.05, -1.3 + i * 0.8));
   }
-  for (let i = 0; i < 29; i += 1) {
+  for (let i = 0; i < 32; i += 1) {
     lit.push(at(box(0.6, 8, 0.1, i % 2 ? SHADE.wallA : SHADE.wallB), -9.92 + i * 0.62, 4, -1.7));
   }
   lit.push(at(box(width, 0.2, 0.2, SHADE.beam), mid, 3.72, -1.55));
@@ -593,4 +597,194 @@ export function closingRing() {
     paint(new THREE.RingGeometry(inner, outer, 24), 0xffffff),
     paint(new THREE.RingGeometry(outer, outer + 0.016, 24), PALETTE.navy),
   ]).rotateX(-Math.PI / 2);
+}
+
+// The crown's outer edge, the one that gets ground: an arc of a circle. In
+// the upright outline its centre is `center` up the shank. `radius` is to
+// the widest part of the bevel, `face` to the edge of the flat front.
+export const CROWN = { center: 0.15, radius: 0.93, face: 0.9, from: 200 * DEG, to: 340 * DEG, front: 0.135 };
+
+// The forged anchor standing upright, with its origin at the centre of the
+// crown's arc, so turning it rocks the crown along the wheel. A hero object.
+export function anchorCrown() {
+  return paint(anchorBody(), PALETTE.steel).translate(0, -CROWN.center, 0);
+}
+
+// The band along the crown that shows the grind: `cells` quads on the front
+// face, each with its own color, to be set as that cell is ground.
+export function crownBand(cells) {
+  const inner = CROWN.face - 0.13;
+  const outer = CROWN.face + 0.012;
+  const positions = [];
+  for (let i = 0; i < cells; i += 1) {
+    const a = CROWN.from + ((CROWN.to - CROWN.from) * i) / cells;
+    const b = CROWN.from + ((CROWN.to - CROWN.from) * (i + 1)) / cells;
+    const z = CROWN.front + 0.004;
+    const corner = (angle, r) => [Math.cos(angle) * r, Math.sin(angle) * r, z];
+    positions.push(...corner(a, inner), ...corner(a, outer), ...corner(b, outer), ...corner(a, inner), ...corner(b, outer), ...corner(b, inner));
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(positions.length).fill(1), 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// The grindstone and where it stands. `x`, `z` and `axle` place the middle
+// of the wheel; it turns about z, face-on to the room.
+export const WHEEL = { x: 6.55, z: 0.15, axle: 1.02, r: 0.5, thick: 0.18 };
+
+// The stone itself, built around its own centre so it can spin.
+export function grindstone() {
+  const { r, thick } = WHEEL;
+  const flat = (geometry) => geometry.rotateX(Math.PI / 2);
+  const parts = [
+    flat(cyl(r, r, thick, 22, SHADE.stone)),
+    // A paler face, and chips in it that show the stone turning.
+    at(flat(cyl(r - 0.05, r - 0.05, 0.012, 22, 0x8591a6)), 0, 0, thick / 2 + 0.002),
+    at(flat(cyl(0.11, 0.11, thick + 0.08, 8, PALETTE.iron)), 0, 0, 0),
+    at(box(0.07, 0.07, thick + 0.34, SHADE.soot), 0, 0, 0),
+  ];
+  for (let i = 0; i < 5; i += 1) {
+    const turn = (i / 5) * Math.PI * 2 + 0.4;
+    const chip = box(0.05 + (i % 2) * 0.03, 0.11, 0.012, SHADE.stoneDark).rotateZ(turn + 0.5);
+    parts.push(at(chip, Math.cos(turn) * (0.24 + (i % 3) * 0.06), Math.sin(turn) * (0.24 + (i % 3) * 0.06), thick / 2 + 0.012));
+  }
+  return weld(parts);
+}
+
+// The trestle the stone turns in, with its water trough and treadle. Built
+// around the floor under the middle of the wheel.
+export function wheelStand() {
+  const { axle, r, thick } = WHEEL;
+  const parts = [];
+  const lean = Math.atan2(0.5, axle);
+  const length = Math.hypot(0.5, axle) + 0.06;
+  for (const z of [-thick / 2 - 0.13, thick / 2 + 0.13]) {
+    for (const side of [-1, 1]) {
+      parts.push(at(box(0.085, length, 0.07, SHADE.woodDark).rotateZ(side * lean), side * -0.25, axle / 2, z));
+    }
+    parts.push(at(box(0.8, 0.07, 0.06, SHADE.woodDark), 0, 0.3, z));
+    parts.push(at(box(0.2, 0.13, 0.11, PALETTE.iron), 0, axle, z));
+  }
+  // The trough the stone runs through, with water in it.
+  parts.push(at(box(1.16, 0.06, 0.46, SHADE.wood), 0, axle - r - 0.1, 0));
+  for (const z of [-0.23, 0.23]) parts.push(at(box(1.16, 0.2, 0.04, SHADE.wood), 0, axle - r, z));
+  for (const x of [-0.58, 0.58]) parts.push(at(box(0.04, 0.2, 0.5, SHADE.wood), x, axle - r, 0));
+  parts.push(at(box(1.1, 0.02, 0.42, PALETTE.teal), 0, axle - r + 0.02, 0));
+  // The treadle that turns it.
+  parts.push(at(box(0.5, 0.04, 0.22, SHADE.wood).rotateZ(-0.16), -0.2, 0.1, thick / 2 + 0.42));
+  parts.push(at(cyl(0.018, 0.018, axle - 0.12, 5, PALETTE.iron), -0.4, axle / 2 + 0.06, thick / 2 + 0.3));
+  return parts;
+}
+
+// The fittings an anchor is rigged with. Grips and paint are built in the
+// anchor's own space (crown at the origin, as `anchor()`), so they turn with
+// it. Rope and float are built in the bench's: the rope hangs from the ring
+// to `RIG_AT.eye`, where every float has its top.
+export const RIG_AT = {
+  stock: 1.53,
+  ring: [0, 1.8, 0.06],
+  eye: [1.08, 0.3, 0.34],
+  bench: -0.125,
+  // Where each slot is marked, for dropping a fitting on it.
+  spots: { grip: [0, 1.53, 0.5], rope: [0, 1.98, 0], float: [1.08, 0.1, 0.34], paint: [0, 0.95, 0.16] },
+};
+
+const PAINT = {
+  one: { hex: PALETTE.coral, bands: [[0.9, 0.36]] },
+  two: { hex: PALETTE.teal, bands: [[0.72, 0.17], [1.08, 0.17]] },
+  three: { hex: PALETTE.navy, bands: [[0.62, 0.11], [0.9, 0.11], [1.18, 0.11]] },
+};
+
+function ropeCurve() {
+  const [ex, ey, ez] = RIG_AT.eye;
+  return new THREE.CatmullRomCurve3([
+    new THREE.Vector3(...RIG_AT.ring), new THREE.Vector3(0.2, 1.42, 0.2), new THREE.Vector3(0.55, 0.78, 0.33),
+    new THREE.Vector3(0.9, 0.42, 0.36), new THREE.Vector3(ex, ey, ez),
+  ]);
+}
+
+export function rigPart(slot, option) {
+  const y = RIG_AT.stock;
+  const along = (geometry) => geometry.rotateX(Math.PI / 2);
+  const [ex, ey, ez] = RIG_AT.eye;
+  const floor = RIG_AT.bench;
+  const eye = () => at(ring(0.035, 0.012, PALETTE.iron, 4, 8), ex, ey - 0.02, ez);
+  if (slot === 'grip') {
+    // Cord whipped round the stock, a leather sleeve, or iron bands.
+    if (option === 'cord') {
+      const parts = [];
+      for (const side of [-1, 1]) for (let i = 0; i < 6; i += 1) parts.push(at(ring(0.076, 0.026, SHADE.rope, 5, 10), 0, y, side * (0.2 + i * 0.05)));
+      return weld(parts);
+    }
+    if (option === 'leather') {
+      const parts = [];
+      for (const side of [-1, 1]) {
+        parts.push(at(along(cyl(0.097, 0.097, 0.36, 8, SHADE.leatherDark)), 0, y, side * 0.38));
+        for (const end of [0.19, 0.57]) parts.push(at(along(cyl(0.107, 0.107, 0.035, 8, SHADE.soot)), 0, y, side * end));
+      }
+      return weld(parts);
+    }
+    return weld(stockBands(y));
+  }
+  if (slot === 'paint') {
+    const { hex, bands } = PAINT[option];
+    return weld(bands.map(([height, tall]) => at(box(0.235, tall, 0.3, hex), 0, height, 0)));
+  }
+  if (slot === 'rope') {
+    const curve = ropeCurve();
+    if (option === 'line') return paint(new THREE.TubeGeometry(curve, 22, 0.02, 5), SHADE.rope);
+    if (option === 'hawser') {
+      // A thick rope, whipped dark at both ends and the middle.
+      const parts = [paint(new THREE.TubeGeometry(curve, 22, 0.05, 6), SHADE.woodDark)];
+      for (const t of [0.04, 0.5, 0.96]) {
+        const point = curve.getPointAt(t);
+        parts.push(at(ball(0.068, SHADE.soot), point.x, point.y, point.z));
+      }
+      return weld(parts);
+    }
+    // Chain: links along the same line, each turned a quarter from the last.
+    const parts = [];
+    const links = 17;
+    const turn = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 0, 1);
+    for (let i = 0; i < links; i += 1) {
+      const t = (i + 0.5) / links;
+      const link = paint(new THREE.TorusGeometry(0.05, 0.017, 4, 8).scale(1, 0.72, 1), PALETTE.iron);
+      if (i % 2) link.rotateX(Math.PI / 2);
+      // Lay the link's long side along the line.
+      link.rotateY(Math.PI / 2);
+      turn.setFromUnitVectors(up, curve.getTangentAt(t));
+      link.applyQuaternion(turn);
+      const point = curve.getPointAt(t);
+      parts.push(at(link, point.x, point.y, point.z));
+    }
+    return weld(parts);
+  }
+  // Floats. Each stands on the bench with its top at the rope's end.
+  if (option === 'ball') {
+    const r = (ey - 0.04 - floor) / 2;
+    return weld([at(ball(r, PALETTE.coral), ex, floor + r, ez), at(cyl(r * 1.02, r * 1.02, 0.07, 10, PALETTE.sand), ex, floor + r, ez), eye()]);
+  }
+  if (option === 'cone') {
+    const tall = ey - 0.04 - floor;
+    return weld([
+      at(lathe([[0, 0], [0.2, 0], [0.2, tall * 0.34], [0.03, tall], [0, tall]], 9, PALETTE.coral), ex, floor, ez),
+      at(cyl(0.204, 0.204, 0.06, 9, PALETTE.sand), ex, floor + tall * 0.2, ez),
+      eye(),
+    ]);
+  }
+  const r = (ey - 0.03 - floor) / 2 - 0.06;
+  const parts = [at(ring(r, 0.06, PALETTE.coral, 6, 16), ex, floor + r + 0.06, ez), eye()];
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    parts.push(at(box(0.07, 0.15, 0.15, PALETTE.sand).rotateZ(a + Math.PI / 2), ex + Math.cos(a) * r, floor + r + 0.06 + Math.sin(a) * r, ez));
+  }
+  return weld(parts);
+}
+
+// The mark that shows where a fitting goes. Stands upright, facing +z.
+export function slotMark() {
+  return closingRing().rotateX(Math.PI / 2);
 }

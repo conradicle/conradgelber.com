@@ -2,7 +2,7 @@
 // the passport card, and each station's own widgets. Plain DOM over the
 // canvas. Quality is always a blue-to-orange color and an icon together.
 
-import { BLENDS, STATS, TIERS, SMELT, STRIKES, tierOf } from './order.js';
+import { BLENDS, STATS, TIERS, SMELT, STRIKES, GRIND, RIG_SLOTS, tierOf, clueText } from './order.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -11,6 +11,8 @@ const STATIONS = {
   smelt: { name: 'Smelt', icon: 'flame' },
   pour: { name: 'Pour', icon: 'drop' },
   hammer: { name: 'Hammer', icon: 'hammer' },
+  grind: { name: 'Grind', icon: 'wheel' },
+  rig: { name: 'Rig', icon: 'anchor' },
 };
 
 function icon(name, extra = '') {
@@ -65,6 +67,15 @@ function holdable(button, press, release) {
   button.addEventListener('contextmenu', (event) => event.preventDefault());
 }
 
+// A picture of one fitting, as it is drawn in the order and on its tile.
+function picture(slotId, optionId, extra = '') {
+  const frame = el('span', `tw-pic ${extra}`.trim());
+  if (optionId) frame.append(icon(`${slotId}-${optionId}`));
+  return frame;
+}
+
+const optionOf = (slotId, optionId) => RIG_SLOTS.find((slot) => slot.id === slotId).options.find((option) => option.id === optionId);
+
 export function createHud() {
   const root = $('tw-hud');
   const prompt = $('tw-prompt');
@@ -86,7 +97,23 @@ export function createHud() {
   const strike = $('tw-strike');
   const card = $('tw-card');
   const next = $('tw-next');
-  const on = { pick: null, press: null, release: null, tilt: null, reheat: null, strike: null, next: null };
+  const grind = $('tw-grind');
+  const cells = $('tw-cells');
+  const grindKey = $('tw-grind-key');
+  const rig = $('tw-rig');
+  const orderRow = $('tw-order-pics');
+  const yours = $('tw-yours');
+  const tiles = $('tw-tiles');
+  const peek = $('tw-peek');
+  const handOver = $('tw-hand-over');
+  const cardExtra = $('tw-card-extra');
+  const on = {
+    pick: null, press: null, release: null, tilt: null, reheat: null, strike: null, next: null, nudge: null, hold: null, rig: null,
+  };
+  let cellState = [];
+  let cellLit = -1;
+  let rigClue = null;
+  let rigSlot = '';
   let trackHeight = 0;
   let zone = '';
   let slips = 0;
@@ -113,13 +140,79 @@ export function createHud() {
     tilt.addEventListener(type, () => { tilt.value = '0'; if (on.tilt) on.tilt(0); });
   }
 
+  // The grind pad, for keyboards: arrows rock and lean, and the piece is on
+  // the stone while the pad is held or has just been nudged.
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  grindKey.addEventListener('keydown', (event) => {
+    const arrow = ARROWS[event.key];
+    if (!arrow) return;
+    event.preventDefault();
+    if (on.hold) on.hold(true);
+    if (on.nudge) on.nudge(arrow[0], arrow[1]);
+  });
+  grindKey.addEventListener('blur', () => on.hold && on.hold(false));
+  grindKey.addEventListener('click', () => on.hold && on.hold(true));
+
+  peek.addEventListener('click', () => on.rig && on.rig.peek());
+  handOver.addEventListener('click', () => on.rig && on.rig.done());
+
+  // A tile is dragged up onto the anchor. Its picture rides just above the
+  // finger so it can be seen, and that is the point it is dropped at.
+  const LIFT = 38;
+  function draggable(tile, slotId, optionId) {
+    let drag = null;
+    const place = (event) => {
+      const box = root.getBoundingClientRect();
+      drag.ghost.style.transform = `translate(${event.clientX - box.left}px, ${event.clientY - box.top - LIFT}px)`;
+    };
+    tile.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || drag) return;
+      tile.setPointerCapture(event.pointerId);
+      const ghost = picture(slotId, optionId, 'tw-ghost');
+      root.append(ghost);
+      drag = { id: event.pointerId, ghost, x: event.clientX, y: event.clientY, moved: false };
+      place(event);
+    });
+    tile.addEventListener('pointermove', (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 8) drag.moved = true;
+      place(event);
+    });
+    const end = (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const { ghost, moved } = drag;
+      drag = null;
+      ghost.remove();
+      if (event.type !== 'pointerup' || !on.rig) return;
+      if (moved) on.rig.drop(slotId, optionId, event.clientX, event.clientY - LIFT);
+      else prompt.textContent = 'Drag it up onto the anchor.';
+    };
+    for (const type of ['pointerup', 'pointercancel']) tile.addEventListener(type, end);
+    // From the keyboard, Enter or Space fits it straight away.
+    tile.addEventListener('click', (event) => { if (event.detail === 0 && on.rig) on.rig.fit(slotId, optionId); });
+    tile.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+
+  function showTiles(slotId, chosen) {
+    const slot = RIG_SLOTS.find((candidate) => candidate.id === slotId);
+    tiles.replaceChildren();
+    tiles.setAttribute('aria-label', `${slot.label} fittings`);
+    for (const option of slot.options) {
+      const tile = el('button', option.id === chosen ? 'tw-tile tw-tile-on' : 'tw-tile');
+      tile.type = 'button';
+      tile.append(picture(slot.id, option.id), el('span', 'tw-tile-name', option.label));
+      draggable(tile, slot.id, option.id);
+      tiles.append(tile);
+    }
+  }
+
   const measure = () => { trackHeight = track.clientHeight; };
   window.addEventListener('resize', measure);
   const setHeat = (fraction) => {
     heatMark.style.transform = `translateY(${-Math.max(0, Math.min(1, fraction)) * trackHeight}px)`;
   };
 
-  const widgets = [chip, pips, gauge, blends, pump, levels, tiltWrap, anvil, card];
+  const widgets = [chip, pips, gauge, blends, pump, levels, tiltWrap, anvil, grind, rig, card];
   root.hidden = false;
 
   return {
@@ -127,7 +220,8 @@ export function createHud() {
       $('tw-station-name').textContent = STATIONS[id].name;
       $('tw-station-icon').setAttribute('href', `#tw-i-${STATIONS[id].icon}`);
       for (const widget of widgets) widget.hidden = true;
-      gauge.classList.remove('tw-in-band', 'tw-gauge-exact');
+      gauge.classList.remove('tw-in-band', 'tw-gauge-exact', 'tw-gauge-lean');
+      grindKey.hidden = false;
       zone = '';
     },
     say(text) { prompt.textContent = text; },
@@ -242,9 +336,120 @@ export function createHud() {
     clock(text) { $('tw-clock-text').textContent = text; },
     hideHammer() { anvil.hidden = true; },
 
+    // Grind. One bar for each length of the edge: it fills as that length
+    // is ground and takes its color from how true the cut has been.
+    showGrind(count, { onNudge, onHold }) {
+      on.nudge = onNudge;
+      on.hold = onHold;
+      grind.hidden = false;
+      cells.replaceChildren();
+      cellState = [];
+      cellLit = -1;
+      for (let i = 0; i < count; i += 1) {
+        const item = el('li', 'tw-cell');
+        item.append(el('span', 'tw-cell-bar'));
+        cells.append(item);
+        cellState.push('');
+      }
+    },
+    cell(index, ground, quality) {
+      const item = cells.children[index];
+      if (!item) return;
+      const fill = Math.round(Math.min(1, ground) * 20) / 20;
+      const state = `${fill}:${tierOf(quality ?? 0).id}`;
+      if (state === cellState[index]) return;
+      cellState[index] = state;
+      item.firstChild.className = `tw-cell-bar tw-q-${tierOf(quality ?? 0).id}`;
+      item.firstChild.style.transform = `scaleY(${fill})`;
+    },
+    cellOn(index) {
+      if (cells.children[cellLit]) cells.children[cellLit].classList.remove('tw-cell-on');
+      cellLit = index;
+      if (cells.children[index]) cells.children[index].classList.add('tw-cell-on');
+    },
+    hideGrind() { grindKey.hidden = true; },
+    // The guide upgrade: the true lean as a bracket, and yours as the mark.
+    showLean() {
+      gauge.hidden = false;
+      bandMark.hidden = false;
+      sweet.hidden = true;
+      coldZone.hidden = true;
+      gauge.classList.add('tw-gauge-exact', 'tw-gauge-lean');
+      measure();
+    },
+    lean(want, have) {
+      const half = GRIND.sweet + 0.015;
+      bandMark.style.bottom = `${(want - half) * 100}%`;
+      bandMark.style.height = `${half * 200}%`;
+      setHeat(have);
+      gauge.classList.toggle('tw-in-band', Math.abs(want - have) <= half);
+    },
+
+    // Rig. The order row is the captain's picture; the row under it is what
+    // has been fitted so far, and doubles as the tabs that pick a slot.
+    showRig({ clue, pinned, peekCost, on: handlers }) {
+      on.rig = handlers;
+      rigClue = clue;
+      rig.hidden = false;
+      peek.hidden = pinned;
+      $('tw-peek-cost').textContent = `+${peekCost} s`;
+      peek.setAttribute('aria-label', `Look at the order again. Adds ${peekCost} seconds to the clock.`);
+      yours.replaceChildren();
+      for (const slot of RIG_SLOTS) {
+        const tab = el('button', 'tw-slot');
+        tab.type = 'button';
+        tab.dataset.slot = slot.id;
+        tab.append(picture(slot.id, ''), el('span', 'tw-slot-name', slot.label));
+        tab.addEventListener('click', () => on.rig && on.rig.slot(slot.id));
+        yours.append(tab);
+      }
+    },
+    // Face up or face down.
+    clue(show) {
+      orderRow.replaceChildren();
+      for (const slot of RIG_SLOTS) orderRow.append(picture(slot.id, show ? rigClue[slot.id] : '', show ? '' : 'tw-pic-down'));
+      $('tw-order-text').textContent = show ? clueText(rigClue) : 'The order is put away.';
+      $('tw-clue-bar').style.transform = `scaleX(${show ? 1 : 0})`;
+      peek.disabled = show;
+    },
+    clueLeft(fraction) { $('tw-clue-bar').style.transform = `scaleX(${fraction})`; },
+    slot(slotId, chosen) {
+      rigSlot = slotId;
+      for (const tab of yours.children) tab.setAttribute('aria-pressed', String(tab.dataset.slot === slotId));
+      showTiles(slotId, chosen);
+    },
+    fitted(slotId, optionId) {
+      for (const tab of yours.children) {
+        if (tab.dataset.slot !== slotId) continue;
+        tab.firstChild.replaceWith(picture(slotId, optionId));
+        tab.setAttribute('aria-label', `${RIG_SLOTS.find((slot) => slot.id === slotId).label}: ${optionOf(slotId, optionId).label}`);
+      }
+      if (slotId === rigSlot) showTiles(slotId, optionId);
+    },
+    ready(yes) {
+      handOver.hidden = !yes;
+    },
+    hideRig() { rig.hidden = true; },
+    // For the card: the order again, each fitting marked as matched or not.
+    rigResult(clue, fitted) {
+      const list = el('ul', 'tw-result');
+      for (const slot of RIG_SLOTS) {
+        const hit = fitted[slot.id] === clue[slot.id];
+        const item = el('li', 'tw-result-item');
+        const badge = el('span', `tw-result-badge ${hit ? 'tw-q-perfect' : 'tw-q-rough'}`);
+        badge.append(icon(hit ? 'check' : 'wave'));
+        item.append(picture(slot.id, clue[slot.id]), badge, el('span', 'visually-hidden', `${optionOf(slot.id, clue[slot.id]).label}: ${hit ? 'matched' : 'not matched'}.`));
+        list.append(item);
+      }
+      return list;
+    },
+
     // The passport card, shown as each station finishes.
-    showCard({ order, title, line, button, note = '', onNext }) {
+    showCard({ order, title, line, detail = null, button, note = '', onNext }) {
       for (const widget of widgets) if (widget !== pips) widget.hidden = true;
+      cardExtra.replaceChildren();
+      cardExtra.hidden = !detail;
+      if (detail) cardExtra.append(detail);
       on.next = onNext;
       $('tw-card-title').textContent = title;
       $('tw-card-line').textContent = line;
