@@ -10,6 +10,10 @@
 //                           for every cable those landing points list
 //   ne_50m_land.geojson     Natural Earth 1:50m land (public domain), from
 //                           https://github.com/nvkelso/natural-earth-vector
+//   bathy_<L>.geojson       Natural Earth 1:10m bathymetry (public domain), same
+//                           repository, geojson/ne_10m_bathymetry_<L>.geojson, saved
+//                           as bathy_K_200, bathy_J_1000, bathy_I_2000, bathy_H_3000,
+//                           bathy_G_4000, bathy_F_5000 and bathy_E_6000
 //
 //   node scripts/build-landing-station.mjs /path/to/downloads 2026-12-09
 
@@ -27,6 +31,21 @@ const read = (name) => JSON.parse(readFileSync(join(dir, name), "utf8"));
 // page draws, so a cable leaving the screen still leaves in the right direction.
 const BOX = { west: -170, east: 15, south: -45, north: 62 };
 const round = (n) => Math.round(n * 100) / 100;
+
+// Every line and ring is stored as whole hundredths of a degree, each point as
+// its step from the one before: [lon, lat, dLon, dLat, ...]. It is a third of
+// the size of plain decimals; unpack() in js/landing-station.js reverses it.
+function pack(points) {
+  const out = [];
+  let px = 0, py = 0;
+  for (const [lon, lat] of points) {
+    const x = Math.round(lon * 100), y = Math.round(lat * 100);
+    if (out.length && x === px && y === py) continue;
+    out.push(x - px, y - py);
+    px = x; py = y;
+  }
+  return out;
+}
 
 /* ----------------------------------------------------------- simplifying */
 
@@ -89,20 +108,42 @@ function area(ring) {
   return Math.abs(s / 2);
 }
 
-const land = [];
-for (const feature of read("ne_50m_land.geojson").features) {
-  const g = feature.geometry;
-  const polygons = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
-  for (const polygon of polygons) {
-    // Outer rings only: lakes are too small to see at this scale.
-    const ring = clipRing(polygon[0]);
-    if (ring.length < 3) continue;
-    const thin = simplify(ring, 0.12).map(([x, y]) => [round(x), round(y)]);
-    // Keep small islands (the Bahamas, the Antilles) but drop specks.
-    if (thin.length < 3 || area(thin) < 0.02) continue;
-    land.push(thin.flat());
+// Rings of a GeoJSON file, cut to the box and thinned. With `holes`, a
+// polygon's inner rings are kept too, when they are big enough to see.
+function rings(file, tolerance, minArea, holes = false) {
+  const out = [];
+  for (const feature of read(file).features) {
+    const g = feature.geometry;
+    if (!g) continue;
+    const polygons = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+    for (const polygon of polygons) {
+      for (let k = 0; k < (holes ? polygon.length : 1); k++) {
+        const ring = clipRing(polygon[k]);
+        if (ring.length < 3) { if (!k) break; continue; }
+        const thin = simplify(ring, tolerance);
+        if (thin.length < 3 || area(thin) < (k ? minArea * 2 : minArea)) { if (!k) break; continue; }
+        const packed = pack(thin);
+        if (packed.length >= 6) out.push(packed);
+      }
+    }
   }
+  return out;
 }
+
+// Outer rings only: lakes are too small to see at this scale. Small islands
+// (the Bahamas, the Antilles) stay; specks go.
+const land = rings("ne_50m_land.geojson", 0.03, 0.006);
+
+/* ---------------------------------------------------------------- depths */
+
+// Each level is the sea floor deeper than `m` metres, as rings to fill with
+// the even-odd rule (a ring inside another is a shallower patch). The deep
+// levels are full of small abyssal hills, which would only read as noise.
+const LEVELS = [
+  ["K_200", 200, 0.05, 0.03], ["J_1000", 1000, 0.06, 0.05], ["I_2000", 2000, 0.08, 0.15], ["H_3000", 3000, 0.12, 0.6],
+  ["G_4000", 4000, 0.14, 1.2], ["F_5000", 5000, 0.14, 1.2], ["E_6000", 6000, 0.1, 0.3],
+];
+const depths = LEVELS.map(([file, m, tolerance, minArea]) => ({ m, rings: rings(`bathy_${file}.geojson`, tolerance, minArea, true) }));
 
 /* ---------------------------------------------------------------- cables */
 
@@ -140,20 +181,21 @@ const cables = cableIds.map((id) => {
     return { name: city(p.name), place: place(p.name), florida: isFlorida(p.name), lon: round(lon), lat: round(lat) };
   });
   const paths = shapes.get(id)
-    .map((line) => simplify(line, 0.08).map(([x, y]) => [round(x), round(y)]))
-    .filter((line) => line.length > 1)
-    .map((line) => line.flat());
+    .map((line) => pack(simplify(line, 0.025)))
+    .filter((line) => line.length >= 4);
   const year = parseInt(String(detail.rfs).match(/\d{4}/)?.[0] || "0", 10);
   return { id, name: detail.name, year, planned: Boolean(detail.is_planned), landings, paths };
 });
 
 const out = {
-  _comment: `Submarine cables with a Florida landing point, from TeleGeography's public Submarine Cable Map data (submarinecablemap.com, api/v3 cable and landing point GeoJSON), pulled ${pulled}. Routes are simplified. Land outlines are Natural Earth 1:50m land (public domain). Rebuilt by scripts/build-landing-station.mjs.`,
+  _comment: `Submarine cables with a Florida landing point, from TeleGeography's public Submarine Cable Map data (submarinecablemap.com, api/v3 cable and landing point GeoJSON), pulled ${pulled}. Routes are simplified. Land outlines are Natural Earth 1:50m land and sea depths are Natural Earth 1:10m bathymetry (both public domain). Lines and rings are packed as hundredths of a degree, each point as its step from the one before. Rebuilt by scripts/build-landing-station.mjs.`,
   source: "https://www.submarinecablemap.com",
   pulled,
+  box: BOX,
   cables,
   land,
+  depths,
 };
 writeFileSync(new URL("../js/landing-station-data.json", import.meta.url), JSON.stringify(out) + "\n");
 const bytes = JSON.stringify(out).length;
-console.log(`${cables.length} cables, ${land.length} land rings, ${(bytes / 1024).toFixed(1)} KB`);
+console.log(`${cables.length} cables, ${land.length} land rings, ${depths.map((d) => `${d.m} m: ${d.rings.length}`).join(", ")}, ${(bytes / 1024).toFixed(1)} KB`);

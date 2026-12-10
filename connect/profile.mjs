@@ -18,8 +18,8 @@ export default {
   sharing: {
     title: "Connect with Conrad Gelber",
     description: "Good to meet you. Find Conrad Gelber on Instagram, LinkedIn, and Substack, or explore his personal website.",
-    image: "/img/og-image-landing.jpg",
-    imageAlt: "Conrad Gelber in a navy suit and burgundy tie, in a round portrait beside his name and Miami-Dade Commission Watch on a dark character map of the submarine cables that land in Florida",
+    image: "/img/og-image-chart.jpg",
+    imageAlt: "Conrad Gelber in a navy suit and burgundy tie, in a round portrait beside his name and Miami-Dade Commission Watch on a dark depth chart of the submarine cables that land in Florida",
     imageWidth: 1200,
     imageHeight: 627,
   },

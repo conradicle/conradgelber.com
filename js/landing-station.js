@@ -1,112 +1,171 @@
-/* Landing Station: the homepage hero background. A sparse character map of
-   the Atlantic and the Caribbean with the real submarine cables that land in
-   Florida, drawn as dotted lines, and a few amber packets riding them.
-   Pointing at a cable (or tapping near one) lights it and names the city at
-   its far end. Visual only: nothing here is live traffic.
+/* Landing Station: the homepage hero background. A depth chart of the
+   Atlantic and the Caribbean with the real submarine cables that land in
+   Florida, and light travelling along the ones in service. Pointing at a
+   cable (or tapping near one) lights it and names the city at its far end.
+   Visual only: the light is not live traffic.
 
-   The approach follows the ASCII screw on archimedeslab.dev: a coarse grid of
-   cells, a glyph ramp ordered by how much ink each letter lays down, a fixed
-   set of tone styles so the fill colour changes rarely, and a faint wash one
-   pixel per cell stretched under the letters. Land and cables never move, so
-   they are drawn once per size into two layers, and each frame only copies
-   those and adds the packets, the lit cable and its label.
+   Three stacked canvases, so the expensive part is drawn once:
+     chart  the sea tinted by depth, contour hairlines, the grid and the
+            coast. Drawn once per size and theme, then left alone.
+     sea    a slow shimmer over the water, at half resolution and a low rate.
+     live   the cables (copied each frame from a cached layer), the light on
+            them, ripples at the landings, the lit cable and its label.
 
    Data: js/landing-station-data.json, built by scripts/build-landing-station.mjs. */
 
 /* ------------------------------------------------------------------ TUNING
    Sizes are CSS pixels, times are seconds, brightness is 0 to 1. */
 export const CONFIG = {
-  FPS: 12,
-  FPS_SMALL: 10,               // Phones and touch screens
+  FPS: 60,
+  FPS_SMALL: 30,               // Phones
   SMALL_WIDTH: 700,
   MAX_DPR: 2,
-  MAX_DPR_SMALL: 1.5,
-  CELL_MIN: 6.5,               // Cell width range; rows are ROW_RATIO taller
-  CELL_MAX: 9,
-  CELL_PER_WIDTH: 170,         // About this many columns across the hero
-  ROW_RATIO: 1.32,
 
-  // Equirectangular, true to scale at 22N. Miami is pinned just left of the
-  // portrait and a little below it, so the cables fan out in the clear space
-  // under the photo instead of behind it.
+  // Equirectangular, true to scale at 22N.
   MIAMI: { lon: -80.2, lat: 25.8 },
   PARALLEL: 22,
-  DEG_PX: [15, 19],            // One degree of latitude, clamped from hero height / 36
+  DEG_PX: [15, 19],            // One degree of latitude, from hero height / 36
   DEG_PX_SMALL: 12,
-  MIAMI_GAP: 56,               // Miami sits this far left of the portrait
-  MIAMI_DROP: 18,              // and this far below its bottom edge
-  MIAMI_FALLBACK: [0.61, 0.4], // Share of the hero, if the portrait is missing
-  MIAMI_SMALL: [0.72, 10],     // Phones: share of width, and px below the portrait's top
+  // Where Miami goes. Beside the portrait when there is room to its right:
+  // the photo then covers the American South East, where no cable runs, so
+  // no cable passes behind it. As the room runs out, Miami tucks in under
+  // the photo's right shoulder. With no room at all, it goes below and left.
+  BESIDE: { gap: 50, drop: 80, tuck: -20, under: 40, span: 21, floor: 14, least: 0.78, min: 13, max: 14.5, tuned: 13.7 },
+  BELOW: { gap: 56, drop: 18 },
+  MIAMI_FALLBACK: [0.66, 0.45], // Share of the hero, if the portrait is missing
+  MIAMI_SMALL: [0.72, 10],      // Phones: share of width, and px below the portrait's top
 
-  // Brightness of each element before the quiet zones.
-  COAST: 0.3,
+  // The chart.
+  DEPTH_CUT: [0.3, 0.26, 0.24, 0.24, 0.3, 0.42, 0.6], // How much each deeper level darkens the tint
+  CONTOUR: 0.055,
+  GRID: 0.05,
+  GRID_LABEL: 0.26,
+  COAST: 0.5,
+  LAND: 0.035,
+  SEA_NAME: 0.21,
+
+  // Cables at rest.
   CABLE: 0.42,
-  CABLE_PLANNED: 0.23,
-  LANDING: 0.4,
-  STIPPLE: 0.1,
-  LAND_WASH: 0.03,
-  LIT: 0.85,
-  OTHERS_WHILE_LIT: 0.7,
+  CABLE_PLANNED: 0.24,
+  CABLE_WIDTH: 0.85,
+  DASH: [1.5, 4],
+  OTHERS_WHILE_LIT: 0.62,      // The rest dim to this while one cable is lit
 
-  // The quiet zone around the name and standfirst, and a milder band over the
-  // stamp and tabs. The floors are what each layer keeps at full quiet.
-  QUIET_PAD: [32, 24],
-  QUIET_FEATHER: 64,
-  QUIET_RADIUS: 18,
-  QUIET_FLOOR: { coast: 0.25, cable: 0.45, packet: 0.5, stipple: 0, lit: 0.6 },
-  BAND_FLOOR: 0.6,
-  BAND_PAD: 6,
-  BAND_FEATHER: 24,
-  EDGE_FADE: { side: 0.04, bottom: 0.12 },
+  // How much of each layer is taken away behind the name and standfirst (two
+  // soft boxes, one inside the other), and behind the stamp and tabs.
+  QUIET: { chart: [0.86, 0.6], live: [0.7, 0.4], pad: [26, 18], blur: 46, inner: 30 },
+  BAND: { chart: 0.5, live: 0.34, pad: [8, 4], blur: 26 },
+  EDGE_FADE: { side: 0.03, bottom: 0.16 },
 
-  // Packets
-  PACKETS: 5,
-  PACKETS_SMALL: 2,
-  PACKET_SPEED: [2, 5],        // Cells per second
-  PACKET_REST: [0.8, 3],       // Pause before a spent packet sets off again
-  OUTWARD: 0.6,                // Share that leave Florida rather than arrive
-  PACKET_FADE: 3,              // Cells over which a packet fades at the end
-  PACKET_TRAIL: 0.4,
+  // The intro: cables draw themselves outward from Florida, once per session.
+  INTRO: { hold: 0.3, stagger: 0.85, draw: [1.15, 1.7], ring: 0.5, key: "landing-station-intro" },
 
-  // Hover and label
-  REACH: 3,                    // Cells from the pointer to a cable
-  REACH_TOUCH: 5,
-  LIGHT_IN: 0.18,
-  LIGHT_OUT: 0.4,
-  LABEL_SIZE: 11,
-  LABEL_TRACKING: 0.08,        // em
+  // Light on the cables.
+  PULSES: 13,
+  PULSES_SMALL: 6,
+  PULSE_SPEED: [24, 50],       // px per second
+  PULSE_TAIL: [44, 70],        // px
+  PULSE_GAP: [0.25, 1.1],      // Seconds between launches
+  PULSE_FADE: 30,              // px over which a pulse fades in and out at a route's ends
+  OUTWARD: 0.6,                // Share of pulses that leave Florida
+  WEIGHT: { from: 1994, to: 2026, range: [0.5, 3] }, // Newer cables carry more light
+  LIT_SPEED: 1.9,              // A lit cable's pulses run this much faster
+  LIT_EXTRA: 4,                // and it gets up to this many more
+  LIT_GAP: 0.55,
+  RIPPLE: { life: 1.1, size: [2.5, 13], rest: 0.8 },
+
+  // The sea's shimmer.
+  SEA: { scale: 0.5, fps: 15, fps_small: 10, drift: [[5.5, 1.6], [-3.2, 2.4]], tile: [300, 410] },
+
+  // Pointing.
+  REACH: 20,
+  REACH_TOUCH: 30,
+  TIE: 5,
+  LIGHT_IN: 0.26,
+  LIGHT_OUT: 0.5,
+  LABEL_SIZE: 10.5,
 };
 
 const PALETTES = {
-  dark: { map: [190, 212, 235], amber: [255, 176, 0], gain: 1, label: [226, 236, 248], back: [10, 23, 33] },
-  light: { map: [22, 50, 82], amber: [179, 92, 0], gain: 1.1, label: [22, 50, 82], back: null },
+  dark: {
+    ink: [190, 212, 235], tint: [64, 128, 176, 0.3], amber: [255, 186, 84], core: [255, 240, 214],
+    label: [238, 243, 247], shimmer: [150, 200, 236, 0.17], back: [8, 18, 27, 0.62],
+  },
+  light: {
+    ink: [19, 35, 60], tint: [70, 110, 150, 0.34], amber: [176, 92, 6], core: [140, 66, 0],
+    label: [19, 35, 60], shimmer: [56, 98, 142, 0.13], back: [238, 240, 243, 0.7],
+  },
 };
-const TONES = 20;
-const RAMP = ".,:;-=+*%#";
-const FONT_STACK = 'ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Mono", "DejaVu Sans Mono", "Liberation Mono", monospace';
+const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
+const SEA_NAMES = [
+  ["ATLANTIC OCEAN", [[-56, 26.2], [-62, 30.5], [-52, 23.5], [-66, 32], [-70.5, 29.5]]],
+  ["CARIBBEAN SEA", [[-73.5, 14.7], [-69.5, 15.4], [-77.5, 16.2], [-66, 14.5], [-79.6, 15.7]]],
+  ["GULF OF MEXICO", [[-90.5, 25], [-92.5, 23.6], [-89.5, 26.6]]],
+  ["PACIFIC OCEAN", [[-112, 13], [-120, 20], [-104, 9], [-128, 26]]],
+];
 
 const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
 const smooth = (n) => { const t = clamp(n); return t * t * (3 - 2 * t); };
+const easeOut = (n) => 1 - (1 - clamp(n)) ** 3;
+const easeInOut = (n) => { const t = clamp(n); return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2; };
+const lerp = (a, b, t) => a + (b - a) * t;
 const RAD = Math.PI / 180;
+const KX = Math.cos(CONFIG.PARALLEL * RAD);
+const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, a).toFixed(3)})`;
+const spacing = (ctx, px) => { if ("letterSpacing" in ctx) ctx.letterSpacing = `${px}px`; };
 
-/* ------------------------------------------------------------------- VIEW */
+/* ------------------------------------------------------------------- DATA */
 
-// The grid and the projection. `miami` is where Miami falls, in CSS pixels;
-// `degPx` is one degree of latitude in CSS pixels. Pure, for the tests.
+// A packed line or ring back to [lon, lat, lon, lat, ...] in degrees. The
+// file stores hundredths of a degree, each point as its step from the last.
+export function unpack(packed) {
+  const out = new Float64Array(packed.length);
+  let x = 0, y = 0;
+  for (let i = 0; i < packed.length; i += 2) {
+    x += packed[i]; y += packed[i + 1];
+    out[i] = x / 100; out[i + 1] = y / 100;
+  }
+  return out;
+}
+
+// The projection. `miami` is where Miami falls, in CSS pixels; `degPx` is one
+// degree of latitude in CSS pixels. Pure, for the tests.
 export function makeView(width, height, miami, degPx) {
-  const cell = clamp(width / CONFIG.CELL_PER_WIDTH, CONFIG.CELL_MIN, CONFIG.CELL_MAX);
-  const cols = Math.max(1, Math.round(width / cell));
-  const rows = Math.max(1, Math.round(height / (cell * CONFIG.ROW_RATIO)));
-  const cw = width / cols, ch = height / rows;
-  const kx = degPx * Math.cos(CONFIG.PARALLEL * RAD);
+  const kx = degPx * KX;
   const { lon: lon0, lat: lat0 } = CONFIG.MIAMI;
   return {
-    width, height, cols, rows, cw, ch,
-    toCell(lon, lat) { return [(miami[0] + (lon - lon0) * kx) / cw, (miami[1] - (lat - lat0) * degPx) / ch]; },
+    width, height, degPx, kx, miami,
+    x: (lon) => miami[0] + (lon - lon0) * kx,
+    y: (lat) => miami[1] - (lat - lat0) * degPx,
+    project(lon, lat) { return [miami[0] + (lon - lon0) * kx, miami[1] - (lat - lat0) * degPx]; },
   };
 }
 
-/* ------------------------------------------------------------------ SCENE */
+// Where Miami goes and how big a degree is, for a hero of this size. `photo`
+// is the portrait's box in hero pixels, or null. Pure, for the tests.
+export function placeMap(width, height, photo, small) {
+  if (small) {
+    return { degPx: CONFIG.DEG_PX_SMALL, miami: [width * CONFIG.MIAMI_SMALL[0], photo ? photo.top + CONFIG.MIAMI_SMALL[1] : height * 0.12], beside: false };
+  }
+  const degPx = clamp(height / 36, ...CONFIG.DEG_PX);
+  if (!photo) return { degPx, miami: [width * CONFIG.MIAMI_FALLBACK[0], height * CONFIG.MIAMI_FALLBACK[1]], beside: false };
+  const { gap, drop, tuck, under, span, floor, least, min, max } = CONFIG.BESIDE;
+  const centre = (photo.top + photo.bottom) / 2, radius = (photo.bottom - photo.top) / 2;
+  // The map wants `span` degrees of sea east of Miami. It shrinks to `min`
+  // pixels a degree before Miami gives up its place beside the photo.
+  const need = floor * KX * min;
+  const fit = (scale) => {
+    let x = photo.right + gap * scale;
+    if (width - x < need) x = Math.max(photo.right + tuck, width - need);
+    if (width - x < need * least) return null;
+    const tucked = clamp((photo.right + gap * scale - x) / (gap * scale - tuck));
+    return { degPx: clamp((width - x) / (span * KX), min, max), miami: [x, centre + lerp(drop * scale, radius + under, tucked)], beside: true };
+  };
+  // The offsets were set for a small map, and grow with it.
+  const first = fit(1);
+  if (first) return fit(first.degPx / CONFIG.BESIDE.tuned) || first;
+  return { degPx, miami: [photo.left - CONFIG.BELOW.gap, photo.bottom + CONFIG.BELOW.drop], beside: false };
+}
 
 function distanceKm(a, b) {
   const dLat = (b.lat - a.lat) * RAD, dLon = (b.lon - a.lon) * RAD;
@@ -126,247 +185,304 @@ export function farEnd(cable) {
   return best || cable.landings[0];
 }
 
-// Walk a projected line in half-cell steps and keep each new cell it enters.
-function walk(line, view) {
-  const cells = [];
-  let lastC = NaN, lastR = NaN;
-  for (let i = 0; i + 3 < line.length; i += 2) {
-    const [c0, r0] = view.toCell(line[i], line[i + 1]);
-    const [c1, r1] = view.toCell(line[i + 2], line[i + 3]);
-    const steps = Math.max(1, Math.ceil(Math.hypot(c1 - c0, r1 - r0) * 2));
-    for (let s = i ? 1 : 0; s <= steps; s++) {
-      const c = Math.floor(c0 + (c1 - c0) * s / steps), r = Math.floor(r0 + (r1 - r0) * s / steps);
-      if (c === lastC && r === lastR) continue;
-      cells.push(c, r);
-      lastC = c; lastR = r;
+/* ---------------------------------------------------------------- NETWORK
+   Each cable becomes a small graph, in map units (degrees of latitude; a
+   degree of longitude counts as KX of one). It is built once, when the data
+   arrives, and only projected again when the hero changes size. */
+
+const STEP = 0.14;   // Spacing of points along a cable, about two pixels
+const SNAP = 0.09;   // Points this close are the same point
+const HARD_TURN = Math.cos(55 * RAD);
+
+// A polyline with its corners rounded: each bend runs between the midpoints
+// of the two segments that meet there. Corners marked in `hard` stay sharp.
+function rounded(points, hard) {
+  if (points.length < 3) return points;
+  const out = [points[0]];
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  let from = points[0];
+  for (let i = 1; i < points.length - 1; i++) {
+    const corner = points[i];
+    if (hard[i]) { if (out[out.length - 1] !== corner) out.push(corner); from = corner; continue; }
+    const to = hard[i + 1] ? points[i + 1] : mid(corner, points[i + 1]);
+    const n = Math.max(1, Math.ceil((Math.hypot(corner[0] - from[0], corner[1] - from[1]) + Math.hypot(to[0] - corner[0], to[1] - corner[1])) / (STEP / 2)));
+    for (let s = 1; s < n; s++) {
+      const t = s / n, u = 1 - t;
+      out.push([u * u * from[0] + 2 * u * t * corner[0] + t * t * to[0], u * u * from[1] + 2 * u * t * corner[1] + t * t * to[1]]);
     }
+    out.push(to);
+    from = to;
   }
-  return cells;
-}
-
-// Split a walked line into the runs that fall on the grid.
-function onGrid(cells, view) {
-  const runs = [];
-  let run = [];
-  for (let i = 0; i < cells.length; i += 2) {
-    const c = cells[i], r = cells[i + 1];
-    if (c >= 0 && r >= 0 && c < view.cols && r < view.rows) run.push(c, r);
-    else if (run.length) { runs.push(run); run = []; }
-  }
-  if (run.length) runs.push(run);
-  return runs.filter((r) => r.length >= 4).map((r) => Int16Array.from(r));
-}
-
-const onEdge = (c, r, view) => c === 0 || r === 0 || c === view.cols - 1 || r === view.rows - 1;
-
-// The cable cell nearest a point, within `reach` cells, or -1.
-function snap(cells, cols, c, r, reach) {
-  let best = -1, bestD = reach * reach;
-  for (const i of cells) {
-    const d = (i % cols - c) ** 2 + (Math.floor(i / cols) - r) ** 2;
-    if (d <= bestD) { bestD = d; best = i; }
-  }
-  return best;
-}
-
-// Routes a packet can take: from the cable's Florida landing to each of its
-// other landings on screen, and to each point where it leaves the screen.
-// A breadth-first search over the cable's own cells, eight ways.
-function routesFor(cells, starts, targets, cols) {
-  if (!starts.length) return [];
-  const parent = new Map(starts.map((s) => [s, -1]));
-  const queue = [...starts];
-  for (let q = 0; q < queue.length; q++) {
-    const at = queue[q], c = at % cols, r = Math.floor(at / cols);
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (!dc && !dr) continue;
-        const next = (r + dr) * cols + c + dc;
-        if (c + dc < 0 || c + dc >= cols || !cells.has(next) || parent.has(next)) continue;
-        parent.set(next, at);
-        queue.push(next);
-      }
-    }
-  }
-  const routes = [];
-  for (const target of new Set(targets)) {
-    if (!parent.has(target) || starts.includes(target)) continue;
-    const path = [];
-    for (let at = target; at !== -1; at = parent.get(at)) path.push(at % cols, Math.floor(at / cols));
-    if (path.length >= 12) routes.push(Int16Array.from(path).reverse().map((_, i, a) => a[i ^ 1]));
-  }
-  return routes;
-}
-
-// Everything that depends only on the data and the grid. Pure apart from the
-// optional land rasteriser, so Node can build it in the tests.
-export function buildScene(data, view, rasterLand) {
-  const { cols, rows } = view;
-  const cables = data.cables.map((cable, index) => {
-    const runs = cable.paths.flatMap((line) => onGrid(walk(line, view), view));
-    const cells = new Set();
-    for (const run of runs) for (let i = 0; i < run.length; i += 2) cells.add(run[i + 1] * cols + run[i]);
-    const landings = cable.landings.map((l) => {
-      const [c, r] = view.toCell(l.lon, l.lat).map(Math.floor);
-      const shown = c >= 0 && r >= 0 && c < cols && r < rows;
-      return { ...l, c, r, shown, cell: shown ? snap(cells, cols, c, r, 3) : -1 };
-    });
-    const ends = [];
-    for (const run of runs) {
-      for (const at of [0, run.length - 2]) if (onEdge(run[at], run[at + 1], view)) ends.push(run[at + 1] * cols + run[at]);
-    }
-    const end = farEnd(cable);
-    const [ec, er] = view.toCell(end.lon, end.lat);
-    const endShown = ec >= 0 && er >= 0 && ec < cols && er < rows;
-    // A far end off screen is marked where the cable leaves, nearest to it.
-    let exit = -1;
-    if (!endShown) {
-      let bestD = Infinity;
-      for (const e of ends) {
-        const d = (e % cols + 0.5 - ec) ** 2 + (Math.floor(e / cols) + 0.5 - er) ** 2;
-        if (d < bestD) { bestD = d; exit = e; }
-      }
-    }
-    const starts = landings.filter((l) => l.florida && l.cell >= 0).map((l) => l.cell);
-    const targets = [...landings.filter((l) => !l.florida && l.cell >= 0).map((l) => l.cell), ...ends];
-    const routes = cable.planned ? [] : routesFor(cells, starts, targets, cols);
-    let anchor = starts[0] ?? -1;
-    return {
-      index, id: cable.id, name: cable.name, planned: cable.planned, year: cable.year,
-      runs, cells, landings, routes, size: cells.size,
-      end, endCell: [ec, er], endShown, exit,
-      home: anchor >= 0 ? [anchor % cols, Math.floor(anchor / cols)] : null,
-    };
-  });
-  const coverage = rasterLand ? rasterLand(data.land, view) : new Float32Array(cols * rows);
-  return { cols, rows, cables, coverage };
-}
-
-// Fill the land outlines three pixels per cell, then average each cell.
-const SUPER = 3;
-function rasterLandOnCanvas(rings, view) {
-  const { cols, rows } = view;
-  const out = new Float32Array(cols * rows);
-  const canvas = document.createElement("canvas");
-  canvas.width = cols * SUPER; canvas.height = rows * SUPER;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return out;
-  ctx.fillStyle = "#fff";
-  ctx.beginPath();
-  for (const ring of rings) {
-    for (let i = 0; i < ring.length; i += 2) {
-      const [c, r] = view.toCell(ring[i], ring[i + 1]);
-      if (i) ctx.lineTo(c * SUPER, r * SUPER); else ctx.moveTo(c * SUPER, r * SUPER);
-    }
-    ctx.closePath();
-  }
-  ctx.fill("nonzero");
-  const px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  const w = canvas.width;
-  for (let y = 0; y < canvas.height; y++) {
-    const row = Math.floor(y / SUPER) * cols;
-    for (let x = 0; x < w; x++) out[row + Math.floor(x / SUPER)] += px[(y * w + x) * 4 + 3] / (255 * SUPER * SUPER);
-  }
+  const last = points[points.length - 1];
+  if (out[out.length - 1] !== last) out.push(last);
   return out;
 }
 
-/* ----------------------------------------------------------------- DRAWING */
+// Points every STEP along a polyline, keeping both ends.
+function resample(points) {
+  const out = [points[0]];
+  let carry = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i];
+    const length = Math.hypot(bx - ax, by - ay);
+    let t = STEP - carry;
+    while (t < length) { out.push([ax + (bx - ax) * t / length, ay + (by - ay) * t / length]); t += STEP; }
+    carry = length - (t - STEP);
+  }
+  const last = points[points.length - 1], tail = out[out.length - 1];
+  if (out.length === 1 || Math.hypot(last[0] - tail[0], last[1] - tail[1]) > STEP * 0.4) out.push(last); else out[out.length - 1] = last;
+  return out;
+}
 
-// Order the glyphs by how much ink each lays down in this font, so the
-// shading holds whichever monospace face the device supplies.
-function inkRamp(glyphs, font) {
-  const fallback = [...glyphs];
-  try {
-    const probe = document.createElement("canvas");
-    probe.width = probe.height = 32;
-    const ctx = probe.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return fallback;
-    ctx.font = `24px ${font}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const scored = fallback.map((glyph, order) => {
-      ctx.clearRect(0, 0, 32, 32);
-      ctx.fillStyle = "#fff";
-      ctx.fillText(glyph, 16, 16);
-      const px = ctx.getImageData(0, 0, 32, 32).data;
-      let ink = 0;
-      for (let i = 3; i < px.length; i += 4) ink += px[i];
-      return { glyph, ink, order };
+class Heap {
+  constructor() { this.items = []; }
+  get size() { return this.items.length; }
+  push(cost, node) {
+    const a = this.items; let i = a.length; a.push([cost, node]);
+    while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; }
+  }
+  pop() {
+    const a = this.items, top = a[0], last = a.pop();
+    if (a.length) {
+      a[0] = last; let i = 0;
+      for (;;) {
+        const l = i * 2 + 1, r = l + 1; let m = i;
+        if (l < a.length && a[l][0] < a[m][0]) m = l;
+        if (r < a.length && a[r][0] < a[m][0]) m = r;
+        if (m === i) break;
+        [a[m], a[i]] = [a[i], a[m]]; i = m;
+      }
+    }
+    return top;
+  }
+}
+
+// The graph of one cable: its points, how far each is from Florida along the
+// cable, the strokes to draw it with (each running away from Florida, so the
+// intro can draw them outward), and a route to every landing light can reach.
+export function buildNetwork(cable) {
+  const landings = cable.landings.map((l) => [l.lon * KX, l.lat]);
+  const us = [], vs = [], grid = new Map();
+  const nodeAt = (u, v) => {
+    const cu = Math.floor(u / SNAP), cv = Math.floor(v / SNAP);
+    let best = -1, bestD = SNAP * SNAP;
+    for (let du = -1; du <= 1; du++) for (let dv = -1; dv <= 1; dv++) {
+      const list = grid.get((cu + du + 8192) * 16384 + cv + dv + 8192);
+      if (!list) continue;
+      for (const n of list) { const d = (us[n] - u) ** 2 + (vs[n] - v) ** 2; if (d < bestD) { bestD = d; best = n; } }
+    }
+    if (best >= 0) return best;
+    const n = us.length; us.push(u); vs.push(v);
+    const key = (cu + 8192) * 16384 + cv + 8192;
+    if (grid.has(key)) grid.get(key).push(n); else grid.set(key, [n]);
+    return n;
+  };
+
+  const seqs = [];
+  for (const packed of cable.paths) {
+    const flat = unpack(packed), points = [];
+    for (let i = 0; i < flat.length; i += 2) points.push([flat[i] * KX, flat[i + 1]]);
+    // Ends, landings and real corners stay sharp; everything else is rounded.
+    const hard = points.map((p, i) => {
+      if (i === 0 || i === points.length - 1) return true;
+      if (landings.some((l) => Math.hypot(l[0] - p[0], l[1] - p[1]) < 0.06)) return true;
+      const a = points[i - 1], b = points[i + 1];
+      const ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1];
+      return (ux * vx + uy * vy) / (Math.hypot(ux, uy) * Math.hypot(vx, vy) || 1) < HARD_TURN;
     });
-    if (scored.some((s) => s.ink === 0)) return fallback;
-    return scored.sort((p, q) => p.ink - q.ink || p.order - q.order).map((s) => s.glyph);
-  } catch { return fallback; }
+    const seq = [];
+    for (const [u, v] of resample(rounded(points, hard))) { const n = nodeAt(u, v); if (seq[seq.length - 1] !== n) seq.push(n); }
+    if (seq.length > 1) seqs.push(seq);
+  }
+
+  const count = us.length;
+  const edges = Array.from({ length: count }, () => []);
+  for (const seq of seqs) for (let i = 1; i < seq.length; i++) {
+    const a = seq[i - 1], b = seq[i], w = Math.hypot(us[a] - us[b], vs[a] - vs[b]);
+    edges[a].push([b, w]); edges[b].push([a, w]);
+  }
+  const landingNode = landings.map(([u, v]) => {
+    let best = -1, bestD = Infinity;
+    for (let n = 0; n < count; n++) { const d = (us[n] - u) ** 2 + (vs[n] - v) ** 2; if (d < bestD) { bestD = d; best = n; } }
+    return [best, Math.sqrt(bestD)];
+  });
+
+  // Distance from Florida along the cable.
+  const dist = new Float32Array(count).fill(Infinity), parent = new Int32Array(count).fill(-1);
+  const loose = new Uint8Array(count);   // Reached only by jumping a gap in the data
+  const heap = new Heap();
+  cable.landings.forEach((l, i) => {
+    const [n, d] = landingNode[i];
+    if (l.florida && n >= 0 && d < 1.5 && dist[n] > 0) { dist[n] = 0; heap.push(0, n); }
+  });
+  if (!heap.size && count) { dist[0] = 0; heap.push(0, 0); }
+  const settle = () => {
+    while (heap.size) {
+      const [cost, n] = heap.pop();
+      if (cost > dist[n]) continue;
+      for (const [m, w] of edges[n]) if (cost + w < dist[m]) { dist[m] = cost + w; parent[m] = n; loose[m] = loose[n]; heap.push(dist[m], m); }
+    }
+  };
+  settle();
+  // A piece the data leaves unconnected still gets drawn, after the nearest
+  // connected point; light does not cross the gap.
+  const ends = [...new Set(seqs.flatMap((seq) => [seq[0], seq[seq.length - 1]]))];
+  for (let guard = 0; guard < 64; guard++) {
+    let from = -1, to = -1, gap = Infinity;
+    for (const n of ends) {
+      if (dist[n] !== Infinity) continue;
+      for (let m = 0; m < count; m++) {
+        if (dist[m] === Infinity) continue;
+        const d = (us[n] - us[m]) ** 2 + (vs[n] - vs[m]) ** 2;
+        if (d < gap) { gap = d; from = m; to = n; }
+      }
+    }
+    if (to < 0) break;
+    dist[to] = dist[from] + Math.sqrt(gap); loose[to] = 1; heap.push(dist[to], to);
+    settle();
+  }
+
+  // Strokes: each path cut wherever it turns back toward Florida, and turned
+  // so that it always runs away.
+  const pieces = [];
+  for (const seq of seqs) {
+    let start = 0, sign = 0;
+    const flush = (end) => {
+      if (end - start < 1) return;
+      const piece = seq.slice(start, end + 1);
+      if (dist[piece[0]] > dist[piece[piece.length - 1]]) piece.reverse();
+      pieces.push(Int32Array.from(piece));
+    };
+    for (let i = 1; i < seq.length; i++) {
+      const s = Math.sign(dist[seq[i]] - dist[seq[i - 1]]);
+      if (s && sign && s !== sign) { flush(i - 1); start = i - 1; }
+      if (s) sign = s;
+    }
+    flush(seq.length - 1);
+  }
+
+  const routes = [];
+  cable.landings.forEach((l, i) => {
+    const [n, d] = landingNode[i];
+    if (l.florida || n < 0 || d > 0.8 || loose[n] || dist[n] === Infinity || dist[n] < STEP * 3) return;
+    const nodes = [];
+    for (let at = n; at >= 0; at = parent[at]) nodes.push(at);
+    routes.push({ landing: i, nodes: Int32Array.from(nodes.reverse()) });
+  });
+
+  return {
+    count, lon: Float32Array.from(us, (u) => u / KX), lat: Float32Array.from(vs), dist, pieces, routes,
+    landingNode: landingNode.map(([n, d]) => (d < 0.8 ? n : -1)),
+  };
 }
 
-const toneStyles = (rgb, gain) => Array.from({ length: TONES }, (_, n) =>
-  `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.min(1, (n + 1) / TONES * gain).toFixed(3)})`);
-// Brightness snaps to one of the TONES steps, so a frame sets few styles.
-const toneOf = (v) => Math.min(TONES - 1, Math.max(0, Math.round(v * TONES) - 1));
-const batch = () => Array.from({ length: TONES }, () => []);
+/* ------------------------------------------------------------------ LAYERS */
 
-// A shoreline glyph from the way the land runs through this cell.
-function coastGlyph(gx, gy, coverage, ramp) {
-  if (Math.hypot(gx, gy) < 0.06) return ramp[Math.min(ramp.length - 1, Math.floor(coverage * ramp.length))];
-  // The shore runs at right angles to the slope of the land. Screen y is down.
-  let a = Math.atan2(gy, gx) / RAD + 90;
-  a = ((a % 180) + 180) % 180;
-  if (a < 22.5 || a >= 157.5) return "-";
-  if (a < 67.5) return "\\";
-  if (a < 112.5) return "|";
-  return "/";
+function sizedCanvas(width, height) {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, width); c.height = Math.max(1, height);
+  return c;
 }
 
-// Signed distance from a point to a rounded box.
-function boxDistance(x, y, box, radius) {
-  const dx = Math.max(Math.abs(x - box.cx) - box.hx + radius, 0);
-  const dy = Math.max(Math.abs(y - box.cy) - box.hy + radius, 0);
-  const inside = Math.min(Math.max(Math.abs(x - box.cx) - box.hx, Math.abs(y - box.cy) - box.hy), 0);
-  return Math.hypot(dx, dy) - radius + inside;
+// A soft-edged rounded box, drawn as the shadow of a box parked off canvas so
+// only the blur lands. `k` is device pixels per CSS pixel.
+function softBox(ctx, k, box, padX, padY, blur, alpha, colour = [0, 0, 0]) {
+  if (!box || alpha <= 0) return;
+  const off = 20000;
+  ctx.save();
+  ctx.shadowColor = rgba(colour, alpha);
+  ctx.shadowBlur = blur * k;
+  ctx.shadowOffsetX = off * k;
+  ctx.fillStyle = "#000";
+  ctx.beginPath();
+  ctx.roundRect(box.left - padX - off, box.top - padY, box.right - box.left + padX * 2, box.bottom - box.top + padY * 2, 24);
+  ctx.fill();
+  ctx.restore();
 }
+
+const overlap = (a, b, pad = 0) => a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+const inside = (x, y, b, pad = 0) => x >= b.left - pad && x <= b.right + pad && y >= b.top - pad && y <= b.bottom + pad;
+
+/* ------------------------------------------------------------------- CLASS */
 
 export class LandingStation {
   constructor(hero, canvas, data) {
     this.hero = hero;
-    this.canvas = canvas;
+    this.chart = canvas;
     this.data = data;
-    this.ctx = canvas.getContext("2d");
-    this.landLayer = document.createElement("canvas");
-    this.cableLayer = document.createElement("canvas");
-    this.ramp = inkRamp(RAMP, FONT_STACK);
+    // The shimmer and the live layer sit on top of the chart, in that order.
+    this.sea = canvas.cloneNode(false);
+    this.live = canvas.cloneNode(false);
+    this.layers = [this.chart, this.sea, this.live];
+    this.ctx = this.live.getContext("2d");
     this.motion = matchMedia("(prefers-reduced-motion: reduce)");
-    this.coarse = matchMedia("(pointer: coarse)");
     this.frame = 0;
     this.visible = true;
-    this.packets = [];
+    this.clock = 0;
+    this.pulses = [];
+    this.ripples = [];
     this.lit = -1;               // The cable the pointer picked
     this.shown = -1;             // The cable whose light is on screen
     this.light = 0;              // 0 to 1
     this.draws = 0;
+    this.cost = { frames: 0, total: 0, worst: 0 };
     this.tick = this.tick.bind(this);
+
+    this.land = data.land.map(unpack);
+    this.depths = data.depths.map((d) => d.rings.map(unpack));
+    const { from, to, range } = CONFIG.WEIGHT;
+    this.cables = data.cables.map((cable, index) => ({
+      ...cable, index,
+      net: buildNetwork(cable),
+      far: farEnd(cable),
+      title: cable.name.replace(/\s*\(.*?\)\s*/g, " ").trim(),
+      weight: cable.planned ? 0 : lerp(range[0], range[1], clamp((cable.year - from) / (to - from))),
+    }));
+    // Landings shared by several cables are one mark on the map.
+    const spots = new Map();
+    for (const cable of this.cables) {
+      cable.spots = cable.landings.map((l) => {
+        const key = `${l.lon},${l.lat}`;
+        if (!spots.has(key)) spots.set(key, { lon: l.lon, lat: l.lat, florida: l.florida, live: false, shownAt: -1, rippled: -9 });
+        const spot = spots.get(key);
+        if (!cable.planned) spot.live = true;
+        return spot;
+      });
+      cable.marks = [...new Set(cable.spots)];
+    }
+    this.spots = [...spots.values()];
   }
 
   start() {
-    if (!this.ctx) return false;
+    if (!this.ctx || !this.chart.getContext("2d")) return false;
+    this.chart.after(this.sea, this.live);
     const resync = () => this.sync();
-    this.motion.addEventListener("change", () => this.measure(true));
+    this.motion.addEventListener("change", () => { this.endIntro(); this.measure(true); });
     document.addEventListener("visibilitychange", resync);
     document.addEventListener("site:theme", () => this.measure(true));
     this.resizer = new ResizeObserver(() => this.measure());
     this.resizer.observe(this.hero);
     this.watcher = new IntersectionObserver(([entry]) => { this.visible = entry.isIntersecting; resync(); });
     this.watcher.observe(this.hero);
-    // The quiet zone and Miami follow the headline, so measure again once the web font is in.
+    // The quiet zone and Miami follow the headline, and the labels use the
+    // site's sans, so measure again once the web fonts are in.
     document.fonts?.ready.then(() => this.measure(true));
     this.listen();
+
+    // The intro plays once per session; after that the map starts drawn.
+    let seen = false;
+    try { seen = Boolean(sessionStorage.getItem(CONFIG.INTRO.key)); } catch { seen = false; }
+    this.intro = this.reduced || seen ? null : { t: 0 };
+    if (this.intro) for (const c of this.layers) c.classList.add("is-intro");
     this.measure(true);
-    this.canvas.classList.add("is-live");
+    for (const c of this.layers) c.classList.add("is-live");
     return true;
   }
 
   get reduced() { return this.motion.matches; }
   get palette() { return document.documentElement.getAttribute("data-theme") === "light" ? PALETTES.light : PALETTES.dark; }
 
-  canAnimate() { return !this.reduced && this.visible && !document.hidden && Boolean(this.scene); }
+  canAnimate() { return !this.reduced && this.visible && !document.hidden && Boolean(this.view); }
 
   sync() {
     const run = this.canAnimate();
@@ -378,18 +494,29 @@ export class LandingStation {
     this.frame = 0;
     if (!this.canAnimate()) return;
     const step = 1000 / (this.small ? CONFIG.FPS_SMALL : CONFIG.FPS);
-    if (!this.lastDraw || now - this.lastDraw >= step - 1) {
-      const dt = this.lastDraw ? Math.min((now - this.lastDraw) / 1000, 0.25) : 0;
+    if (!this.lastDraw || now - this.lastDraw >= step - 3) {
+      const dt = this.lastDraw ? Math.min((now - this.lastDraw) / 1000, 0.1) : 0;
       this.lastDraw = now;
+      const began = performance.now();
       this.advance(dt);
       this.draw();
+      this.shimmer(dt);
+      const took = performance.now() - began;
+      this.cost.frames++; this.cost.total += took; if (took > this.cost.worst) this.cost.worst = took;
     }
     this.frame = requestAnimationFrame(this.tick);
   }
 
+  // Average and worst time spent on a frame, in milliseconds.
+  timing(reset = false) {
+    const { frames, total, worst } = this.cost;
+    if (reset) this.cost = { frames: 0, total: 0, worst: 0 };
+    return { frames, average: frames ? total / frames : 0, worst };
+  }
+
   /* --------------------------------------------------------------- sizing */
 
-  // A box around an element's words (or the element, for the photo), relative to the hero.
+  // A box around an element's words (or the element itself), relative to the hero.
   boxOf(selector, words = true) {
     const el = this.hero.querySelector(selector);
     if (!el) return null;
@@ -409,119 +536,445 @@ export class LandingStation {
     const box = this.hero.getBoundingClientRect();
     const width = Math.round(box.width), height = Math.round(box.height);
     if (width <= 0 || height <= 0) return;
-    this.small = width < CONFIG.SMALL_WIDTH;
-    const ratio = Math.min(devicePixelRatio || 1, this.small || this.coarse.matches ? CONFIG.MAX_DPR_SMALL : CONFIG.MAX_DPR);
+    const ratio = Math.min(devicePixelRatio || 1, CONFIG.MAX_DPR);
     const px = Math.round(width * ratio), py = Math.round(height * ratio);
     const theme = this.palette;
-    if (!force && this.scene && px === this.canvas.width && py === this.canvas.height && theme === this.theme) return;
+    if (!force && this.view && px === this.live.width && py === this.live.height && theme === this.theme) return;
+    this.small = width < CONFIG.SMALL_WIDTH;
     this.ratio = ratio;
     this.theme = theme;
     this.heroBox = box;
-    for (const c of [this.canvas, this.landLayer, this.cableLayer]) { c.width = px; c.height = py; }
+    for (const c of [this.chart, this.live]) { c.width = px; c.height = py; }
+    this.cableLayer = sizedCanvas(px, py);
+    this.keepChart = sizedCanvas(px, py);
+    this.keepLive = sizedCanvas(px, py);
 
     const h1 = this.boxOf("h1"), standfirst = this.boxOf(".standfirst"), photo = this.boxOf(".portrait img", false);
-    let miami, degPx;
-    if (this.small) {
-      degPx = CONFIG.DEG_PX_SMALL;
-      miami = [width * CONFIG.MIAMI_SMALL[0], photo ? photo.top + CONFIG.MIAMI_SMALL[1] : height * 0.44];
-    } else {
-      degPx = clamp(height / 36, ...CONFIG.DEG_PX);
-      miami = photo ? [photo.left - CONFIG.MIAMI_GAP, photo.bottom + CONFIG.MIAMI_DROP] : [width * CONFIG.MIAMI_FALLBACK[0], height * CONFIG.MIAMI_FALLBACK[1]];
-    }
+    const stamp = this.boxOf(".stamp", false), tabs = this.boxOf(".tabs", false);
+    const { miami, degPx } = placeMap(width, height, photo, this.small);
     this.view = makeView(width, height, miami, degPx);
-    this.scene = buildScene(this.data, this.view, rasterLandOnCanvas);
-    this.zones(h1, standfirst, photo);
+    this.boxes = {
+      text: h1 && standfirst ? { left: Math.min(h1.left, standfirst.left), right: Math.max(h1.right, standfirst.right), top: h1.top, bottom: standfirst.bottom } : h1 || standfirst,
+      band: stamp && tabs ? { left: stamp.left, right: stamp.right, top: stamp.top, bottom: tabs.bottom } : stamp || tabs,
+      photo,
+    };
+    // Where a label may go: clear of the edges' fade, the words and the photo.
+    this.stage = { left: 14, right: width - 40, top: 26, bottom: height * (1 - CONFIG.EDGE_FADE.bottom) - 4 };
+    this.avoid = [photo, h1, standfirst, this.boxes.band].filter(Boolean);
+
+    this.project();
+    this.paintKeep(this.keepChart, "chart");
+    this.paintKeep(this.keepLive, "live");
+    this.paintChart();
+    this.paintCables();
+    this.placeSeaNames();
+    this.sizeSea();
 
     this.lit = this.shown = -1;
     this.light = 0;
-    this.packets = [];
-    const count = this.reduced ? 0 : this.small ? CONFIG.PACKETS_SMALL : CONFIG.PACKETS;
-    for (let n = 0; n < count; n++) { const p = this.launch(true); if (p) this.packets.push(p); }
-    this.paintLayers();
+    this.pulses = [];
+    this.ripples = [];
+    this.nextPulse = 0;
+    this.labels = new Map();
+    if (!this.reduced && !this.intro) this.seed();
     this.draw();
+    this.shimmer(0, true);
     this.sync();
   }
 
-  // Per cell: how far inside the quiet zone (0 to 1), how far inside the band,
-  // the fade at the hero's edges, and whether the photo covers it.
-  zones(h1, standfirst, photo) {
-    const { cols, rows, cw, ch } = this.view;
-    const n = cols * rows;
-    this.quiet = new Float32Array(n);
-    this.band = new Float32Array(n);
-    this.edge = new Float32Array(n);
-    this.covered = new Uint8Array(n);
-    const [padX, padY] = CONFIG.QUIET_PAD;
-    const pad = (b, x, y) => b && { cx: (b.left + b.right) / 2, cy: (b.top + b.bottom) / 2, hx: (b.right - b.left) / 2 + x, hy: (b.bottom - b.top) / 2 + y };
-    const words = [h1, standfirst].filter(Boolean);
-    const main = words.length ? pad({
-      left: Math.min(...words.map((b) => b.left)), right: Math.max(...words.map((b) => b.right)),
-      top: Math.min(...words.map((b) => b.top)), bottom: Math.max(...words.map((b) => b.bottom)),
-    }, padX, padY) : null;
-    const bands = [".stamp", ".tabs"].map((s) => pad(this.boxOf(s), CONFIG.BAND_PAD, CONFIG.BAND_PAD)).filter(Boolean);
-    this.keepClear = [main, ...bands].filter(Boolean);
-    if (photo) this.keepClear.push(pad(photo, 12, 12));
-    const photoR = photo ? (photo.right - photo.left) / 2 + 2 : 0;
-    const pcx = photo ? (photo.left + photo.right) / 2 : 0, pcy = photo ? (photo.top + photo.bottom) / 2 : 0;
-    const { side, bottom } = CONFIG.EDGE_FADE;
-    for (let r = 0; r < rows; r++) {
-      const y = (r + 0.5) * ch, fy = smooth((1 - (r + 0.5) / rows) / bottom);
-      for (let c = 0; c < cols; c++) {
-        const x = (c + 0.5) * cw, i = r * cols + c;
-        const fx = (c + 0.5) / cols;
-        this.edge[i] = fy * smooth(fx / side) * smooth((1 - fx) / side);
-        if (main) this.quiet[i] = 1 - smooth(boxDistance(x, y, main, CONFIG.QUIET_RADIUS) / CONFIG.QUIET_FEATHER);
-        for (const b of bands) this.band[i] = Math.max(this.band[i], 1 - smooth(boxDistance(x, y, b, 4) / CONFIG.BAND_FEATHER));
-        if (photo && Math.hypot(x - pcx, y - pcy) < photoR) this.covered[i] = 1;
+  // Every cable's points in pixels, its routes cut where they leave the
+  // screen, and a grid of points for finding the cable under the pointer.
+  project() {
+    const { view } = this, { width, height } = view;
+    const on = (x, y, pad) => x >= -pad && x <= width + pad && y >= -pad && y <= height + pad;
+    const cell = this.gridCell = 32;
+    this.gridCols = Math.ceil(width / cell) + 1;
+    this.grid = new Map();
+    for (const spot of this.spots) { spot.x = view.x(spot.lon); spot.y = view.y(spot.lat); spot.on = on(spot.x, spot.y, 4); }
+    let longest = 0;
+    for (const cable of this.cables) {
+      const { net } = cable, n = net.count;
+      const x = cable.x = new Float32Array(n), y = cable.y = new Float32Array(n);
+      let reach = 0;
+      for (let i = 0; i < n; i++) {
+        x[i] = view.x(net.lon[i]); y[i] = view.y(net.lat[i]);
+        if (!on(x[i], y[i], 24)) continue;
+        if (net.dist[i] > reach && net.dist[i] !== Infinity) reach = net.dist[i];
+        if (i % 2 === 0 && on(x[i], y[i], 0)) {
+          const key = Math.floor(y[i] / cell) * this.gridCols + Math.floor(x[i] / cell);
+          const list = this.grid.get(key);
+          if (list) list.push(cable.index, i); else this.grid.set(key, [cable.index, i]);
+        }
+      }
+      cable.reach = reach;        // How far from Florida the cable is still on screen
+      if (reach > longest) longest = reach;
+      cable.strokes = net.pieces.filter((piece) => { for (const i of piece) if (on(x[i], y[i], 8)) return true; return false; });
+      cable.homes = cable.spots.filter((s) => s.florida);
+      cable.home = cable.homes[0] || null;
+      cable.end = view.project(cable.far.lon, cable.far.lat);
+
+      const seen = new Set();
+      cable.routes = [];
+      cable.routeTo = new Map();
+      for (const route of net.routes) {
+        const { nodes } = route;
+        let cut = nodes.length;
+        for (let i = 0; i < nodes.length; i++) if (!on(x[nodes[i]], y[nodes[i]], 40)) { cut = i + 1; break; }
+        const made = this.makeRoute(cable, nodes.subarray(0, cut), cut === nodes.length ? cable.spots[route.landing] : null);
+        cable.routeTo.set(route.landing, made);
+        const key = nodes[cut - 1];
+        if (cable.planned || made.total < 60 || seen.has(key)) continue;
+        seen.add(key);
+        cable.routes.push(made);
       }
     }
+    // The intro's order: a sweep around Florida, north first, then clockwise.
+    const { hold, stagger, draw, ring } = CONFIG.INTRO;
+    const bearing = (c) => { const h = c.home || { x: view.miami[0], y: view.miami[1] }; return (Math.atan2(c.end[0] - h.x, -(c.end[1] - h.y)) + Math.PI * 2) % (Math.PI * 2); };
+    const order = [...this.cables].sort((a, b) => bearing(a) - bearing(b));
+    order.forEach((cable, i) => {
+      cable.delay = hold + stagger * i / Math.max(1, order.length - 1);
+      cable.duration = lerp(draw[0], draw[1], longest ? cable.reach / longest : 0);
+    });
+    this.introLength = hold + stagger + draw[1] + ring;
   }
 
-  // What a layer keeps in this cell, given its floor inside the quiet zone.
-  keep(i, floor) {
-    if (this.covered[i]) return 0;
-    return (1 - this.quiet[i] * (1 - floor)) * (1 - this.band[i] * (1 - CONFIG.BAND_FLOOR)) * this.edge[i];
+  makeRoute(cable, nodes, spot) {
+    const n = nodes.length, x = new Float32Array(n), y = new Float32Array(n), at = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      x[i] = cable.x[nodes[i]]; y[i] = cable.y[nodes[i]];
+      if (i) at[i] = at[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]);
+    }
+    // The Florida mark the route starts from.
+    let from = null, near = Infinity;
+    for (const s of cable.homes) { const d = Math.hypot(s.x - x[0], s.y - y[0]); if (d < near) { near = d; from = s; } }
+    return { x, y, at, total: n ? at[n - 1] : 0, spot, from };
   }
 
-  /* -------------------------------------------------------------- packets */
+  /* -------------------------------------------------------- static layers */
 
-  // A new packet on a cable no other packet is using, picked by on-screen length.
-  launch(scatter = false, only = -1, extra = false) {
-    const busy = new Set(this.packets.map((p) => p.cable));
-    const pool = only >= 0 ? [this.scene.cables[only]] : this.scene.cables.filter((c) => c.routes.length && !busy.has(c.index));
-    if (!pool.length || !pool[0].routes.length) return null;
-    let pick = Math.random() * pool.reduce((s, c) => s + c.size, 0), cable = pool[0];
-    for (const c of pool) { pick -= c.size; if (pick <= 0) { cable = c; break; } }
-    const route = cable.routes[Math.floor(Math.random() * cable.routes.length)];
-    const length = route.length / 2;
-    const [lo, hi] = CONFIG.PACKET_SPEED, [restLo, restHi] = CONFIG.PACKET_REST;
+  trace(ctx, ring) {
+    const { view } = this;
+    ctx.moveTo(view.x(ring[0]), view.y(ring[1]));
+    for (let i = 2; i < ring.length; i += 2) ctx.lineTo(view.x(ring[i]), view.y(ring[i + 1]));
+    ctx.closePath();
+  }
+
+  // What of a layer survives: all of it in the open, less behind the words,
+  // nothing at the hero's bottom and side edges.
+  paintKeep(canvas, layer) {
+    const { width, height } = this.view, k = this.ratio, ctx = canvas.getContext("2d");
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = "destination-out";
+    const { QUIET, BAND, EDGE_FADE } = CONFIG, { text, band } = this.boxes;
+    softBox(ctx, k, text, QUIET.pad[0], QUIET.pad[1], QUIET.blur, QUIET[layer][0]);
+    softBox(ctx, k, text, 0, 0, QUIET.inner, QUIET[layer][1]);
+    softBox(ctx, k, band, BAND.pad[0], BAND.pad[1], BAND.blur, BAND[layer]);
+    const fade = (x0, y0, x1, y1, rect) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,1)");
+      ctx.fillStyle = g; ctx.fillRect(...rect);
+    };
+    const b = height * EDGE_FADE.bottom, s = width * EDGE_FADE.side;
+    fade(0, height - b, 0, height, [0, height - b, width, b + 1]);
+    fade(s, 0, 0, 0, [0, 0, s, height]);
+    fade(width - s, 0, width, 0, [width - s, 0, s, height]);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // The chart: the sea tinted by depth, contour hairlines, the grid, the land
+  // and the coast. Drawn once per size and theme.
+  paintChart() {
+    const { view, theme } = this, { width, height } = view, k = this.ratio;
+    const ink = (a) => rgba(theme.ink, a);
+
+    // The tint is lightest on the shelves; each deeper level takes some away.
+    const water = sizedCanvas(this.chart.width, this.chart.height), w = water.getContext("2d");
+    w.setTransform(k, 0, 0, k, 0, 0);
+    // Only inside the window the depth data covers; beyond it the sea is unknown.
+    const { west, east, south, north } = this.data.box;
+    w.fillStyle = rgba(theme.tint, theme.tint[3]);
+    w.fillRect(view.x(west), view.y(north), view.x(east) - view.x(west), view.y(south) - view.y(north));
+    w.globalCompositeOperation = "destination-out";
+    this.depths.forEach((rings, level) => {
+      w.fillStyle = `rgba(0,0,0,${CONFIG.DEPTH_CUT[level] ?? 0.3})`;
+      w.beginPath();
+      for (const ring of rings) this.trace(w, ring);
+      w.fill("evenodd");
+    });
+    w.fillStyle = "#000";
+    w.beginPath();
+    for (const ring of this.land) this.trace(w, ring);
+    w.fill();
+
+    const ctx = this.chart.getContext("2d");
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(water, 0, 0, width, height);
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = ink(CONFIG.CONTOUR);
+    ctx.lineWidth = 0.5;
+    for (const rings of this.depths.slice(0, 6)) {
+      ctx.beginPath();
+      for (const ring of rings) this.trace(ctx, ring);
+      ctx.stroke();
+    }
+    // Sea and contours fade out toward the edge of that window, so it never
+    // shows as a line on a very wide screen.
+    this.fadeWindow(ctx);
+    // The grid, every ten degrees, on whole pixels so the hairlines stay crisp.
+    const lons = [], lats = [];
+    ctx.strokeStyle = ink(CONFIG.GRID);
+    ctx.beginPath();
+    for (let lon = -170; lon <= 10; lon += 10) { const x = Math.round(view.x(lon)) + 0.5; if (x < 0 || x > width) continue; lons.push([lon, x]); ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+    for (let lat = -40; lat <= 60; lat += 10) { const y = Math.round(view.y(lat)) + 0.5; if (y < 0 || y > height) continue; lats.push([lat, y]); ctx.moveTo(0, y); ctx.lineTo(width, y); }
+    ctx.stroke();
+    ctx.fillStyle = ink(CONFIG.LAND);
+    ctx.beginPath();
+    for (const ring of this.land) this.trace(ctx, ring);
+    ctx.fill();
+    ctx.strokeStyle = ink(CONFIG.COAST);
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(this.keepChart, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+
+    // Grid labels sit at the frame's edge, where nothing else is.
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.font = `400 9px ${FONT}`;
+    spacing(ctx, 1);
+    ctx.fillStyle = ink(CONFIG.GRID_LABEL);
+    ctx.textBaseline = "alphabetic";
+    const free = (x, y) => !this.avoid.some((b) => inside(x, y, b, 14));
+    const side = width * CONFIG.EDGE_FADE.side;
+    ctx.textAlign = "left";
+    for (const [lon, x] of lons) {
+      if (x < side || x + 44 > width - side || !free(x + 20, 12)) continue;
+      ctx.fillText(lon === 0 ? "0°" : `${Math.abs(lon)}°${lon < 0 ? "W" : "E"}`, x + 5, 15);
+    }
+    ctx.textAlign = "right";
+    for (const [lat, y] of lats) {
+      if (y < 30 || y > this.stage.bottom || !free(width - 30, y - 6)) continue;
+      ctx.fillText(lat === 0 ? "0°" : `${Math.abs(lat)}°${lat > 0 ? "N" : "S"}`, width - 10, y - 5);
+    }
+    spacing(ctx, 0);
+    ctx.textAlign = "left";
+  }
+
+  // Rubs out whatever is drawn toward the edges of the depth data's window.
+  fadeWindow(ctx) {
+    const { view } = this, { west, east, south, north } = this.data.box;
+    const bx = [view.x(west), view.x(east)], by = [view.y(north), view.y(south)], soft = 70;
+    const edge = (x0, y0, x1, y1, rect) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g; ctx.fillRect(...rect);
+    };
+    ctx.globalCompositeOperation = "destination-out";
+    edge(bx[0], 0, bx[0] + soft, 0, [bx[0] - 2, by[0] - 2, soft + 2, by[1] - by[0] + 4]);
+    edge(bx[1], 0, bx[1] - soft, 0, [bx[1] - soft, by[0] - 2, soft + 2, by[1] - by[0] + 4]);
+    edge(0, by[0], 0, by[0] + soft, [bx[0] - 2, by[0] - 2, bx[1] - bx[0] + 4, soft + 2]);
+    edge(0, by[1], 0, by[1] - soft, [bx[0] - 2, by[1] - soft, bx[1] - bx[0] + 4, soft + 2]);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // One cable's strokes, as far from Florida as `reach` (map units).
+  strokeCable(ctx, cable, reach) {
+    const { x, y, net } = cable, d = net.dist;
+    ctx.beginPath();
+    for (const piece of cable.strokes) {
+      let prev = piece[0];
+      if (d[prev] > reach) continue;
+      ctx.moveTo(x[prev], y[prev]);
+      for (let i = 1; i < piece.length; i++) {
+        const n = piece[i];
+        if (d[n] <= reach) { ctx.lineTo(x[n], y[n]); prev = n; continue; }
+        const t = (reach - d[prev]) / (d[n] - d[prev] || 1);
+        ctx.lineTo(lerp(x[prev], x[n], t), lerp(y[prev], y[n], t));
+        break;
+      }
+    }
+    ctx.stroke();
+  }
+
+  restStyle(ctx, cable) {
+    ctx.strokeStyle = rgba(this.theme.ink, cable.planned ? CONFIG.CABLE_PLANNED : CONFIG.CABLE);
+    ctx.lineWidth = CONFIG.CABLE_WIDTH;
+    ctx.setLineDash(cable.planned ? CONFIG.DASH : []);
+  }
+
+  // A landing mark: a small open ring the cable stops at, or a solid dot for
+  // a Florida end. The ring is cleared first so the line does not run through it.
+  mark(ctx, spot, alpha, colour, size = 1, strong = false) {
+    if (!spot.on || alpha <= 0) return;
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "#000";
+    ctx.beginPath(); ctx.arc(spot.x, spot.y, 2.4 * size, 0, 7); ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+    if (spot.florida) {
+      ctx.fillStyle = rgba(colour, 0.9);
+      ctx.beginPath(); ctx.arc(spot.x, spot.y, 1.7 * size, 0, 7); ctx.fill();
+    } else {
+      ctx.strokeStyle = rgba(colour, strong ? 1 : spot.live ? 0.68 : 0.4);
+      ctx.lineWidth = strong ? 1 : 0.85;
+      ctx.beginPath(); ctx.arc(spot.x, spot.y, 1.9 * size, 0, 7); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // All the cables at rest, with their landing marks, kept as one picture.
+  paintCables() {
+    const { width, height } = this.view, k = this.ratio, ctx = this.cableLayer.getContext("2d");
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    for (const cable of this.cables) { this.restStyle(ctx, cable); this.strokeCable(ctx, cable, Infinity); }
+    ctx.setLineDash([]);
+    for (const spot of this.spots) this.mark(ctx, spot, 1, this.theme.ink);
+  }
+
+  // Each sea's name goes at the first of its spots that is on stage and
+  // clear of the words and the photo.
+  placeSeaNames() {
+    const { view, ctx, stage } = this;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = `400 10px ${FONT}`;
+    spacing(ctx, 5);
+    this.seaNames = [];
+    for (const [text, places] of SEA_NAMES) {
+      const w = ctx.measureText(text).width;
+      for (const [lon, lat] of places) {
+        const [x, y] = view.project(lon, lat);
+        const box = { left: x - w / 2, right: x + w / 2, top: y - 10, bottom: y + 4 };
+        if (box.left < stage.left + 10 || box.right > stage.right - 10 || box.top < stage.top + 16 || box.bottom > stage.bottom) continue;
+        if (this.avoid.some((b) => overlap(box, b, 12))) continue;
+        this.seaNames.push({ text, x, y, box, alpha: 1 });
+        break;
+      }
+    }
+    spacing(ctx, 0);
+    ctx.restore();
+  }
+
+  /* ---------------------------------------------------------------- light */
+
+  // Start with light already spread along the cables, as if it had been
+  // running a while.
+  seed() {
+    const count = this.small ? CONFIG.PULSES_SMALL : CONFIG.PULSES;
+    for (let n = 0; n < count; n++) { const p = this.launch(-1, true); if (p) this.pulses.push(p); }
+  }
+
+  ready(cable) { return !this.intro || this.intro.t >= cable.delay + cable.duration; }
+
+  launch(only = -1, scatter = false, extra = false) {
+    const pool = (only >= 0 ? [this.cables[only]] : this.cables).filter((c) => c.routes.length && this.ready(c));
+    if (!pool.length) return null;
+    // Newer cables carry more light; a cable already busy is passed over.
+    const busy = (c) => this.pulses.reduce((n, p) => n + (p.cable === c.index && !p.extra ? 1 : 0), 0);
+    let total = 0;
+    const weights = pool.map((c) => { const w = c.weight / (1 + busy(c) * 1.6); total += w; return w; });
+    let pick = Math.random() * total, cable = pool[0];
+    for (let i = 0; i < pool.length; i++) { pick -= weights[i]; if (pick <= 0) { cable = pool[i]; break; } }
+    // Longer routes are picked more often: they are on screen longer.
+    let sum = 0;
+    for (const r of cable.routes) sum += r.total;
+    let at = Math.random() * sum, route = cable.routes[0];
+    for (const r of cable.routes) { at -= r.total; if (at <= 0) { route = r; break; } }
+    const [slow, fast] = CONFIG.PULSE_SPEED, [short, long] = CONFIG.PULSE_TAIL;
+    const pace = Math.random();
+    const dir = Math.random() < CONFIG.OUTWARD ? 1 : -1;
     return {
-      cable: cable.index, route, length, extra,
-      outward: only >= 0 || Math.random() < CONFIG.OUTWARD,
-      at: scatter ? Math.random() * length * 0.8 : 0,
-      speed: lo + (hi - lo) * Math.random(),
-      rest: scatter || only >= 0 ? 0 : restLo + (restHi - restLo) * Math.random(),
+      cable: cable.index, route, dir, extra,
+      speed: lerp(slow, fast, pace) * (this.small ? 0.85 : 1),
+      tail: lerp(short, long, pace),
+      s: scatter ? Math.random() * route.total : dir > 0 ? 0 : route.total,
     };
   }
 
+  ripple(spot, strength) {
+    if (!spot || !spot.on || this.clock - spot.rippled < CONFIG.RIPPLE.rest) return;
+    spot.rippled = this.clock;
+    this.ripples.push({ spot, born: this.clock, strength });
+  }
+
+  endIntro() {
+    this.intro = null;
+    for (const c of this.layers) c.classList.remove("is-intro");
+  }
+
+  // How far along a cable the intro has drawn: -1 before it starts, Infinity
+  // once it is done (or when there is no intro).
+  introReach(cable) {
+    if (!this.intro) return Infinity;
+    const t = (this.intro.t - cable.delay) / cable.duration;
+    if (t >= 1) return Infinity;
+    return t <= 0 ? -1 : easeInOut(t) * (cable.reach + STEP);
+  }
+
   advance(dt) {
-    for (let n = this.packets.length - 1; n >= 0; n--) {
-      const p = this.packets[n];
-      if (p.rest > 0) { p.rest -= dt; continue; }
-      p.at += p.speed * dt;
-      if (p.at < p.length) continue;
-      if (p.extra) { this.packets.splice(n, 1); continue; }
-      // Off the end: remove it first, so the next one picks a different cable.
-      this.packets.splice(n, 1);
-      const next = this.launch(false);
-      if (next) this.packets.splice(n, 0, next);
+    this.clock += dt;
+    const { intro } = this;
+    if (intro) {
+      if (!intro.t) { try { sessionStorage.setItem(CONFIG.INTRO.key, "1"); } catch { /* Private mode: the intro plays again next time. */ } }
+      intro.t += dt;
+      for (const cable of this.cables) {
+        const reach = this.introReach(cable);
+        cable.spots.forEach((spot, i) => {
+          if (spot.shownAt >= 0) return;
+          const node = cable.net.landingNode[i];
+          const arrived = spot.florida ? intro.t > CONFIG.INTRO.hold * 0.5 : node >= 0 ? cable.net.dist[node] <= reach : reach === Infinity;
+          if (arrived) spot.shownAt = intro.t;
+        });
+      }
+      if (intro.t >= this.introLength) this.endIntro();
     }
-    // The light fades out from the old cable before it comes up on the new one.
-    if (this.lit !== this.shown) {
-      this.light -= dt / CONFIG.LIGHT_OUT;
-      if (this.light <= 0) { this.light = 0; this.shown = this.lit; }
-    } else if (this.shown >= 0 && this.light < 1) {
-      this.light = Math.min(1, this.light + dt / CONFIG.LIGHT_IN);
+
+    // The light fades out on the old cable before it comes up on the new one.
+    if (this.shown !== this.lit && this.light <= 0) this.shown = this.lit;
+    const target = this.shown === this.lit && this.lit >= 0 ? 1 : 0;
+    const rate = dt / (target > this.light ? CONFIG.LIGHT_IN : this.lit >= 0 ? CONFIG.LIGHT_OUT * 0.4 : CONFIG.LIGHT_OUT);
+    this.light = target > this.light ? Math.min(1, this.light + rate) : Math.max(0, this.light - rate);
+    const glow = smooth(this.light);
+
+    for (const p of this.pulses) {
+      const quick = p.cable === this.shown ? 1 + (CONFIG.LIT_SPEED - 1) * glow : 1;
+      p.s += p.dir * p.speed * quick * dt;
+      if (p.dir > 0 && p.s >= p.route.total) { p.done = true; if (p.route.spot) this.ripple(p.route.spot, p.cable === this.shown ? 1 : 0.7); }
+      else if (p.dir < 0 && p.s <= 0) { p.done = true; this.ripple(p.route.from, 0.5); }
+    }
+    this.pulses = this.pulses.filter((p) => !p.done);
+    this.ripples = this.ripples.filter((r) => this.clock - r.born < CONFIG.RIPPLE.life);
+
+    const want = this.small ? CONFIG.PULSES_SMALL : CONFIG.PULSES;
+    const base = this.pulses.reduce((n, p) => n + (p.extra ? 0 : 1), 0);
+    if (base < want && this.clock >= this.nextPulse) {
+      const p = this.launch();
+      if (p) this.pulses.push(p);
+      const [a, b] = CONFIG.PULSE_GAP;
+      this.nextPulse = this.clock + lerp(a, b, Math.random()) * (base < want * 0.6 ? 0.4 : 1);
+    }
+    // A lit cable gets busier.
+    if (this.lit >= 0 && this.shown === this.lit && this.clock >= (this.nextExtra || 0)) {
+      const extras = this.pulses.reduce((n, p) => n + (p.extra && p.cable === this.lit ? 1 : 0), 0);
+      if (extras < CONFIG.LIT_EXTRA) { const p = this.launch(this.lit, false, true); if (p) this.pulses.push(p); }
+      this.nextExtra = this.clock + CONFIG.LIT_GAP * lerp(0.7, 1.4, Math.random());
+    }
+
+    // A sea's name steps aside while a label sits on it.
+    const label = this.light > 0 && this.shown >= 0 ? this.labelFor(this.cables[this.shown]) : null;
+    for (const name of this.seaNames) {
+      const hidden = label && overlap(name.box, label.box, 10);
+      name.alpha = clamp(name.alpha + (hidden ? -1 : 1) * dt / 0.3);
     }
   }
 
@@ -545,43 +998,41 @@ export class LandingStation {
   }
 
   // Cables near a point, nearest first, with their distance in pixels.
-  near(x, y, reach) {
-    const { cw, ch, cols } = this.view;
-    const found = [];
-    for (const cable of this.scene.cables) {
-      let best = reach * reach;
-      for (const i of cable.cells) {
-        const dx = (i % cols + 0.5) * cw - x, dy = (Math.floor(i / cols) + 0.5) * ch - y;
-        const d = dx * dx + dy * dy;
-        if (d < best) best = d;
+  near(px, py, reach) {
+    const cell = this.gridCell, best = new Map();
+    for (let gy = Math.floor((py - reach) / cell); gy <= Math.floor((py + reach) / cell); gy++) {
+      for (let gx = Math.max(0, Math.floor((px - reach) / cell)); gx <= Math.min(this.gridCols - 1, Math.floor((px + reach) / cell)); gx++) {
+        const list = this.grid.get(gy * this.gridCols + gx);
+        if (!list) continue;
+        for (let i = 0; i < list.length; i += 2) {
+          const cable = this.cables[list[i]], n = list[i + 1];
+          const d = Math.hypot(cable.x[n] - px, cable.y[n] - py);
+          if (d <= reach && d < (best.get(cable) ?? Infinity)) best.set(cable, d);
+        }
       }
-      if (best < reach * reach) found.push({ cable, d: Math.sqrt(best) });
     }
-    return found.sort((a, b) => a.d - b.d);
+    return [...best].map(([cable, d]) => ({ cable, d })).sort((a, b) => a.d - b.d);
   }
 
   point(clientX, clientY, tap) {
-    if (!this.scene) return;
+    if (!this.view || this.intro) return;
     const box = this.hero.getBoundingClientRect();
     const x = clientX - box.left, y = clientY - box.top;
-    const { cw, ch } = this.view;
-    const found = this.near(x, y, (tap ? CONFIG.REACH_TOUCH : CONFIG.REACH) * cw);
+    const found = this.near(x, y, tap ? CONFIG.REACH_TOUCH : CONFIG.REACH);
     if (!found.length) { this.setLit(-1); return; }
-    const tied = found.filter((f) => f.d - found[0].d <= cw / 2).map((f) => f.cable);
+    const tied = found.filter((f) => f.d - found[0].d <= CONFIG.TIE).map((f) => f.cable);
     let pick;
-    const again = tap && this.lastTap && Math.hypot(x - this.lastTap[0], y - this.lastTap[1]) < cw * 1.5;
+    const again = tap && this.lastTap && Math.hypot(x - this.lastTap[0], y - this.lastTap[1]) < 14;
     if (again && tied.length > 1) {
       const at = tied.findIndex((c) => c.index === this.lit);
       pick = tied[(at + 1) % tied.length];
     } else if (tied.some((c) => c.index === this.lit)) {
-      pick = this.scene.cables[this.lit];
+      pick = this.cables[this.lit];
     } else if (tied.length > 1) {
       // Equally near: the cable that heads the way the pointer is from Florida.
       const bearing = (c) => {
         if (!c.home) return Infinity;
-        const [hx, hy] = [(c.home[0] + 0.5) * cw, (c.home[1] + 0.5) * ch];
-        const [ex, ey] = [c.endCell[0] * cw, c.endCell[1] * ch];
-        const a = Math.atan2(ey - hy, ex - hx) - Math.atan2(y - hy, x - hx);
+        const a = Math.atan2(c.end[1] - c.home.y, c.end[0] - c.home.x) - Math.atan2(y - c.home.y, x - c.home.x);
         return Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
       };
       pick = tied.reduce((a, b) => (bearing(b) < bearing(a) ? b : a));
@@ -593,230 +1044,361 @@ export class LandingStation {
   setLit(index) {
     if (index === this.lit) return;
     this.lit = index;
-    // A lit cable with no packet on it gets one, outward, as an extra.
-    if (index >= 0 && !this.reduced && !this.packets.some((p) => p.cable === index)) {
-      const p = this.launch(false, index, true);
-      if (p) this.packets.push(p);
-    }
+    this.nextExtra = 0;
     if (!this.frame) {
       // Nothing is animating (reduced motion, or paused): switch at once.
       this.shown = index;
       this.light = index >= 0 ? 1 : 0;
+      const label = index >= 0 ? this.labelFor(this.cables[index]) : null;
+      for (const name of this.seaNames) name.alpha = label && overlap(name.box, label.box, 10) ? 0 : 1;
       this.draw();
     }
   }
 
-  /* -------------------------------------------------------------- drawing */
+  /* --------------------------------------------------------------- labels */
 
-  font(weight = "") { return `${weight}${(this.view.ch * this.ratio * 0.9).toFixed(2)}px ${FONT_STACK}`; }
+  // Where a cable's label goes, worked out once per size. The label names the
+  // far end: beside its mark if that is on stage, otherwise where the cable
+  // leaves the stage on its way there, with an arrow.
+  labelFor(cable) {
+    if (this.labels.has(cable.index)) return this.labels.get(cable.index);
+    const { stage, avoid, ctx } = this, size = CONFIG.LABEL_SIZE;
+    const city = cable.far.place.toUpperCase();
+    const note = `${cable.title}  ·  ${cable.planned ? "planned " : ""}${cable.year}`;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = `500 ${size}px ${FONT}`;
+    spacing(ctx, 1.5);
+    const cityWidth = ctx.measureText(city).width;
+    ctx.font = `400 ${size}px ${FONT}`;
+    spacing(ctx, 0.3);
+    const noteWidth = ctx.measureText(note).width;
+    spacing(ctx, 0);
+    ctx.restore();
 
-  flush(ctx, batches, styles) {
-    const { cw, ch } = this.view, k = this.ratio;
-    ctx.font = this.font();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    for (let t = 0; t < TONES; t++) {
-      const list = batches[t];
-      if (!list.length) continue;
-      ctx.fillStyle = styles[t];
-      for (let i = 0; i < list.length; i += 3) ctx.fillText(list[i + 2], (list[i] + 0.5) * cw * k, (list[i + 1] + 0.5) * ch * k);
+    const clear = (x, y) => inside(x, y, stage) && !avoid.some((b) => inside(x, y, b, 6));
+    const farIndex = cable.landings.indexOf(cable.far);
+    const route = cable.routeTo.get(farIndex);
+    const endSpot = cable.spots[farIndex];
+    // Anchors to try: the far end itself, or else points back along the way
+    // to it, starting from where the cable leaves the stage.
+    const anchors = [];
+    if (endSpot && clear(endSpot.x, endSpot.y)) anchors.push({ x: endSpot.x, y: endSpot.y, arrow: null });
+    else if (route && route.x.length > 1) {
+      let last = -1;
+      for (let i = 0; i < route.x.length; i++) {
+        if (clear(route.x[i], route.y[i])) last = i;
+        else if (last >= 0) break;
+      }
+      for (let i = last, back = 0; i > 0 && back < 6; i -= 12, back++) {
+        const j = Math.max(0, i - 4);
+        anchors.push({ x: route.x[i], y: route.y[i], arrow: Math.atan2(route.y[i] - route.y[j], route.x[i] - route.x[j]) });
+      }
     }
+    if (!anchors.length) {
+      // No route to follow: the point of the cable nearest its far end.
+      let best = -1, bestD = Infinity;
+      for (let i = 0; i < cable.net.count; i++) {
+        if (!clear(cable.x[i], cable.y[i])) continue;
+        const d = Math.hypot(cable.x[i] - cable.end[0], cable.y[i] - cable.end[1]);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      if (best < 0) { this.labels.set(cable.index, null); return null; }
+      anchors.push({ x: cable.x[best], y: cable.y[best], arrow: Math.atan2(cable.end[1] - cable.y[best], cable.end[0] - cable.x[best]) });
+    }
+
+    const height = size * 2 + 9;
+    let pick = null, top = -Infinity;
+    anchors.forEach((anchor, order) => {
+      const lead = anchor.arrow === null ? 0 : 15;
+      const width = Math.max(cityWidth + lead, noteWidth);
+      for (const gap of [14, 26, 42]) {
+        for (const [dx, dy] of [[1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1], [0, 1]]) {
+          const left = dx > 0 ? anchor.x + gap : dx < 0 ? anchor.x - gap - width : anchor.x - width / 2;
+          const up = gap * (dx ? 0.7 : 1);
+          const topY = dy === 0 ? anchor.y - height / 2 : dy < 0 ? anchor.y - up - height : anchor.y + up;
+          const box = { left, right: left + width, top: topY, bottom: topY + height };
+          if (box.left < stage.left || box.right > stage.right || box.top < stage.top || box.bottom > stage.bottom) continue;
+          let score = -gap * 0.3 - order * 14 - (dy > 0 ? 3 : 0) - (dx === 0 ? 2 : 0);
+          for (const b of avoid) if (overlap(box, b, 8)) score -= 200;
+          // Clear air around the lit cable itself, up to a point.
+          let air = 18;
+          for (let i = 0; i < cable.net.count; i += 2) {
+            const ex = Math.max(box.left - cable.x[i], 0, cable.x[i] - box.right), ey = Math.max(box.top - cable.y[i], 0, cable.y[i] - box.bottom);
+            const d = Math.hypot(ex, ey);
+            if (d < air) { air = d; if (!air) break; }
+          }
+          score += air * 2;
+          // And not on top of other landings' marks, where there is a choice.
+          for (const spot of this.spots) if (spot.on && inside(spot.x, spot.y, box, 3)) score -= 6;
+          if (score > top) { top = score; pick = { anchor, box, lead, beside: dy === 0 }; }
+        }
+      }
+    });
+    if (!pick) { this.labels.set(cable.index, null); return null; }
+    const { anchor, box } = pick;
+    // The way the label slides in: away from its anchor. A label set level
+    // with a landing's mark also gets a short leader from the mark.
+    const tx = clamp(anchor.x, box.left, box.right), ty = clamp(anchor.y, box.top + 5, box.bottom - 5);
+    const length = Math.hypot(tx - anchor.x, ty - anchor.y) || 1;
+    const ux = (tx - anchor.x) / length, uy = (ty - anchor.y) / length;
+    const label = {
+      city, note, box, lead: pick.lead, arrow: anchor.arrow, anchor,
+      leader: anchor.arrow === null && pick.beside && length > 13 ? [anchor.x + ux * 6, anchor.y, tx - ux * 5, anchor.y] : null,
+      slide: [ux, uy],
+    };
+    this.labels.set(cable.index, label);
+    return label;
   }
 
-  // Land (wash, coast, stipple, landings) and cables: everything that holds still.
-  paintLayers() {
-    const { cols, rows, coverage, cables } = this.scene, theme = this.theme;
-    this.mapStyles = toneStyles(theme.map, theme.gain);
-    this.amberStyles = toneStyles(theme.amber, 1);
-    const Q = CONFIG.QUIET_FLOOR;
-    const land = (i) => coverage[i] >= 0.4;
+  drawLabel(ctx, cable, level) {
+    const label = this.labelFor(cable);
+    if (!label || level <= 0) return;
+    const { theme } = this, size = CONFIG.LABEL_SIZE;
+    // The words slide the last few pixels into place as they fade in.
+    const rise = easeOut(level), shift = (1 - rise) * 7;
+    const x = label.box.left - label.slide[0] * shift, y = label.box.top - label.slide[1] * shift;
+    // A soft patch of the page's own colour, so the words stay clean over the chart.
+    softBox(ctx, this.ratio, label.box, 6, 4, 9, theme.back[3] * smooth(level), theme.back);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    if (label.leader) {
+      const [x0, y0, x1, y1] = label.leader, t = easeOut(level * 1.4);
+      ctx.strokeStyle = rgba(theme.amber, 0.75 * rise);
+      ctx.lineWidth = 0.75;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(lerp(x0, x1, t), lerp(y0, y1, t)); ctx.stroke();
+    }
+    const words = smooth((level - 0.15) / 0.85);
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    if (label.arrow !== null) {
+      ctx.save();
+      ctx.translate(x + 5, y + size * 0.66);
+      ctx.rotate(label.arrow);
+      ctx.strokeStyle = rgba(theme.amber, words);
+      ctx.lineWidth = 1.05;
+      ctx.beginPath(); ctx.moveTo(-4.6, 0); ctx.lineTo(3.4, 0); ctx.moveTo(0.4, -3); ctx.lineTo(3.4, 0); ctx.lineTo(0.4, 3); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.font = `500 ${size}px ${FONT}`;
+    spacing(ctx, 1.5);
+    ctx.fillStyle = rgba(theme.label, 0.96 * words);
+    ctx.fillText(label.city, x + label.lead, y + size);
+    ctx.font = `400 ${size}px ${FONT}`;
+    spacing(ctx, 0.3);
+    ctx.fillStyle = rgba(theme.ink, (theme === PALETTES.light ? 0.66 : 0.6) * smooth((level - 0.3) / 0.7));
+    ctx.fillText(label.note, x, y + size * 2 + 5);
+    spacing(ctx, 0);
+  }
 
-    const lctx = this.landLayer.getContext("2d");
-    lctx.clearRect(0, 0, this.landLayer.width, this.landLayer.height);
-    // A soft wash over the land, one pixel per cell, stretched smooth.
-    const tile = document.createElement("canvas");
-    tile.width = cols; tile.height = rows;
-    const tctx = tile.getContext("2d");
-    if (tctx) {
-      const img = tctx.createImageData(cols, rows), px = img.data;
-      for (let i = 0; i < coverage.length; i++) {
-        px[i * 4] = theme.map[0]; px[i * 4 + 1] = theme.map[1]; px[i * 4 + 2] = theme.map[2];
-        // The wash is too faint to cost the text anything, and dimming it in the
-        // quiet zone would print the zone's box on the land, so only the edges fade it.
-        px[i * 4 + 3] = Math.round(255 * CONFIG.LAND_WASH * theme.gain * clamp(coverage[i]) * this.edge[i]);
-      }
-      tctx.putImageData(img, 0, 0);
-      lctx.imageSmoothingEnabled = true;
-      lctx.imageSmoothingQuality = "high";
-      lctx.drawImage(tile, 0, 0, this.landLayer.width, this.landLayer.height);
-    }
-    const marks = batch();
-    const put = (list, c, r, v, glyph) => { if (v >= 0.5 / TONES) list[toneOf(v)].push(c, r, glyph); };
-    // Past the hero's edge the land carries on, so clamp instead of calling it sea.
-    const cov = (c, r) => coverage[clamp(r, 0, rows - 1) * cols + clamp(c, 0, cols - 1)];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const i = r * cols + c, v = coverage[i];
-        if (v < 0.15) continue;
-        let neighbours = 0;
-        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dc || dr) && cov(c + dc, r + dr) >= 0.4) neighbours++;
-        if (!neighbours) { put(marks, c, r, CONFIG.COAST * this.keep(i, Q.coast), ":"); continue; }
-        if (!land(i)) continue;
-        const sea = cov(c - 1, r) < 0.4 || cov(c + 1, r) < 0.4 || cov(c, r - 1) < 0.4 || cov(c, r + 1) < 0.4;
-        if (sea) {
-          const gx = (cov(c + 1, r) - cov(c - 1, r)) / this.view.cw, gy = (cov(c, r + 1) - cov(c, r - 1)) / this.view.ch;
-          put(marks, c, r, CONFIG.COAST * this.keep(i, Q.coast), coastGlyph(gx * this.view.cw, gy * this.view.cw, v, this.ramp));
-        } else if (c % 4 === (r % 2) * 2 && r % 3 === 0) {
-          // A staggered lattice inside the land: one cell in twelve.
-          put(marks, c, r, CONFIG.STIPPLE * this.keep(i, Q.stipple), ".");
-        }
-      }
-    }
-    // One landing mark per cell, however many cables share it.
-    const landed = new Set();
-    for (const cable of cables) {
-      for (const l of cable.landings) {
-        const i = l.r * cols + l.c;
-        if (!l.shown || landed.has(i)) continue;
-        landed.add(i);
-        put(marks, l.c, l.r, CONFIG.LANDING * this.keep(i, Q.cable), "o");
-      }
-    }
-    this.flush(lctx, marks, this.mapStyles);
+  /* -------------------------------------------------------------- drawing */
 
-    // Cables: walk each route and drop a dot only where no dot is already
-    // within one cell. A lone cable comes out dotted every other cell, and a
-    // corridor that many cables share collapses into one dotted line.
-    const cctx = this.cableLayer.getContext("2d");
-    cctx.clearRect(0, 0, this.cableLayer.width, this.cableLayer.height);
-    const dots = batch(), taken = new Uint8Array(cols * rows);
-    const claim = (c, r, gap) => {
-      for (let dr = -gap; dr <= gap; dr++) {
-        for (let dc = -gap; dc <= gap; dc++) {
-          const cc = c + dc, rr = r + dr;
-          if (cc >= 0 && rr >= 0 && cc < cols && rr < rows && taken[rr * cols + cc]) return false;
-        }
-      }
-      taken[r * cols + c] = 1;
-      return true;
+  // The glow at the head of a pulse, drawn once and stamped.
+  sprite(lit) {
+    const key = `${lit ? "lit" : "rest"}:${this.theme === PALETTES.light ? "light" : "dark"}:${this.ratio}`;
+    this.sprites ||= new Map();
+    if (this.sprites.has(key)) return this.sprites.get(key);
+    const { theme } = this, r = lit ? 15 : 10, k = this.ratio;
+    const c = sizedCanvas(Math.ceil(r * 2 * k), Math.ceil(r * 2 * k)), g = c.getContext("2d");
+    g.setTransform(k, 0, 0, k, 0, 0);
+    const halo = g.createRadialGradient(r, r, 0, r, r, r);
+    halo.addColorStop(0, rgba(theme.amber, lit ? 0.7 : 0.5));
+    halo.addColorStop(0.3, rgba(theme.amber, lit ? 0.24 : 0.15));
+    halo.addColorStop(1, rgba(theme.amber, 0));
+    g.fillStyle = halo;
+    g.fillRect(0, 0, r * 2, r * 2);
+    g.fillStyle = rgba(theme.core, 0.96);
+    g.beginPath(); g.arc(r, r, lit ? 1.45 : 1.1, 0, 7); g.fill();
+    const made = { canvas: c, r };
+    this.sprites.set(key, made);
+    return made;
+  }
+
+  // The point `s` pixels along a route, with the index of the point before it.
+  along(route, s) {
+    const { at, x, y } = route;
+    let lo = 0, hi = at.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (at[mid] <= s) lo = mid; else hi = mid; }
+    const t = clamp((s - at[lo]) / (at[hi] - at[lo] || 1));
+    return [lerp(x[lo], x[hi], t), lerp(y[lo], y[hi], t), lo];
+  }
+
+  // A pulse: a tail that fades out behind a small glowing head.
+  drawPulse(ctx, p, glow) {
+    const { route } = p, { theme } = this;
+    const edge = smooth(Math.min(p.s, route.total - p.s) / CONFIG.PULSE_FADE);
+    if (edge <= 0.01) return;
+    const mine = p.cable === this.shown;
+    const lit = mine ? glow : 0;
+    // While another cable is lit, the rest of the traffic steps back a little.
+    const alpha = edge * (mine ? lerp(0.82, 1, glow) : lerp(0.82, 0.55, glow));
+    const back = clamp(p.s - p.dir * p.tail * (1 + 0.5 * lit), 0, route.total);
+    const [hx, hy, hi] = this.along(route, p.s), [tx, ty, ti] = this.along(route, back);
+    const g = ctx.createLinearGradient(tx, ty, hx, hy);
+    g.addColorStop(0, rgba(theme.amber, 0));
+    g.addColorStop(1, rgba(theme.amber, alpha));
+    ctx.strokeStyle = g;
+    ctx.lineWidth = lerp(1.25, 1.7, lit);
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    if (p.dir > 0) for (let i = ti + 1; i <= hi; i++) ctx.lineTo(route.x[i], route.y[i]);
+    else for (let i = ti; i > hi; i--) ctx.lineTo(route.x[i], route.y[i]);
+    ctx.lineTo(hx, hy);
+    ctx.stroke();
+    const stamp = (sprite, a) => {
+      if (a <= 0.01) return;
+      ctx.globalAlpha = a;
+      ctx.drawImage(sprite.canvas, hx - sprite.r, hy - sprite.r, sprite.r * 2, sprite.r * 2);
     };
-    for (const i of landed) taken[i] = 1;
-    // In-service cables first, so they win where a planned one shares the corridor.
-    const order = [...cables].sort((a, b) => a.planned - b.planned);
-    for (const cable of order) {
-      const strength = cable.planned ? CONFIG.CABLE_PLANNED : CONFIG.CABLE;
-      for (const run of cable.runs) {
-        // Planned cables space their dots wider: about one cell in three.
-        for (let k = 0, since = 9; k < run.length; k += 2, since++) {
-          if (cable.planned && since < 3) continue;
-          const c = run[k], r = run[k + 1];
-          if (!claim(c, r, 1)) continue;
-          since = 0;
-          put(dots, c, r, strength * this.keep(r * cols + c, Q.cable), "·");
-        }
-      }
-    }
-    this.flush(cctx, dots, this.mapStyles);
+    stamp(this.sprite(false), alpha * (1 - lit));
+    stamp(this.sprite(true), alpha * lit);
+    ctx.globalAlpha = 1;
   }
 
   draw() {
-    const { ctx, canvas } = this;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!this.scene) return;
-    const { cols, cables } = this.scene, Q = CONFIG.QUIET_FLOOR;
-    const level = this.shown >= 0 ? smooth(this.light) : 0;
-    ctx.drawImage(this.landLayer, 0, 0);
-    ctx.globalAlpha = 1 - (1 - CONFIG.OTHERS_WHILE_LIT) * level;
-    ctx.drawImage(this.cableLayer, 0, 0);
+    const { ctx, view, theme, intro } = this;
+    if (!view) return;
+    const { width, height } = view, k = this.ratio;
+    const glow = smooth(this.light);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, width, height);
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
 
-    const amber = batch();
-    const put = (c, r, v, glyph) => { if (v >= 0.5 / TONES) amber[toneOf(v)].push(c, r, glyph); };
-    if (level > 0) {
-      // The lit cable, every cell dotted, and its landings.
-      const cable = cables[this.shown];
-      for (const i of cable.cells) put(i % cols, Math.floor(i / cols), CONFIG.LIT * level * this.keep(i, Q.lit), "·");
-      for (const l of cable.landings) {
-        if (!l.shown) continue;
-        const far = l === cable.landings.find((x) => x.name === cable.end.name && x.lon === cable.end.lon);
-        put(l.c, l.r, level * Math.max(this.keep(l.r * cols + l.c, Q.lit), 0.3), far ? "O" : "o");
+    ctx.font = `400 10px ${FONT}`;
+    spacing(ctx, 5);
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    for (const name of this.seaNames) {
+      if (name.alpha <= 0) continue;
+      ctx.fillStyle = rgba(theme.ink, CONFIG.SEA_NAME * smooth(name.alpha));
+      ctx.fillText(name.text, name.x, name.y);
+    }
+    spacing(ctx, 0);
+
+    if (intro) {
+      // The cables draw themselves; each mark fades in as its cable arrives.
+      for (const cable of this.cables) {
+        const reach = this.introReach(cable);
+        if (reach < 0) continue;
+        this.restStyle(ctx, cable);
+        this.strokeCable(ctx, cable, reach);
       }
+      ctx.setLineDash([]);
+      for (const spot of this.spots) if (spot.shownAt >= 0) this.mark(ctx, spot, smooth((intro.t - spot.shownAt) / CONFIG.INTRO.ring), theme.ink);
+    } else {
+      ctx.globalAlpha = lerp(1, CONFIG.OTHERS_WHILE_LIT, glow);
+      ctx.drawImage(this.cableLayer, 0, 0, width, height);
+      ctx.globalAlpha = 1;
     }
-    for (const p of this.packets) {
-      if (p.rest > 0) continue;
-      const step = Math.floor(p.at);
-      const fade = clamp((p.length - p.at) / CONFIG.PACKET_FADE);
-      const cellAt = (s) => {
-        const j = p.outward ? s : p.length - 1 - s;
-        return j >= 0 && j < p.length ? [p.route[j * 2], p.route[j * 2 + 1]] : null;
-      };
-      const head = cellAt(step), tail = cellAt(step - 1);
-      if (head) put(head[0], head[1], fade * this.keep(head[1] * cols + head[0], Q.packet), "•");
-      if (tail) put(tail[0], tail[1], CONFIG.PACKET_TRAIL * fade * this.keep(tail[1] * cols + tail[0], Q.packet), "·");
+
+    const { life, size } = CONFIG.RIPPLE;
+    for (const r of this.ripples) {
+      const t = (this.clock - r.born) / life;
+      ctx.strokeStyle = rgba(theme.amber, 0.5 * r.strength * (1 - t) ** 2);
+      ctx.lineWidth = lerp(1.1, 0.5, t);
+      ctx.beginPath(); ctx.arc(r.spot.x, r.spot.y, lerp(size[0], size[1], easeOut(t)), 0, 7); ctx.stroke();
     }
-    this.flush(ctx, amber, this.amberStyles);
-    if (level > 0) this.label(cables[this.shown], level);
+
+    const cable = this.shown >= 0 && glow > 0 ? this.cables[this.shown] : null;
+    if (cable) {
+      // A wide soft stroke under a thin bright one.
+      ctx.setLineDash([]);
+      ctx.strokeStyle = rgba(theme.amber, 0.16 * glow);
+      ctx.lineWidth = 5.5;
+      this.strokeCable(ctx, cable, Infinity);
+      ctx.strokeStyle = rgba(theme.amber, 0.92 * glow);
+      ctx.lineWidth = 1.15;
+      ctx.setLineDash(cable.planned ? [2, 4] : []);
+      this.strokeCable(ctx, cable, Infinity);
+      ctx.setLineDash([]);
+      for (const spot of cable.marks) this.mark(ctx, spot, glow, theme.amber, 1.15, true);
+    }
+    for (const p of this.pulses) this.drawPulse(ctx, p, glow);
+
+    // Quiet behind the words, and gone at the edges.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(this.keepLive, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    if (cable) this.drawLabel(ctx, cable, this.light);
     this.draws++;
   }
 
-  // The far-end city, beside its landing point (or where the cable leaves the
-  // screen, with an arrow), kept off the name, the photo and the edges.
-  label(cable, level) {
-    const { ctx } = this, k = this.ratio, { cw, ch, cols, width, height } = this.view, theme = this.theme;
-    const size = CONFIG.LABEL_SIZE;
-    const main = cable.end.place.toUpperCase();
-    const suffix = cable.planned ? `  PLANNED ${cable.year}` : "";
-    let arrow = "", side = "right";
-    let ax, ay;
-    if (cable.endShown) {
-      ax = cable.endCell[0] * cw; ay = cable.endCell[1] * ch;
-    } else if (cable.exit >= 0) {
-      const c = cable.exit % cols, r = Math.floor(cable.exit / cols);
-      ax = (c + 0.5) * cw; ay = (r + 0.5) * ch;
-      if (c === cols - 1) side = "exit-right";
-      else if (c === 0) side = "exit-left";
-      else if (r === 0) side = "exit-top";
-      else side = "exit-bottom";
-      arrow = { "exit-right": " >", "exit-left": "< ", "exit-top": "^ ", "exit-bottom": "v " }[side];
-    } else return;
+  /* -------------------------------------------------------------- the sea */
 
-    ctx.font = `400 ${size * k}px ${FONT_STACK}`;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = `${(CONFIG.LABEL_TRACKING * size * k).toFixed(2)}px`;
-    const before = side === "exit-right" ? "" : arrow, after = side === "exit-right" ? arrow : "";
-    const wMain = ctx.measureText(before + main).width / k;
-    const wSuffix = suffix ? ctx.measureText(suffix).width / k : 0;
-    const wAfter = after ? ctx.measureText(after).width / k : 0;
-    const w = wMain + wSuffix + wAfter, h = size + 6;
-
-    // Candidate spots, tried in order until one is clear.
-    const gap = 2 * cw, spots = [];
-    if (side === "right") {
-      const right = width - ax < 160 ? [] : [[ax + gap, ay]];
-      spots.push(...right, [ax - gap - w, ay], [ax + gap, ay + ch], [ax - gap - w, ay + ch], [ax + gap, ay - ch]);
-    } else if (side === "exit-right") spots.push([ax - gap - w, ay], [ax - gap - w, ay + ch], [ax - gap - w, ay - ch]);
-    else if (side === "exit-left") spots.push([ax + gap, ay], [ax + gap, ay + ch], [ax + gap, ay - ch]);
-    else if (side === "exit-top") spots.push([ax - w / 2, ay + gap], [ax + gap, ay + gap], [ax - gap - w, ay + gap]);
-    else spots.push([ax - w / 2, ay - 2 * ch], [ax + gap, ay - 2 * ch], [ax - gap - w, ay - 2 * ch]);
-    const fits = ([x, y]) => x >= 8 && x + w <= width - 8 && y - h / 2 >= 4 && y + h / 2 <= height - 4 &&
-      !this.keepClear.some((b) => x < b.cx + b.hx && x + w > b.cx - b.hx && y - h / 2 < b.cy + b.hy && y + h / 2 > b.cy - b.hy);
-    let [x, y] = spots.find(fits) || spots[0];
-    x = clamp(x, 8, width - w - 8);
-    y = Math.round(clamp(y, h / 2 + 4, height - h / 2 - 4) / ch - 0.5) * ch + ch / 2;
-
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    if (theme.back) {
-      ctx.fillStyle = `rgba(${theme.back.join(",")},${(0.7 * level).toFixed(3)})`;
-      ctx.fillRect((x - 5) * k, (y - h / 2) * k, (w + 10) * k, h * k);
-    }
-    const ink = (a) => `rgba(${theme.label.join(",")},${(a * level).toFixed(3)})`;
-    ctx.fillStyle = ink(0.92);
-    ctx.fillText(before + main, x * k, y * k);
-    if (suffix) { ctx.fillStyle = ink(0.55); ctx.fillText(suffix, (x + wMain) * k, y * k); }
-    if (after) { ctx.fillStyle = ink(0.92); ctx.fillText(after, (x + wMain + wSuffix) * k, y * k); }
-    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  sizeSea() {
+    const { SEA } = CONFIG, { width, height } = this.view;
+    const w = Math.max(1, Math.round(width * SEA.scale)), h = Math.max(1, Math.round(height * SEA.scale));
+    this.sea.width = w; this.sea.height = h;
+    const ctx = this.seaCtx = this.sea.getContext("2d");
+    // Where the shimmer may show: the water, as far as the chart shows it.
+    const mask = this.seaMask = sizedCanvas(w, h), m = mask.getContext("2d");
+    const { view } = this, { west, east, south, north } = this.data.box;
+    m.setTransform(SEA.scale, 0, 0, SEA.scale, 0, 0);
+    m.fillStyle = "#000";
+    m.fillRect(view.x(west), view.y(north), view.x(east) - view.x(west), view.y(south) - view.y(north));
+    this.fadeWindow(m);
+    m.globalCompositeOperation = "destination-out";
+    m.fillStyle = "#000";
+    m.beginPath();
+    for (const ring of this.land) this.trace(m, ring);
+    m.fill();
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.globalCompositeOperation = "destination-in";
+    m.drawImage(this.keepChart, 0, 0, w, h);
+    // Two tiles of soft blobs. Where they overlap as they drift past each
+    // other, the water lifts a touch.
+    const [r, g, b] = this.theme.shimmer;
+    this.tiles = SEA.tile.map((size, which) => {
+      const s = Math.max(8, Math.round(size * SEA.scale)), tile = sizedCanvas(s, s), t = tile.getContext("2d");
+      let seed = 7 + which * 131;
+      const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      for (let n = 0; n < 9; n++) {
+        const cx = random() * s, cy = random() * s, radius = s * lerp(0.16, 0.34, random()), strength = lerp(0.45, 0.95, random());
+        for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) {
+          const blob = t.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, radius);
+          blob.addColorStop(0, `rgba(${r},${g},${b},${strength})`);
+          blob.addColorStop(1, `rgba(${r},${g},${b},0)`);
+          t.fillStyle = blob;
+          t.fillRect(cx + ox - radius, cy + oy - radius, radius * 2, radius * 2);
+        }
+      }
+      return { pattern: ctx.createPattern(tile, "repeat"), size: s };
+    });
+    this.seaClock ||= 0;
+    this.seaWait = 0;
   }
+
+  shimmer(dt, force = false) {
+    const { SEA } = CONFIG, ctx = this.seaCtx;
+    if (!ctx) return;
+    const { width: w, height: h } = this.sea;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    if (this.reduced) { ctx.clearRect(0, 0, w, h); return; }
+    this.seaClock += dt;
+    this.seaWait -= dt;
+    if (!force && this.seaWait > 0) return;
+    this.seaWait = 1 / (this.small ? SEA.fps_small : SEA.fps);
+    ctx.clearRect(0, 0, w, h);
+    this.tiles.forEach(({ pattern, size }, which) => {
+      const [vx, vy] = SEA.drift[which];
+      const ox = ((this.seaClock * vx * SEA.scale) % size + size) % size, oy = ((this.seaClock * vy * SEA.scale) % size + size) % size;
+      ctx.globalCompositeOperation = which ? "destination-in" : "source-over";
+      ctx.fillStyle = pattern;
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.fillRect(-ox, -oy, w, h);
+      ctx.restore();
+    });
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.globalAlpha = this.theme.shimmer[3];
+    ctx.drawImage(this.seaMask, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  remove() { for (const c of this.layers) c.remove(); }
 }
 
 /* ------------------------------------------------------------------- MOUNT */
@@ -826,10 +1408,10 @@ async function mount() {
   const canvas = hero && hero.querySelector("canvas.landing-station");
   if (!canvas) return;
   try {
-    const response = await fetch(new URL("./landing-station-data.json?v=1", import.meta.url));
+    const response = await fetch(new URL("./landing-station-data.json?v=2", import.meta.url));
     if (!response.ok) throw new Error(String(response.status));
     const station = new LandingStation(hero, canvas, await response.json());
-    if (!station.start()) canvas.remove();
+    if (!station.start()) station.remove();
     else window.landingStation = station;
   } catch (error) {
     // Without the map the hero keeps its plain background.

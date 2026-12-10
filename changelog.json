@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.28.1",
+    "date": "2026-12-09",
+    "title": "Landing Station, redrawn",
+    "bullets": [
+      "The homepage background is now a depth chart. The sea is shaded by its real depth, and the undersea cables that land in Florida are thin lines with light traveling along them.",
+      "On your first visit the cables draw themselves outward from Florida. Point at a cable, or tap near one, to light it and see the city at its far end.",
+      "The share preview image shows the new chart."
+    ]
+  },
+  {
     "version": "1.28.0",
     "date": "2026-12-09",
     "title": "Landing Station",
