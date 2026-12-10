@@ -4,10 +4,10 @@
 
 import * as THREE from 'three';
 import {
-  MATERIALS, PALETTE, FORGE, makeHotMaterial, makeGlowMaterial, setHeat, moltenColor, addOutline,
+  MATERIALS, PALETTE, FORGE, HOT, makeHotMaterial, makeGlowMaterial, setHeat, moltenColor, addOutline,
 } from './look.js';
 import { crucible, flame, oreLump, BELLOWS, CRUCIBLE, FURNACE } from './parts.js';
-import { SMELT, newOrder, stepHeat, zoneOf, scorching, scoreSmelt, tierOf } from './order.js';
+import { SMELT, newOrder, stepHeat, zoneOf, scorching, scoreSmelt, tierOf, heatWord } from './order.js';
 
 export const SMELT_SHOT = {
   target: [FURNACE.x + 0.62, 1.58, -0.35],
@@ -33,7 +33,8 @@ const LUMPS = 6;
 const FLAMES = 5;
 const smooth = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 
-export function buildSmelt(stage, room, { glow, sparks, hud, thermometer = false }) {
+export function buildSmelt(ctx) {
+  const { stage, room, glow, sparks, hud, options } = ctx;
   const { scene, canvas } = stage;
   const { crucibleAt, coals: coalGeometry, bellows } = room.furnace;
   const forge = room.lights.forge;
@@ -66,7 +67,8 @@ export function buildSmelt(stage, room, { glow, sparks, hud, thermometer = false
   const flames = new THREE.InstancedMesh(flame(), MATERIALS.ember, FLAMES * 2);
   const flameSpots = [[-0.36, -0.28, 1], [0.02, -0.36, 1.2], [0.37, -0.27, 0.92], [-0.5, 0.08, 0.62], [0.5, 0.12, 0.66]];
   flames.position.set(crucibleAt.x, crucibleAt.y - 0.02, crucibleAt.z);
-  flames.frustumCulled = false;
+  // The flames move every frame, so they are given fixed bounds to cull by.
+  flames.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.4);
   scene.add(flames);
   glow.mark(metal, coals, flames);
 
@@ -74,9 +76,6 @@ export function buildSmelt(stage, room, { glow, sparks, hud, thermometer = false
   const mouthAt = new THREE.Vector3(crucibleAt.x, crucibleAt.y + 0.5, crucibleAt.z);
   const fireGlow = glow.source({ size: 2.6 });
   fireGlow.position.set(fireAt.x, fireAt.y, fireAt.z + 0.45);
-  forge.position.set(crucibleAt.x, crucibleAt.y + 0.42, crucibleAt.z + 0.92);
-  forge.decay = FORGE.decay;
-  forge.distance = FORGE.reach;
 
   // Bellows: the top board swings on its hinge, the leather fills the gap.
   const blower = new THREE.Group();
@@ -89,12 +88,12 @@ export function buildSmelt(stage, room, { glow, sparks, hud, thermometer = false
   blower.add(board, leather);
   scene.add(blower);
 
+  let on = false;
   let phase = 'pick';
   let order = null;
   let band = null;
   let heat = 0.1;
   let holding = false;
-  let heldFor = 0;
   let slips = 0;
   let scorch = 0;
   let melt = 0;
@@ -104,7 +103,6 @@ export function buildSmelt(stage, room, { glow, sparks, hud, thermometer = false
   let kick = 0;
   let pop = 0;
   let ember = 0;
-  let wobble = 0;
 
   function setBellows(amount) {
     const angle = BELLOWS.open + (BELLOWS.closed - BELLOWS.open) * amount;
@@ -119,22 +117,22 @@ export function buildSmelt(stage, room, { glow, sparks, hud, thermometer = false
   }
 
   function pick(blend) {
-    if (phase !== 'pick') return;
+    if (!on || phase !== 'pick') return;
     order = newOrder(blend);
+    ctx.order = order;
     band = blend.band;
     slips = 0; scorch = 0; melt = 0; heat = Math.max(heat, 0.1);
     drop = stage.reduced ? 1 : 0;
     dressLumps();
     lumps.visible = true;
     phase = 'pump';
-    hud.showPump(band, thermometer);
+    hud.showPump(band, options.thermometer);
     hud.say('Hold to pump the bellows. Let go when the heat is in the band.');
   }
 
   function press() {
-    if (phase !== 'pump' || holding) return;
+    if (!on || phase !== 'pump' || holding) return;
     holding = true;
-    heldFor = 0;
     hud.pressed(true);
   }
 
@@ -142,7 +140,7 @@ export function buildSmelt(stage, room, { glow, sparks, hud, thermometer = false
     if (!holding) return;
     holding = false;
     hud.pressed(false);
-    if (phase !== 'pump') return;
+    if (!on || phase !== 'pump') return;
     const zone = zoneOf(heat, band);
     if (zone === 'band') { finish(); return; }
     // A quick tap before the fire has caught is a false start, not a slip.
@@ -166,140 +164,149 @@ export function buildSmelt(stage, room, { glow, sparks, hud, thermometer = false
     if (tier.id === 'perfect') stage.hitstop();
     hud.hidePump();
     hud.say(`${tier.label} melt.`);
-    window.setTimeout(() => hud.showCard(order, tier, { slips, scorched: scorch > 0.05 }), stage.reduced ? 150 : 700);
-  }
-
-  function again() {
-    phase = 'pick';
-    stage.setShot(SMELT_SHOT);
-    order = null;
-    band = null;
-    lumps.visible = false;
-    metal.visible = false;
-    melt = 0;
-    hud.showPick();
-    hud.say('Choose your ore.');
+    const notes = [`${order.blend.name}, tapped ${heatWord(order)}.`];
+    if (slips) notes.push(slips === 1 ? 'One slip let slag in.' : `${slips} slips let slag in.`);
+    if (scorch > 0.05) notes.push('It scorched a little.');
+    ctx.finish({ title: `${tier.label} melt`, line: notes.join(' ') });
   }
 
   hud.onPick(pick);
-  hud.onAgain(again);
   hud.onHold(press, release);
 
   canvas.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || phase !== 'pump') return;
+    if (!on || event.button !== 0 || phase !== 'pump') return;
     canvas.setPointerCapture(event.pointerId);
     press();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, release);
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   window.addEventListener('blur', release);
-
-  stage.live = true;
-  stage.onFrame((dt, time, still) => {
-    // Rules.
-    if (phase === 'pump') {
-      heat = stepHeat(heat, holding, dt);
-      if (holding) {
-        heldFor += dt;
-        if (scorching(heat, band)) scorch += dt;
-      }
-      melt = Math.max(melt, smooth((heat - 0.22) / 0.3));
-    } else if (phase === 'done') {
-      // Out of the blast the melt slowly loses heat.
-      heat = Math.max(0.3, heat - dt * 0.025);
-    } else {
-      heat += (0.1 - heat) * Math.min(1, dt * 1.5);
-    }
-    drop = Math.min(1, drop + dt * 2.4);
-
-    // Bellows. Each squeeze sends a puff through the fire.
-    if (holding && phase === 'pump') {
-      const before = pump;
-      pump += dt * PUMPS_PER_SECOND;
-      if (Math.floor(pump + 0.5) > Math.floor(before + 0.5)) {
-        kick = 1;
-        sparks.emit(fireAt, 3 + Math.round(heat * 7), { heat: 0.45 + heat * 0.5, speed: 1.6 + heat });
-      }
-      const target = still ? 1 : 0.5 - 0.5 * Math.cos(pump * Math.PI * 2);
-      squeeze += (target - squeeze) * Math.min(1, dt * 22);
-    } else {
-      pump = 0;
-      squeeze += (0 - squeeze) * Math.min(1, dt * 7);
-    }
-    setBellows(squeeze);
-    kick = Math.max(0, kick - dt * 5);
-
-    // A stray ember now and then while the fire is up.
-    ember += dt * (0.5 + heat * 3);
-    if (ember > 1 && !still) {
-      ember = 0;
-      if (heat > 0.18) sparks.emit(fireAt, 1, { heat: 0.4 + heat * 0.4, speed: 0.9, lift: 2.4, spread: 0.5 });
-    }
-
-    // Everything molten takes its color from the one temperature.
-    const flicker = still ? 0 : Math.sin(time * 9.1) * 0.05 + Math.sin(time * 23.7) * 0.03;
-    const blast = heat + kick * 0.06;
-    setHeat(hot, heat, 0.4);
-    moltenColor(heat * 0.95 + 0.05, metalLook.color);
-    moltenColor(0.2 + blast * 0.4, coalLook.color);
-    forge.intensity = (FORGE.idle + heat * FORGE.perHeat) * (1 + kick * FORGE.kick + flicker);
-    moltenColor(FORGE.cool + heat * (FORGE.hot - FORGE.cool), forge.color);
-
-    for (let i = 0; i < FLAMES; i += 1) {
-      const [x, z, tall] = flameSpots[i];
-      const lick = still ? 0 : Math.sin(time * (7 + i * 1.7) + i * 2.1) * 0.16 + Math.sin(time * (15 + i) + i) * 0.08;
-      const h = Math.max(0.02, (0.3 + blast * 0.95) * tall * (1 + lick));
-      const w = 0.8 + blast * 0.5;
-      matrix.makeScale(w, h, w);
-      matrix.setPosition(x, 0.04, z);
-      flames.setMatrixAt(i, matrix);
-      flames.setColorAt(i, moltenColor(0.26 + blast * 0.12, scratch));
-      matrix.makeScale(w * 0.52, h * 0.6, w * 0.52);
-      matrix.setPosition(x, 0.04, z + 0.05);
-      flames.setMatrixAt(i + FLAMES, matrix);
-      flames.setColorAt(i + FLAMES, moltenColor(0.5 + blast * 0.3, scratch));
-    }
-    flames.instanceMatrix.needsUpdate = true;
-    flames.instanceColor.needsUpdate = true;
-
-    // Ore drops in, then sinks into the melt as it softens.
-    if (lumps.visible) {
-      for (let i = 0; i < LUMPS; i += 1) {
-        const [x, y, z] = lumpSpots[i];
-        const fall = 1 - smooth(drop * 1.6 - i * 0.1);
-        const size = 1 - melt * 0.96;
-        matrix.makeScale(size, size * (1 - melt * 0.4), size);
-        matrix.setPosition(x, y - melt * 0.22 + fall * fall * 1.5, z);
-        lumps.setMatrixAt(i, matrix);
-      }
-      lumps.instanceMatrix.needsUpdate = true;
-    }
-    metal.visible = melt > 0.03;
-    metal.position.y = CRUCIBLE.empty + (CRUCIBLE.full - CRUCIBLE.empty) * melt;
-    const fill = 0.86 + 0.14 * melt;
-    metal.scale.set(fill, 1, fill);
-
-    // The tap: the crucible jumps once, squashed then stretched.
-    if (pop > 0) {
-      pop = Math.max(0, pop - dt * 3.2);
-      const wave = still ? 0 : Math.sin((1 - pop) * Math.PI * 3) * pop * 0.16;
-      pot.scale.set(1 - wave * 0.6, 1 + wave, 1 - wave * 0.6);
-    }
-
-    fireGlow.level = 0.25 + blast * 0.75;
-    moltenColor(0.3 + heat * 0.5, fireGlow.color);
-    fireGlow.update();
-
-    // What the smith can read of the heat. Without a thermometer it wavers.
-    if (phase === 'pump') {
-      wobble = thermometer || still ? 0 : (Math.sin(time * 6.1) + Math.sin(time * 9.7 + 1.3)) * 0.5 * SMELT.fuzz;
-      hud.heat((heat + wobble) / SMELT.max, zoneOf(heat, band));
-    }
-  });
-
-  hud.showPick();
-  hud.say('Choose your ore.');
   setBellows(0);
 
-  return { shot: SMELT_SHOT };
+  return {
+    shot: SMELT_SHOT,
+    enter() {
+      on = true;
+      phase = 'pick';
+      order = null;
+      band = null;
+      melt = 0;
+      pot.visible = true;
+      pot.scale.setScalar(1);
+      lumps.visible = false;
+      metal.visible = false;
+      forge.position.set(crucibleAt.x, crucibleAt.y + 0.42, crucibleAt.z + 0.92);
+      forge.decay = FORGE.decay;
+      forge.distance = FORGE.reach;
+      hud.showPick();
+      hud.say('Choose your ore.');
+    },
+    // The crucible leaves with the order.
+    leave() {
+      on = false;
+      holding = false;
+      pot.visible = false;
+    },
+    update(dt, time, still, active) {
+      // Rules.
+      if (active && phase === 'pump') {
+        heat = stepHeat(heat, holding, dt);
+        order.seconds += dt;
+        if (holding && scorching(heat, band)) scorch += dt;
+        melt = Math.max(melt, smooth((heat - 0.22) / 0.3));
+      } else if (active && phase === 'done') {
+        // Out of the blast the melt slowly loses heat.
+        heat = Math.max(0.3, heat - dt * 0.025);
+      } else {
+        heat += (0.1 - heat) * Math.min(1, dt * 1.5);
+      }
+      drop = Math.min(1, drop + dt * 2.4);
+
+      // Bellows. Each squeeze sends a puff through the fire.
+      if (active && holding && phase === 'pump') {
+        const before = pump;
+        pump += dt * PUMPS_PER_SECOND;
+        if (Math.floor(pump + 0.5) > Math.floor(before + 0.5)) {
+          kick = 1;
+          sparks.emit(fireAt, 3 + Math.round(heat * 7), { heat: 0.45 + heat * 0.5, speed: 1.6 + heat });
+        }
+        const target = still ? 1 : 0.5 - 0.5 * Math.cos(pump * Math.PI * 2);
+        squeeze += (target - squeeze) * Math.min(1, dt * 22);
+      } else {
+        pump = 0;
+        squeeze += (0 - squeeze) * Math.min(1, dt * 7);
+      }
+      setBellows(squeeze);
+      kick = Math.max(0, kick - dt * 5);
+
+      // A stray ember now and then while the fire is up.
+      ember += dt * (0.5 + heat * 3);
+      if (ember > 1 && !still) {
+        ember = 0;
+        if (active && heat > 0.18) sparks.emit(fireAt, 1, { heat: 0.4 + heat * 0.4, speed: 0.9, lift: 2.4, spread: 0.5 });
+      }
+
+      // Everything molten takes its color from the one temperature.
+      const flicker = still ? 0 : Math.sin(time * 9.1) * 0.05 + Math.sin(time * 23.7) * 0.03;
+      const blast = heat + kick * 0.06;
+      setHeat(hot, heat, HOT.crucible);
+      moltenColor(heat * 0.95 + 0.05, metalLook.color);
+      moltenColor(0.2 + blast * 0.4, coalLook.color);
+      if (active) {
+        forge.intensity = (FORGE.idle + heat * FORGE.perHeat) * (1 + kick * FORGE.kick + flicker);
+        moltenColor(FORGE.cool + heat * (FORGE.hot - FORGE.cool), forge.color);
+      }
+
+      for (let i = 0; i < FLAMES; i += 1) {
+        const [x, z, tall] = flameSpots[i];
+        const lick = still ? 0 : Math.sin(time * (7 + i * 1.7) + i * 2.1) * 0.16 + Math.sin(time * (15 + i) + i) * 0.08;
+        const h = Math.max(0.02, (0.3 + blast * 0.95) * tall * (1 + lick));
+        const w = 0.8 + blast * 0.5;
+        matrix.makeScale(w, h, w);
+        matrix.setPosition(x, 0.04, z);
+        flames.setMatrixAt(i, matrix);
+        flames.setColorAt(i, moltenColor(0.26 + blast * 0.12, scratch));
+        matrix.makeScale(w * 0.52, h * 0.6, w * 0.52);
+        matrix.setPosition(x, 0.04, z + 0.05);
+        flames.setMatrixAt(i + FLAMES, matrix);
+        flames.setColorAt(i + FLAMES, moltenColor(0.5 + blast * 0.3, scratch));
+      }
+      flames.instanceMatrix.needsUpdate = true;
+      flames.instanceColor.needsUpdate = true;
+
+      // Ore drops in, then sinks into the melt as it softens.
+      if (lumps.visible) {
+        for (let i = 0; i < LUMPS; i += 1) {
+          const [x, y, z] = lumpSpots[i];
+          const fall = 1 - smooth(drop * 1.6 - i * 0.1);
+          const size = 1 - melt * 0.96;
+          matrix.makeScale(size, size * (1 - melt * 0.4), size);
+          matrix.setPosition(x, y - melt * 0.22 + fall * fall * 1.5, z);
+          lumps.setMatrixAt(i, matrix);
+        }
+        lumps.instanceMatrix.needsUpdate = true;
+      }
+      metal.visible = melt > 0.03;
+      metal.position.y = CRUCIBLE.empty + (CRUCIBLE.full - CRUCIBLE.empty) * melt;
+      const fill = 0.86 + 0.14 * melt;
+      metal.scale.set(fill, 1, fill);
+
+      // The tap: the crucible jumps once, squashed then stretched.
+      if (pop > 0) {
+        pop = Math.max(0, pop - dt * 3.2);
+        const wave = still ? 0 : Math.sin((1 - pop) * Math.PI * 3) * pop * 0.16;
+        pot.scale.set(1 - wave * 0.6, 1 + wave, 1 - wave * 0.6);
+      }
+
+      fireGlow.level = 0.25 + blast * 0.75;
+      moltenColor(0.3 + heat * 0.5, fireGlow.color);
+      fireGlow.update();
+
+      // What the smith can read of the heat. Without a thermometer it wavers.
+      if (active && phase === 'pump') {
+        const waver = options.thermometer || still ? 0 : (Math.sin(time * 6.1) + Math.sin(time * 9.7 + 1.3)) * 0.5 * SMELT.fuzz;
+        hud.heat((heat + waver) / SMELT.max, zoneOf(heat, band));
+      }
+    },
+  };
 }

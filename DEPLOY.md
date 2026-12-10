@@ -972,9 +972,15 @@ Source is in `play-src/src/tidewright/` (Three.js, bundled by esbuild):
 - `sparks.js`: one instanced mesh of sparks, shared by every station.
 - `room.js`: the forge room every station shares, with its lights.
 - `order.js`: the rules, with no drawing in them: ore blends, the quality
-  passport, how the furnace heats and scores.
-- `smelt.js` and `smelt-hud.js`: station 1, the furnace, and its on-screen
-  controls.
+  passport, the one temperature carried from station to station, and how
+  the furnace, the pour and the hammer are scored.
+- `game.js`: the order of play. It owns the current order, walks it from
+  station to station and shows the passport card between them. Each station
+  is `{ shot, enter(order), leave(), update(dt, time, still, active) }`.
+- `hud.js`: every on-screen control and readout, for all stations.
+- `smelt.js`: station 1, the furnace. Stamps Purity.
+- `pour.js`: station 2, the crucible and the rolling mold. Stamps Fill.
+- `hammer.js`: station 3, the anvil. Stamps Strength.
 - `look-test.js`: step 1, one anchor on a workbench. Still served at
   `/tidewright/?look`, to compare later steps against.
 
@@ -985,7 +991,10 @@ npm --prefix play-src run build:tidewright
 Bump `?v=` on the `tidewright.js` or `tidewright.css` link in
 `tidewright/index.html` whenever either changes. Add `?debug` to the URL to
 get the stage as `window.tidewright` in the console, `?glow=bloom` or
-`?glow=sprites` to force one kind of glow, and `?thermo` to play with the
-thermometer upgrade before upgrades exist. Tests
+`?glow=sprites` to force one kind of glow, and `?thermo` or `?steady` to
+play with the thermometer or steadier-mold upgrade before upgrades exist.
+`?at=pour` or `?at=hammer` opens on that station with a stand-in order, and
+`&warm=0.75` (0 to 1) sets how hot its metal arrives. Tests
 (`tidewright.test.mjs`, run by `npm --prefix play-src test`) pin the palette,
-hold the models to the triangle budget and cover the smelting rules.
+hold the models to the triangle budget and cover the smelting, pouring and
+hammering rules.

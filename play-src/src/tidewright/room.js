@@ -6,10 +6,12 @@ import * as THREE from 'three';
 import { MATERIALS, SHADE, MOLTEN, addLights, LIGHTS } from './look.js';
 import {
   paint, weld, place, workbench, room, hammer, ropeCoil, buoy, ingots, bucket, barrel, lantern, furnace, bellows,
-  BENCH_TOP, FURNACE, BELLOWS,
+  castingTable, pourPost, anvil, BENCH_TOP, FURNACE, BELLOWS, POUR_SPOT, ANVIL,
 } from './parts.js';
 
-export function buildRoom(stage, glow) {
+// `bare` leaves out the fixtures added since the look test, so that page
+// still shows exactly what was approved.
+export function buildRoom(stage, glow, { bare = false } = {}) {
   const { scene } = stage;
   const lights = addLights(scene);
 
@@ -49,6 +51,15 @@ export function buildRoom(stage, glow) {
     ...hearth.lit,
     ...blower.fixed,
   ];
+  if (!bare) {
+    lit.push(
+      ...place(castingTable(2.3), { x: POUR_SPOT.moldX, z: POUR_SPOT.z }),
+      ...place(pourPost(), { x: POUR_SPOT.x, z: POUR_SPOT.z }),
+      ...place(anvil(), { x: ANVIL.x, z: ANVIL.z }),
+      // The quench tub by the anvil.
+      ...bucket({ x: ANVIL.x + 1.15, z: ANVIL.z - 0.55, scale: 1.25 }),
+    );
+  }
   const set = new THREE.Mesh(weld(lit), MATERIALS.paint);
   set.castShadow = true;
   set.receiveShadow = true;

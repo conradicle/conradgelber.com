@@ -122,6 +122,7 @@ export function createGlow(stage) {
     // Shadows once a frame, with the main pass.
     renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(null);
+    seePicture();
     renderer.render(scene, camera);
     if (mode !== 'bloom') return;
     fit();
@@ -137,8 +138,9 @@ export function createGlow(stage) {
     scene.overrideMaterial = null;
     renderer.autoClear = false;
     camera.layers.set(GLOW.layer);
+    camera.layers.enable(GLOW.only);
     renderer.render(scene, camera);
-    camera.layers.enableAll();
+    seePicture();
 
     // Two rounds of blur at quarter size, the second one wider.
     const tx = 1 / a.width, ty = 1 / a.height;
@@ -155,8 +157,14 @@ export function createGlow(stage) {
     renderer.setClearColor(clear, alpha);
   }
 
+  // The picture is everything except the bloom-only halos.
+  function seePicture() {
+    camera.layers.set(0);
+    camera.layers.enable(GLOW.layer);
+  }
+
   renderer.shadowMap.autoUpdate = false;
-  camera.layers.enableAll();
+  seePicture();
   stage.drawWith(draw);
 
   // Bloom that cannot hold the frame rate gives way to billboards.
@@ -172,6 +180,15 @@ export function createGlow(stage) {
     get mode() { return mode; },
     // Puts objects on the glow layer. They should be unlit and bright.
     mark(...objects) { for (const object of objects) object.layers.enable(GLOW.layer); },
+    // A halo for a lit mesh that glows: a copy seen only by the bloom. Set
+    // the returned color each frame; black is no halo at all.
+    halo(mesh) {
+      const material = new THREE.MeshBasicMaterial({ color: 0x000000 });
+      const copy = new THREE.Mesh(mesh.geometry, material);
+      copy.layers.set(GLOW.only);
+      mesh.add(copy);
+      return material.color;
+    },
     // A point that glows: its billboard shows only when bloom is off. Move
     // `position`, set `color` and `level` (0 to 1) as the heat changes.
     source({ size: width = 1 }) {

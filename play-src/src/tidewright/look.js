@@ -29,6 +29,7 @@ export const SHADE = {
   floorA: 0x1b3550,
   floorB: 0x203d5a,
   beam: 0x142a47,
+  sandMold: 0x7c879b,
   stone: 0x66758a,
   stoneDark: 0x505d72,
   soot: 0x1b2230,
@@ -121,14 +122,17 @@ export function setHeat(material, heat, amount = 0.55) {
 }
 
 // An unlit surface in one color, set every frame: molten metal, live coals.
-export function makeGlowMaterial() {
-  return new THREE.MeshBasicMaterial({ color: MOLTEN.edge });
+export function makeGlowMaterial({ twoSided = false } = {}) {
+  return new THREE.MeshBasicMaterial({ color: MOLTEN.edge, side: twoSided ? THREE.DoubleSide : THREE.FrontSide });
 }
 
 // Glow. Capable devices get a half-resolution bloom of the glow layer only;
 // the rest get additive billboards at each glow source.
 export const GLOW = {
   layer: 1,
+  // Drawn only into the bloom, never the picture: the halo of a lit object
+  // that glows, such as hot iron on the anvil.
+  only: 2,
   scale: 0.5,
   strength: 0.85,
   // A frame slower than this, averaged, drops bloom for billboards.
@@ -145,7 +149,29 @@ export const JUICE = { shake: 0.07, shakeDecay: 3.2, hitstop: 0.09 };
 // It sits at the firebox mouth, so the stone around the opening warms as the
 // fire rises. A gentle falloff keeps the pool of light even instead of burning
 // out whatever is nearest.
-export const FORGE = { idle: 0.7, perHeat: 3.2, kick: 0.3, decay: 0.5, reach: 4.2, cool: 0.3, hot: 0.48 };
+export const FORGE = {
+  idle: 0.7, perHeat: 3.2, kick: 0.3, decay: 0.5, reach: 4.2, cool: 0.3, hot: 0.48,
+  // At the mold the light is the crucible's glow, brighter while metal runs.
+  pour: { base: 0.5, warm: 1.3, flow: 1.6 },
+  // At the anvil it is the workpiece itself, fading as the iron cools.
+  anvil: { base: 0.15, warm: 1.25 },
+};
+
+// How strongly hot metal glows from within, and how that maps to warmth.
+export const HOT = { crucible: 0.4, iron: 0.85, ironFrom: 0.2, ironSpan: 0.36, halo: 0.4, dull: 0.22 };
+
+// Iron on the anvil. While it holds any heat its own color is dark scale and
+// the glow does the talking: yellow-orange when hot, a dull ember when it is
+// too cold to work. Bare steel shows only once the heat is gone.
+const BARE = new THREE.Color(1, 1, 1);
+const SCALE = new THREE.Color(0.2, 0.15, 0.15);
+
+export function setIron(material, warmth) {
+  const lit = Math.max(0, Math.min(1, warmth / 0.06));
+  const glow = Math.max(0, Math.min(1, warmth * 1.25));
+  material.color.copy(BARE).lerp(SCALE, lit);
+  moltenColor(HOT.ironFrom + warmth * HOT.ironSpan, material.emissive).multiplyScalar(lit * (HOT.dull + (1 - HOT.dull) * glow) * HOT.iron);
+}
 
 export function setOutlineScale(scale) {
   outlineThickness.value = OUTLINE.thickness * scale;
