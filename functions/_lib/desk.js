@@ -22,7 +22,7 @@ export function parse(path, text) {
 export { allowed };
 async function github(path, token, repo) {
   const res = await fetch("https://api.github.com/repos/" + repo + path, { headers: { Authorization: `Bearer ${token}`, "User-Agent": "private-operations-desk", Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } });
-  if (!res.ok) throw new Error("GitHub unavailable"); return res.json();
+  if (!res.ok) { const e = new Error("GitHub unavailable"); e.status = res.status; throw e; } return res.json();
 }
 export async function loadDesk(token, refresh = false, repo) {
   if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || repo.split("/").some(x => x === "." || x === "..")) throw new Error("Knowledge repository not configured");

@@ -13,5 +13,11 @@ export async function onRequestPost({ env, request }) {
     if (action==='fleet') return json(await fleet(env.DESK_GITHUB_TOKEN,refresh));
     if (['detail','contents','jobs','commit','runs'].includes(action)) return json(await repoRequest(env.DESK_GITHUB_TOKEN,q.repo,action,q.path||'',refresh,q.id||''));
     return json({error:'Not found'},404);
-  } catch(e) {return json({state:'error',error:e instanceof GitHubError&&e.status===404?'Not found or not authorized':e.retry?'GitHub rate limit reached; try again later':'GitHub is unavailable'},e instanceof GitHubError&&e.status===404?404:502);}
+  } catch(e) {
+    // Never answer 502 or 504: Cloudflare swaps those for its own HTML error page.
+    const gh=e instanceof GitHubError?e.status:0;
+    if (gh===404) return json({state:'error',error:'Not found or not authorized'},404);
+    if (gh===401||e.status===401) return json({state:'error',error:'The GitHub token has expired or was revoked. Make a new one and update the desk token.'},424);
+    return json({state:'error',error:e.retry?'GitHub rate limit reached; try again later':'GitHub is unavailable'},424);
+  }
 }

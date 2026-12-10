@@ -23,3 +23,14 @@ test('sync fetches allowed linked files only, uses cache and refresh bypasses it
   globalThis.fetch=async url=>{requests.push(url);let body;if(url.includes('/git/trees/'))body={tree:[{type:'blob',path:'projects/demo.md',size:20},{type:'blob',path:'conversations/note.md',size:20},{type:'blob',path:'people/private.md',size:20}],truncated:false};else if(url.includes('/contents/projects/'))body={encoding:'base64',size:20,content:btoa('# Project: Demo\n\n## Related records\n- conversations/note.md\n- people/private.md')};else if(url.includes('/contents/conversations/'))body={encoding:'base64',size:20,content:btoa('# Note\n\n## Summary\nExample')};else if(url.includes('/commits?'))body=[];else throw Error('unexpected path');return new Response(JSON.stringify(body),{headers:{'Content-Type':'application/json'}});};
   try { const a=await loadDesk('unit-test',false,'example/memory');assert.equal(a.projects.length,1);assert.equal(a.documents.length,1);assert.ok(!requests.some(x=>x.includes('people/')));let count=requests.length;await loadDesk('unit-test',false,'example/memory');assert.equal(requests.length,count);await loadDesk('unit-test',true,'example/memory');assert.ok(requests.length>count); } finally {globalThis.fetch=old;}
 });
+test('an expired GitHub token gives a clear JSON answer, never a 502', async () => {
+  const { onRequestPost } = await import('../functions/hub/api/desk/index.js');
+  const real = globalThis.fetch; globalThis.fetch = async () => new Response('{"message":"Bad credentials"}', { status: 401 });
+  try {
+    for (const action of ['fleet', 'knowledge']) {
+      const request = new Request('https://example.com/hub/api/desk/', { method: 'POST', headers: { Origin: 'https://example.com' }, body: JSON.stringify({ action, refresh: '1' }) });
+      const res = await onRequestPost({ env: { DESK_GITHUB_TOKEN: 'expired-' + action, DESK_KNOWLEDGE_REPO: 'owner/repo' }, request });
+      assert.equal(res.status, 424); assert.match((await res.json()).error, /token has expired/);
+    }
+  } finally { globalThis.fetch = real; }
+});

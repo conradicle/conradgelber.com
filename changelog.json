@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.28.3",
+    "date": "2026-12-10",
+    "title": "Maintenance and fixes",
+    "bullets": [
+      "Maintenance and fixes."
+    ]
+  },
+  {
     "version": "1.28.2",
     "date": "2026-12-10",
     "title": "Landing Station, zoomable",
