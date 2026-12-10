@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.28.2",
+    "date": "2026-12-10",
+    "title": "Landing Station, zoomable",
+    "bullets": [
+      "Pinch, Ctrl and scroll, or drag on the homepage map to pull back to the whole Caribbean and western Atlantic. It eases back to Florida on its own, and normal scrolling still scrolls the page.",
+      "Point at a cable, tap it, or Tab to the map and use the arrow keys to see its name, the year it opened and where it runs.",
+      "The cables now follow TeleGeography's latest data and only show ones in service. Fixed a bug that could make the map grow far past the screen."
+    ]
+  },
+  {
     "version": "1.28.1",
     "date": "2026-12-09",
     "title": "Landing Station, redrawn",

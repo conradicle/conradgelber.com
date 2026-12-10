@@ -27,9 +27,9 @@ if (!dir || !/^\d{4}-\d{2}-\d{2}$/.test(pulled || "")) {
 }
 const read = (name) => JSON.parse(readFileSync(join(dir, name), "utf8"));
 
-// Everything outside this window is cut away. It is wider than any view the
-// page draws, so a cable leaving the screen still leaves in the right direction.
-const BOX = { west: -170, east: 15, south: -45, north: 62 };
+// Land and sea outside this window are cut away; the chart fades out before its
+// edge. It holds every view the page can zoom or pan to. Cables are kept whole.
+const BOX = { west: -170, east: 5, south: -36, north: 54 };
 const round = (n) => Math.round(n * 100) / 100;
 
 // Every line and ring is stored as whole hundredths of a degree, each point as
@@ -132,7 +132,7 @@ function rings(file, tolerance, minArea, holes = false) {
 
 // Outer rings only: lakes are too small to see at this scale. Small islands
 // (the Bahamas, the Antilles) stay; specks go.
-const land = rings("ne_50m_land.geojson", 0.03, 0.006);
+const land = rings("ne_50m_land.geojson", 0.05, 0.006);
 
 /* ---------------------------------------------------------------- depths */
 
@@ -140,8 +140,8 @@ const land = rings("ne_50m_land.geojson", 0.03, 0.006);
 // the even-odd rule (a ring inside another is a shallower patch). The deep
 // levels are full of small abyssal hills, which would only read as noise.
 const LEVELS = [
-  ["K_200", 200, 0.05, 0.03], ["J_1000", 1000, 0.06, 0.05], ["I_2000", 2000, 0.08, 0.15], ["H_3000", 3000, 0.12, 0.6],
-  ["G_4000", 4000, 0.14, 1.2], ["F_5000", 5000, 0.14, 1.2], ["E_6000", 6000, 0.1, 0.3],
+  ["K_200", 200, 0.2, 0.03], ["J_1000", 1000, 0.24, 0.05], ["I_2000", 2000, 0.32, 0.15], ["H_3000", 3000, 0.48, 0.6],
+  ["G_4000", 4000, 0.56, 1.2], ["F_5000", 5000, 0.56, 1.2], ["E_6000", 6000, 0.4, 0.3],
 ];
 const depths = LEVELS.map(([file, m, tolerance, minArea]) => ({ m, rings: rings(`bathy_${file}.geojson`, tolerance, minArea, true) }));
 
@@ -174,28 +174,47 @@ const detailCountry = (name) => {
 };
 const isFlorida = (name) => /, FL, United States$/.test(name);
 
-const cables = cableIds.map((id) => {
+// The name a label uses: TeleGeography's short form where its full name is long.
+const SHORT_NAME = {
+  "america-movil-submarine-cable-system-1-amx-1": "AMX-1",
+  "bahamas-internet-cable-system-bics": "BICS",
+  "carnival-submarine-network-1-csn-1": "CSN-1",
+  "colombia-florida-express-cfx-1": "CFX-1",
+  "mid-atlantic-crossing-mac": "Mid-Atlantic Crossing",
+  "pacific-caribbean-cable-system-pccs": "PCCS",
+  "south-america-1-sam-1": "SAm-1",
+};
+
+// Only cables in service: TeleGeography's planned systems are left out, and
+// retired ones are no longer in its data at all.
+const dropped = [];
+const cables = cableIds.flatMap((id) => {
   const detail = read(join("cab", `${id}.json`));
+  if (detail.is_planned) { dropped.push(`${detail.name} (planned, ${detail.rfs})`); return []; }
   const landings = detail.landing_points.map((p) => {
     const [lon, lat] = points.get(p.id);
     return { name: city(p.name), place: place(p.name), florida: isFlorida(p.name), lon: round(lon), lat: round(lat) };
   });
   const paths = shapes.get(id)
-    .map((line) => pack(simplify(line, 0.025)))
+    .map((line) => pack(line))
     .filter((line) => line.length >= 4);
   const year = parseInt(String(detail.rfs).match(/\d{4}/)?.[0] || "0", 10);
-  return { id, name: detail.name, year, planned: Boolean(detail.is_planned), landings, paths };
+  return [{ id, name: detail.name, short: SHORT_NAME[id] || detail.name, year, landings, paths }];
 });
 
 const out = {
-  _comment: `Submarine cables with a Florida landing point, from TeleGeography's public Submarine Cable Map data (submarinecablemap.com, api/v3 cable and landing point GeoJSON), pulled ${pulled}. Routes are simplified. Land outlines are Natural Earth 1:50m land and sea depths are Natural Earth 1:10m bathymetry (both public domain). Lines and rings are packed as hundredths of a degree, each point as its step from the one before. Rebuilt by scripts/build-landing-station.mjs.`,
+  _comment: `Submarine cables with a Florida landing point, from TeleGeography's public Submarine Cable Map data (submarinecablemap.com, api/v3 cable and landing point GeoJSON), pulled ${pulled}. Only cables in service; routes are as published. Land outlines are Natural Earth 1:50m land and sea depths are Natural Earth 1:10m bathymetry (both public domain). Lines and rings are packed as hundredths of a degree, each point as its step from the one before. Rebuilt by scripts/build-landing-station.mjs.`,
   source: "https://www.submarinecablemap.com",
   pulled,
   box: BOX,
+  dropped,
+  // NAP of the Americas, 50 NE 9th Street, Miami: where many of these cables meet.
+  nap: { lon: -80.19, lat: 25.78 },
   cables,
   land,
   depths,
 };
 writeFileSync(new URL("../js/landing-station-data.json", import.meta.url), JSON.stringify(out) + "\n");
 const bytes = JSON.stringify(out).length;
-console.log(`${cables.length} cables, ${land.length} land rings, ${depths.map((d) => `${d.m} m: ${d.rings.length}`).join(", ")}, ${(bytes / 1024).toFixed(1)} KB`);
+if (dropped.length) console.log(`left out: ${dropped.join("; ")}`);
+console.log(`${cables.length} cables, ${cables.reduce((n, c) => n + c.paths.reduce((m, p) => m + p.length / 2, 0), 0)} cable points, ${land.length} land rings, ${depths.map((d) => `${d.m} m: ${d.rings.length}`).join(", ")}, ${(bytes / 1024).toFixed(1)} KB`);

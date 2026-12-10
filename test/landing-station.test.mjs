@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeView, placeMap, buildNetwork, unpack, farEnd, CONFIG } from "../js/landing-station.js";
+import { gzipSync } from "node:zlib";
+import { makeView, viewFrom, restCamera, basinCamera, roamArea, placeMap, buildNetwork, unpack, farEnd, cableLine, CONFIG } from "../js/landing-station.js";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const data = JSON.parse(read("js/landing-station-data.json"));
@@ -29,6 +30,18 @@ test("the data says where it came from and when", () => {
   assert.match(data._comment, /Natural Earth/);
   assert.match(data.pulled, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(data._comment.includes(data.pulled));
+});
+
+test("only cables in service are drawn, and the rest are listed as dropped", () => {
+  for (const cable of data.cables) assert.ok(!cable.planned, cable.id);
+  assert.ok(Array.isArray(data.dropped));
+  for (const note of data.dropped) assert.match(note, /\((planned|retired)/);
+  const total = data.cables.reduce((n, c) => n + c.paths.reduce((m, p) => m + p.length / 2, 0), 0);
+  assert.ok(total < 3000, `${total} cable points`);
+});
+
+test("one dot marks the NAP of the Americas in downtown Miami", () => {
+  assert.ok(Math.abs(data.nap.lon - -80.19) < 0.05 && Math.abs(data.nap.lat - 25.78) < 0.05);
 });
 
 test("packed lines unpack to degrees", () => {
@@ -62,11 +75,30 @@ test("the sea's depths run from the shelf to the abyss", () => {
 
 test("labels name the far end, in plain text", () => {
   assert.equal(farEnd(byId("south-america-1-sam-1")).name, "Las Toninas");
-  assert.equal(farEnd(byId("sol")).name, "Santander");
+  assert.equal(farEnd(byId("monet")).place, "Santos, Brazil");
   assert.equal(farEnd(byId("gtmo-1")).place, "Guantanamo Bay, Cuba");
   for (const cable of data.cables) {
     assert.ok(!/[—–‘’“”]/.test(cable.name), cable.name);
     for (const l of cable.landings) assert.ok(!/[—–‘’“”]/.test(l.place), l.place);
+    // One plain line: name, year, Florida end(s) and the far end.
+    const line = cableLine(cable);
+    assert.match(line, /^[^,]+, \d{4}, .+ FL to .+$/, line);
+    assert.ok(!/[—–]/.test(line), line);
+  }
+  assert.equal(cableLine(byId("south-america-1-sam-1")), "SAm-1, 2001, Boca Raton FL to Las Toninas, Argentina");
+});
+
+test("the rest view keeps Miami pinned, and zooming out frames the whole basin", () => {
+  for (const width of [393, 1280, 1920]) {
+    const { place } = viewAt(width), { height } = LAYOUTS[width];
+    const home = restCamera(width, height, place.miami, place.degPx);
+    const [x, y] = viewFrom(width, height, home).project(CONFIG.MIAMI.lon, CONFIG.MIAMI.lat);
+    assert.ok(Math.abs(x - place.miami[0]) < 0.01 && Math.abs(y - place.miami[1]) < 0.01, String(width));
+    const basin = basinCamera(width, height, home);
+    assert.ok(basin.deg < home.deg, String(width));
+    assert.ok(basin.lon > CONFIG.BASIN.west && basin.lon < CONFIG.BASIN.east && basin.lat > CONFIG.BASIN.south && basin.lat < CONFIG.BASIN.north);
+    const area = roamArea(home, basin);
+    assert.ok(area.west < home.lon && area.east > home.lon && area.south < home.lat && area.north > home.lat);
   }
 });
 
@@ -98,8 +130,6 @@ test("on a desktop or a phone, no cable passes behind the portrait", () => {
     const { view, photo } = viewAt(width);
     const cx = (photo.left + photo.right) / 2, cy = (photo.top + photo.bottom) / 2, radius = (photo.right - photo.left) / 2;
     for (const cable of data.cables) {
-      // On a phone the Gulf leg of one planned cable still crosses a corner of the photo.
-      if (width === 393 && cable.planned) continue;
       const net = networks.get(cable.id);
       let hidden = 0;
       for (const piece of net.pieces) for (let i = 1; i < piece.length; i++) {
@@ -138,19 +168,22 @@ test("light only rides cables in service, from Florida outward", () => {
         assert.ok(net.dist[b] > net.dist[a], cable.id);
       }
     }
-    if (!cable.planned && net.routes.length) lit++;
+    if (net.routes.length) lit++;
   }
   assert.ok(lit >= 14);
-  // Planned cables are drawn but carry nothing: the page gives them no weight.
-  const source = read("js/landing-station.js");
-  assert.match(source, /weight: cable\.planned \? 0 :/);
-  assert.match(source, /if \(cable\.planned \|\| made\.total < 60/);
+});
+
+test("the script and its data stay small", () => {
+  const bytes = gzipSync(read("js/landing-station.js")).length + gzipSync(read("js/landing-station-data.json")).length;
+  assert.ok(bytes < 60 * 1024, `${bytes} bytes gzipped`);
 });
 
 test("the homepage mounts Landing Station and nothing of the jellyfish", () => {
   const html = read("index.html");
   assert.match(html, /data-hero="landing-station"/);
-  assert.match(html, /<canvas class="landing-station" aria-hidden="true">/);
+  // Exactly one canvas, which keyboard users can reach.
+  assert.equal(html.match(/<canvas class="landing-station"/g).length, 1);
+  assert.match(html, /<canvas class="landing-station" tabindex="0" role="application"[^>]*aria-label="[^"]+"/);
   assert.match(html, /src="\/js\/landing-station\.js\?v=\d+"/);
   assert.match(html, /og-image-chart\.jpg/);
   assert.ok(!/jellyfish/i.test(html));
