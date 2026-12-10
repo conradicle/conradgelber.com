@@ -1,6 +1,6 @@
 {
- "date": "2026-12-09",
- "seconds": 1068,
+ "date": "2026-12-10",
+ "seconds": 537,
  "counts": {
   "countries": 200,
   "hos": 200,
@@ -11,20 +11,30 @@
   "constitution": 98,
   "legislature": 200,
   "seats": 200,
-  "partyBreakdown": 124,
+  "partyBreakdown": 126,
   "nextElection": 186,
-  "roster": 8,
+  "roster": 9,
   "flag": 200,
   "howChosen": 112
  },
  "kept": [],
- "changes": [],
+ "changes": [
+  {
+   "date": "2026-12-10",
+   "code": "IN",
+   "country": "India",
+   "role": "Head of state",
+   "from": "Nathalie Tehio",
+   "to": "Droupadi Murmu"
+  }
+ ],
  "rosters": [
   "AT National Council (183/183)",
   "CH National Council (192/200)",
   "GB House of Commons (650/650)",
   "IT Senate (200/205)",
   "KE National Assembly (325/350)",
+  "LK Parliament (204/225)",
   "MY House of Representatives (217/223)",
   "SI National Assembly (83/90)",
   "TR Grand National Assembly of Türkiye (566/600)"
@@ -38,7 +48,6 @@
   "FJ hos: Wiliame Katonivere -> Naiqama Lalabalavu (office holder since 2024-11-12)",
   "GH hog: Nana Akufo-Addo -> John Mahama (office holder since 2025-01-07)",
   "GW hos: (none) -> Horta Inta-A Na Man (office holder since 2025-11-27)",
-  "IN hos: Droupadi Murmu -> Nathalie Tehio (office holder since 2024-05-20)",
   "IQ hog: Muhammad Shia' al-Sudani -> Ali Falih Al-Zaidi (office holder since 2026-04-27)",
   "KW hog: Sabah Al-Khalid Al-Sabah -> Ahmad Al Abdullah Al Sabah (office holder since 2024-05-15)",
   "MM hos: (none) -> Min Aung Hlaing (office holder since 2024-07-22)",
