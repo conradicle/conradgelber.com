@@ -36,7 +36,7 @@ const lathe = (profile, sides, hex) => paint(new THREE.LatheGeometry(profile.map
 const at = (geometry, x, y, z) => geometry.translate(x, y, z);
 
 // Turns a finished part about its own origin, then sets it down.
-function place(parts, { x = 0, y = 0, z = 0, ry = 0, scale = 1 } = {}) {
+export function place(parts, { x = 0, y = 0, z = 0, ry = 0, scale = 1 } = {}) {
   for (const geometry of parts) {
     if (scale !== 1) geometry.scale(scale, scale, scale);
     if (ry) geometry.rotateY(ry);
@@ -243,14 +243,16 @@ export function lantern(where) {
 export function room() {
   const lit = [];
   const flat = [];
+  // The room runs from x = -10.5 to 7.7. The furnace stands at its left end.
+  const width = 18.6, mid = -1.24;
   for (let i = 0; i < 11; i += 1) {
-    lit.push(at(box(15, 0.1, 0.78, i % 2 ? SHADE.floorA : SHADE.floorB), 0, -0.05, -1.3 + i * 0.8));
+    lit.push(at(box(width, 0.1, 0.78, i % 2 ? SHADE.floorA : SHADE.floorB), mid, -0.05, -1.3 + i * 0.8));
   }
-  for (let i = 0; i < 25; i += 1) {
-    lit.push(at(box(0.6, 8, 0.1, i % 2 ? SHADE.wallA : SHADE.wallB), -7.44 + i * 0.62, 4, -1.7));
+  for (let i = 0; i < 29; i += 1) {
+    lit.push(at(box(0.6, 8, 0.1, i % 2 ? SHADE.wallA : SHADE.wallB), -9.92 + i * 0.62, 4, -1.7));
   }
-  lit.push(at(box(15, 0.2, 0.2, SHADE.beam), 0, 3.72, -1.55));
-  lit.push(at(box(15, 0.16, 0.08, SHADE.beam), 0, 0.08, -1.62));
+  lit.push(at(box(width, 0.2, 0.2, SHADE.beam), mid, 3.72, -1.55));
+  lit.push(at(box(width, 0.16, 0.08, SHADE.beam), mid, 0.08, -1.62));
 
   // Window, right of the bench.
   const wx = 2.55, wy = 2.5;
@@ -283,4 +285,104 @@ export function room() {
   lit.push(at(ring(0.21, 0.05, SHADE.rope, 5, 14), -0.98, 4.57, -1.5));
 
   return { lit, flat };
+}
+
+// The furnace: a stone hearth with an open firebox under an iron hood. Built
+// around its own origin (centre of the hearth, on the floor) and set down by
+// the room. `coals` is left unpainted because it takes one live color.
+export const FURNACE = { x: -5.2, z: -0.7, top: 0.86, bellowsTurn: -1.18 };
+
+export function furnace() {
+  const lit = [];
+  const top = FURNACE.top;
+  const course = (y, widths, flip) => {
+    let x = -0.95;
+    widths.forEach((w, i) => {
+      lit.push(at(box(w - 0.025, 0.35, 1.3, (i + flip) % 2 ? SHADE.stone : SHADE.stoneDark), x + w / 2, y + 0.185, 0));
+      x += w;
+    });
+  };
+  course(0, [0.63, 0.64, 0.63], 0);
+  course(0.37, [0.33, 0.62, 0.62, 0.33], 1);
+  lit.push(at(box(2.04, 0.12, 1.4, SHADE.stoneDark), 0, top - 0.06, 0));
+
+  // Firebox: back wall, two cheeks, sooty lining, lintel.
+  lit.push(at(box(1.9, 1.2, 0.22, SHADE.stoneDark), 0, top + 0.6, -0.54));
+  for (const side of [-1, 1]) {
+    lit.push(at(box(0.28, 0.59, 1.3, SHADE.stone), side * 0.81, top + 0.3, 0));
+    lit.push(at(box(0.28, 0.59, 1.3, SHADE.stoneDark), side * 0.81, top + 0.9, 0));
+    lit.push(at(box(0.03, 1.2, 1.0, SHADE.soot), side * 0.66, top + 0.6, -0.12));
+  }
+  lit.push(at(box(1.34, 1.2, 0.03, SHADE.soot), 0, top + 0.6, -0.42));
+  lit.push(at(box(2.04, 0.18, 1.4, SHADE.stoneDark), 0, top + 1.29, 0));
+
+  // Hood and chimney.
+  const hood = new THREE.CylinderGeometry(0.36, 1.4, 0.85, 4).rotateY(Math.PI / 4).scale(1, 1, 0.68);
+  lit.push(at(paint(hood, PALETTE.iron), 0, top + 1.38 + 0.425, 0));
+  lit.push(at(box(2.0, 0.07, 1.36, PALETTE.steel), 0, top + 1.41, 0));
+  lit.push(at(box(0.5, 6.4, 0.34, PALETTE.iron), 0, top + 2.2 + 3.2, 0));
+
+  // Coal bed, dead coals, and the pipe the bellows blows through.
+  lit.push(at(box(1.32, 0.08, 1.0, SHADE.soot), 0, top + 0.04, 0));
+  const dead = [[-0.5, 0.12], [-0.36, -0.26], [0.46, 0.16], [0.52, -0.22], [-0.16, 0.38], [0.22, 0.4], [-0.56, -0.08], [0.06, -0.38], [0.36, 0.42]];
+  dead.forEach(([x, z], i) => lit.push(at(paint(new THREE.IcosahedronGeometry(0.09 + (i % 3) * 0.015, 0), SHADE.coal), x, top + 0.13, z)));
+  lit.push(at(cyl(0.06, 0.06, 0.5, 6, PALETTE.iron).rotateZ(Math.PI / 2), 0.9, top + 0.22, 0.2));
+
+  const live = [[-0.42, 0.3], [0.4, 0.3], [-0.24, -0.04], [0.3, -0.02], [-0.02, 0.44], [-0.48, -0.3], [0.5, -0.36], [0.14, -0.3], [-0.3, 0.44]];
+  const coals = mergeGeometries(live.map(([x, z], i) => new THREE.IcosahedronGeometry(0.07 + (i % 2) * 0.02, 0).translate(x, top + 0.14, z)), false);
+
+  return { lit, coals, crucibleAt: [0, top + 0.08, 0], pipeEnd: [1.15, top + 0.22, 0.2] };
+}
+
+// The crucible, a hero object: a fireclay cup, open at the top.
+export function crucible() {
+  const cup = lathe([[0, 0], [0.23, 0], [0.31, 0.1], [0.35, 0.44], [0.385, 0.48], [0.34, 0.5], [0.3, 0.44], [0.26, 0.13], [0, 0.11]], 12, SHADE.clay);
+  cup.computeVertexNormals();
+  return cup;
+}
+
+export const CRUCIBLE = { metalRadius: 0.285, empty: 0.14, full: 0.39 };
+
+// Bellows, built around the hinge: the nozzle points down -x, the boards run
+// out along +x. `board` swings about the hinge; `leather` is one unit tall
+// at the far end and is scaled to fill the gap under the board.
+export const BELLOWS = { length: 1.15, open: 0.42, closed: 0.09, nozzle: 0.6 };
+
+export function bellows(height) {
+  const L = BELLOWS.length;
+  const leg = height - 0.06;
+  const fixed = [
+    at(box(L, 0.06, 0.62, SHADE.wood), L / 2, -0.03, 0),
+    at(box(0.24, 0.16, 0.22, SHADE.woodDark), -0.1, 0.02, 0),
+    at(cyl(0.05, 0.07, 0.4, 6, PALETTE.iron).rotateZ(Math.PI / 2), -0.4, 0.02, 0),
+    at(box(L - 0.4, 0.07, 0.07, SHADE.woodDark), L / 2 + 0.02, -0.06 - leg * 0.6, 0),
+  ];
+  for (const x of [0.22, L - 0.18]) {
+    for (const z of [-0.24, 0.24]) fixed.push(at(box(0.09, leg, 0.09, SHADE.woodDark), x, -0.06 - leg / 2, z));
+    fixed.push(at(box(0.07, 0.07, 0.48, SHADE.woodDark), x, -0.06 - leg * 0.6, 0));
+  }
+  const board = weld([
+    at(box(L, 0.06, 0.62, SHADE.wood), L / 2, 0.03, 0),
+    at(box(0.07, 0.07, 0.84, SHADE.woodDark), L - 0.1, 0.095, 0),
+    at(box(0.12, 0.025, 0.64, PALETTE.iron), 0.06, 0.07, 0),
+  ]);
+  const fold = (from, to, hex) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(L - 0.03, from);
+    shape.lineTo(L - 0.03, to);
+    shape.closePath();
+    return paint(new THREE.ExtrudeGeometry(shape, { depth: 0.54, bevelEnabled: false }).translate(0, 0, -0.27), hex);
+  };
+  const leather = weld([fold(0, 0.34, PALETTE.coral), fold(0.34, 0.67, SHADE.leatherDark), fold(0.67, 1, PALETTE.coral)]);
+  return { fixed, board, leather };
+}
+
+// One flame tongue and one lump of ore, white so each instance sets its color.
+export function flame() {
+  return new THREE.ConeGeometry(0.15, 0.5, 5).translate(0, 0.25, 0);
+}
+
+export function oreLump() {
+  return paint(new THREE.IcosahedronGeometry(0.1, 0), 0xffffff);
 }

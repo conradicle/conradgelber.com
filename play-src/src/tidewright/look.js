@@ -29,6 +29,12 @@ export const SHADE = {
   floorA: 0x1b3550,
   floorB: 0x203d5a,
   beam: 0x142a47,
+  stone: 0x66758a,
+  stoneDark: 0x505d72,
+  soot: 0x1b2230,
+  coal: 0x262d3c,
+  clay: 0xdcc091,
+  leatherDark: 0xd9512f,
 };
 
 // Quality feedback runs blue (poor) to orange (great), always paired with an
@@ -84,8 +90,62 @@ export const MATERIALS = {
   paint: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp }),
   // Unlit: sky through a window, a lantern flame, anything that glows.
   flat: new THREE.MeshBasicMaterial({ vertexColors: true }),
+  // Unlit and white, for instanced glowing things that set a color each.
+  ember: new THREE.MeshBasicMaterial(),
   outline: makeOutlineMaterial(),
 };
+
+// Molten metal. One temperature, 0 (cold) to 1 (white hot), picks the color
+// everywhere: the metal itself, flames, coals, sparks and the forge light.
+const COLD = new THREE.Color(0x24110b);
+const EDGE = new THREE.Color(MOLTEN.edge);
+const MID = new THREE.Color(MOLTEN.mid);
+const CORE = new THREE.Color(MOLTEN.core);
+
+export function moltenColor(heat, out) {
+  const t = Math.max(0, Math.min(1, heat));
+  if (t < 0.3) return out.copy(COLD).lerp(EDGE, t / 0.3);
+  if (t < 0.65) return out.copy(EDGE).lerp(MID, (t - 0.3) / 0.35);
+  return out.copy(MID).lerp(CORE, (t - 0.65) / 0.35);
+}
+
+// A lit toon surface that also glows from within as it heats: a crucible, an
+// ingot, a blade on the anvil.
+export function makeHotMaterial() {
+  return new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp, emissive: 0x000000 });
+}
+
+export function setHeat(material, heat, amount = 0.55) {
+  const t = Math.max(0, Math.min(1, heat));
+  moltenColor(t, material.emissive).multiplyScalar(amount * t * t);
+}
+
+// An unlit surface in one color, set every frame: molten metal, live coals.
+export function makeGlowMaterial() {
+  return new THREE.MeshBasicMaterial({ color: MOLTEN.edge });
+}
+
+// Glow. Capable devices get a half-resolution bloom of the glow layer only;
+// the rest get additive billboards at each glow source.
+export const GLOW = {
+  layer: 1,
+  scale: 0.5,
+  strength: 0.85,
+  // A frame slower than this, averaged, drops bloom for billboards.
+  slowFrame: 0.024,
+  billboardOpacity: 0.55,
+};
+
+export const SPARKS = { max: 96, reducedBurst: 4, gravity: 5.2, drag: 1.6, size: 0.034, life: [0.35, 0.95] };
+
+export const JUICE = { shake: 0.07, shakeDecay: 3.2, hitstop: 0.09 };
+
+// The forge light follows the fire: dim embers at rest, a strong warm wash
+// at full heat.
+// It sits at the firebox mouth, so the stone around the opening warms as the
+// fire rises. A gentle falloff keeps the pool of light even instead of burning
+// out whatever is nearest.
+export const FORGE = { idle: 0.7, perHeat: 3.2, kick: 0.3, decay: 0.5, reach: 4.2, cool: 0.3, hot: 0.48 };
 
 export function setOutlineScale(scale) {
   outlineThickness.value = OUTLINE.thickness * scale;
@@ -115,6 +175,8 @@ export const LIGHTS = {
   forge: MOLTEN.edge,
   forgeIntensity: 22,
   forgeReach: 8,
+  // Where the forge light rests when no fire is being worked.
+  forgePosition: [-4.6, 1.3, 1.2],
   shadowSize: 1024,
 };
 

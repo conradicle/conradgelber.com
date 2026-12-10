@@ -1,8 +1,9 @@
 // The stage every station plays on: renderer, the fixed diorama camera with an
-// eased dolly between shots, pointer parallax, and the frame loop.
+// eased dolly between shots, pointer parallax, screen shake, hitstop, and the
+// frame loop.
 
 import * as THREE from 'three';
-import { configureRenderer, setOutlineScale } from './look.js';
+import { configureRenderer, setOutlineScale, JUICE } from './look.js';
 
 const DOLLY_SECONDS = 0.9;
 const PARALLAX = { x: 0.16, y: 0.09 };
@@ -44,6 +45,8 @@ export function createStage(canvas) {
   }
   const phone = window.matchMedia('(pointer: coarse)').matches || Math.min(window.screen.width, window.screen.height) < 700;
   configureRenderer(renderer, { phone });
+  // One frame can take several passes; count them all.
+  renderer.info.autoReset = false;
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const scene = new THREE.Scene();
@@ -58,18 +61,32 @@ export function createStage(canvas) {
   let running = false;
   let last = 0;
   let time = 0;
+  let trauma = 0;
+  let freeze = 0;
+  let draw = () => renderer.render(scene, camera);
 
   const stage = {
     renderer, scene, camera, canvas, phone,
+    // Where the camera is looking right now, mid-dolly included.
+    viewTarget: new THREE.Vector3(),
+    // A station that animates on its own sets this, so it draws every frame
+    // even when reduced motion has stopped the idle animation.
+    live: false,
     get reduced() { return motion.matches; },
     onFrame(handler) { frameHandlers.push(handler); },
     invalidate() { dirty = true; },
+    // Replaces the plain render call, for the glow pass.
+    drawWith(fn) { draw = fn; },
     // Eased dolly to a new shot. Reduced motion gets a hard cut.
     setShot(next, { cut = false } = {}) {
       if (shot && !cut && !motion.matches) { from = currentView(); dolly = 0; }
       shot = next;
       dirty = true;
     },
+    // Small decaying screen shake, 0 to 1. Never under reduced motion.
+    shake(amount) { if (!motion.matches) trauma = Math.min(1, Math.max(trauma, amount)); },
+    // Holds the world still for a beat on a perfect hit.
+    hitstop(seconds = JUICE.hitstop) { freeze = Math.max(freeze, seconds); },
     stats() {
       const info = renderer.info.render;
       return { calls: info.calls, triangles: info.triangles, dpr: renderer.getPixelRatio() };
@@ -92,6 +109,7 @@ export function createStage(canvas) {
     const half = Math.tan((view.fov * Math.PI) / 360);
     const distance = Math.max(view.frameH / 2 / half, view.frameW / 2 / (half * aspect));
     const flat = Math.cos(view.elev) * distance;
+    const reach = distance / REFERENCE_DISTANCE;
     camera.fov = view.fov;
     camera.position.set(
       view.target.x + Math.sin(view.yaw) * flat,
@@ -99,13 +117,18 @@ export function createStage(canvas) {
       view.target.z + Math.cos(view.yaw) * flat,
     );
     if (!motion.matches) {
-      const reach = distance / REFERENCE_DISTANCE;
       camera.position.x += pointer.sx * PARALLAX.x * reach;
       camera.position.y -= pointer.sy * PARALLAX.y * reach;
     }
     camera.lookAt(view.target);
+    if (trauma > 0 && !motion.matches) {
+      const kick = JUICE.shake * trauma * trauma * reach;
+      camera.position.x += (Math.random() * 2 - 1) * kick;
+      camera.position.y += (Math.random() * 2 - 1) * kick;
+    }
     camera.updateProjectionMatrix();
-    setOutlineScale(Math.max(1, distance / REFERENCE_DISTANCE));
+    stage.viewTarget.copy(view.target);
+    setOutlineScale(Math.max(1, reach));
   }
 
   function resize() {
@@ -116,25 +139,30 @@ export function createStage(canvas) {
     aspect = width / height;
     camera.aspect = aspect;
     dirty = true;
+    if (stage.onResize) stage.onResize();
   }
 
   function tick(now) {
     requestAnimationFrame(tick);
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const real = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (document.hidden || !shot) return;
     const still = motion.matches;
+    let dt = real;
+    if (freeze > 0) { freeze -= real; dt = 0; }
     if (!still) {
       time += dt;
-      if (dolly < 1) dolly = Math.min(1, dolly + dt / DOLLY_SECONDS);
-      pointer.sx += (pointer.x - pointer.sx) * Math.min(1, dt * 5);
-      pointer.sy += (pointer.y - pointer.sy) * Math.min(1, dt * 5);
+      if (dolly < 1) dolly = Math.min(1, dolly + real / DOLLY_SECONDS);
+      trauma = Math.max(0, trauma - real * JUICE.shakeDecay);
+      pointer.sx += (pointer.x - pointer.sx) * Math.min(1, real * 5);
+      pointer.sy += (pointer.y - pointer.sy) * Math.min(1, real * 5);
     }
-    // With reduced motion nothing moves by itself, so only draw on change.
-    if (still && !dirty) return;
-    for (const handler of frameHandlers) handler(dt, time, still);
+    // With reduced motion nothing idles, so only draw when something changed.
+    if (still && !dirty && !stage.live) return;
     aim();
-    renderer.render(scene, camera);
+    for (const handler of frameHandlers) handler(dt, time, still, real);
+    renderer.info.reset();
+    draw();
     dirty = false;
   }
 

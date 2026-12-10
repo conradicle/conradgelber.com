@@ -966,7 +966,17 @@ Source is in `play-src/src/tidewright/` (Three.js, bundled by esbuild):
 - `stage.js`: renderer, the fixed diorama camera with its eased dolly and
   pointer parallax, and the frame loop. Reduced motion gets hard cuts, no
   parallax, and draws only when something changes.
-- `look-test.js`: step 1, one anchor on a workbench.
+- `glow.js`: glow for anything molten. A half-resolution bloom of the glow
+  layer on capable devices; additive billboards everywhere else, and
+  whenever bloom cannot hold the frame rate.
+- `sparks.js`: one instanced mesh of sparks, shared by every station.
+- `room.js`: the forge room every station shares, with its lights.
+- `order.js`: the rules, with no drawing in them: ore blends, the quality
+  passport, how the furnace heats and scores.
+- `smelt.js` and `smelt-hud.js`: station 1, the furnace, and its on-screen
+  controls.
+- `look-test.js`: step 1, one anchor on a workbench. Still served at
+  `/tidewright/?look`, to compare later steps against.
 
 ```bash
 npm --prefix play-src run build:tidewright
@@ -974,6 +984,8 @@ npm --prefix play-src run build:tidewright
 
 Bump `?v=` on the `tidewright.js` or `tidewright.css` link in
 `tidewright/index.html` whenever either changes. Add `?debug` to the URL to
-get the stage as `window.tidewright` in the console. Tests
-(`tidewright.test.mjs`, run by `npm --prefix play-src test`) pin the palette
-and hold the models to the triangle budget.
+get the stage as `window.tidewright` in the console, `?glow=bloom` or
+`?glow=sprites` to force one kind of glow, and `?thermo` to play with the
+thermometer upgrade before upgrades exist. Tests
+(`tidewright.test.mjs`, run by `npm --prefix play-src test`) pin the palette,
+hold the models to the triangle budget and cover the smelting rules.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tidewright &middot; Conrad Gelber</title>
-<meta name="description" content="Tidewright, a forge-crafting game in the works. This page is the look test: one anchor on a workbench.">
+<meta name="description" content="Tidewright, a forge-crafting game in the works. This page is the furnace: pick an ore, pump the bellows and tap the melt at the right heat.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://conradgelber.com/tidewright/">
 <meta name="theme-color" content="#12233F">
@@ -17,8 +17,8 @@
 <link rel="stylesheet" href="/style.css?v=16">
 <script src="/js/site.js?v=2" data-app></script>
 <link rel="stylesheet" href="/play/play.css?v=4">
-<link rel="stylesheet" href="/tidewright/tidewright.css?v=1">
-<script src="/tidewright/tidewright.js?v=1" defer></script>
+<link rel="stylesheet" href="/tidewright/tidewright.css?v=2">
+<script src="/tidewright/tidewright.js?v=2" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -32,30 +32,78 @@
   <main id="main" class="game tw">
     <div class="tw-head">
       <h1 class="game-title" id="title">Tidewright</h1>
-      <p class="tw-step">Look test &middot; step 1 of 7</p>
+      <p class="tw-step" id="tw-step">Step 2 of 7 &middot; the furnace</p>
     </div>
 
     <div class="tw-stage">
-      <canvas id="tw-canvas" role="img" aria-label="A steel anchor standing on a wooden workbench in a forge, drawn in flat cartoon shading with dark outlines. A lantern hangs to the right."></canvas>
+      <canvas id="tw-canvas" role="img" aria-label="A forge: a stone furnace with a clay crucible in the fire and a bellows beside it, drawn in flat cartoon shading."></canvas>
       <p class="tw-fallback" id="tw-fallback" hidden>This page needs WebGL, which this browser has turned off or does not support.</p>
+
+      <div class="tw-hud" id="tw-hud" hidden>
+        <div class="tw-top">
+          <p class="tw-station"><svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#tw-i-flame"></use></svg>Smelt</p>
+          <p class="tw-prompt" id="tw-prompt" role="status"></p>
+          <p class="tw-slag" id="tw-slag" hidden><svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#tw-i-wave"></use></svg><span></span></p>
+        </div>
+
+        <div class="tw-gauge" id="tw-gauge" hidden aria-hidden="true">
+          <svg class="tw-ico" viewBox="0 0 24 24" focusable="false"><use href="#tw-i-flame"></use></svg>
+          <div class="tw-track" id="tw-track">
+            <div class="tw-band" id="tw-band"><svg class="tw-ico" viewBox="0 0 24 24" focusable="false"><use href="#tw-i-target"></use></svg></div>
+            <div class="tw-sweet" id="tw-sweet" hidden></div>
+            <div class="tw-heat" id="tw-heat"></div>
+          </div>
+        </div>
+
+        <div class="tw-blends" id="tw-blends" role="group" aria-label="Ore blend"></div>
+
+        <button type="button" class="tw-pump" id="tw-pump" hidden>
+          <svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#tw-i-press"></use></svg>Hold to pump
+        </button>
+
+        <section class="tw-card" id="tw-card" hidden aria-labelledby="tw-card-title">
+          <h2 class="tw-card-title" id="tw-card-title" tabindex="-1"></h2>
+          <p class="tw-card-line" id="tw-card-line"></p>
+          <ol class="tw-stamps" id="tw-stamps" aria-label="Quality passport"></ol>
+          <div class="tw-card-actions">
+            <button type="button" class="tw-btn" id="tw-again">Smelt again</button>
+            <p class="tw-next">The pour comes next, in step 3.</p>
+          </div>
+        </section>
+      </div>
     </div>
 
-    <p class="hint tw-hint">Drag sideways to turn the anchor.</p>
     <p class="tw-stats" id="tw-stats" role="status"></p>
+    <p class="hint tw-how">Pick an ore, hold anywhere on the forge to pump the bellows, and let go while the heat mark sits inside the bracket. On a keyboard, hold Space on the pump button.</p>
 
-    <h2 class="tw-h2">Palette</h2>
-    <ul class="tw-swatches" aria-label="Game palette">
-      <li><span class="tw-chip tw-navy"></span>Navy</li>
-      <li><span class="tw-chip tw-teal"></span>Teal</li>
-      <li><span class="tw-chip tw-seafoam"></span>Seafoam</li>
-      <li><span class="tw-chip tw-sand"></span>Sand</li>
-      <li><span class="tw-chip tw-coral"></span>Coral</li>
-      <li><span class="tw-chip tw-iron"></span>Iron</li>
-      <li><span class="tw-chip tw-steel"></span>Steel</li>
-      <li><span class="tw-chip tw-edge"></span>Molten edge</li>
-      <li><span class="tw-chip tw-mid"></span>Molten mid</li>
-      <li><span class="tw-chip tw-core"></span>Molten core</li>
-    </ul>
+    <div id="tw-look" hidden>
+      <p class="hint tw-hint">Drag sideways to turn the anchor.</p>
+      <h2 class="tw-h2">Palette</h2>
+      <ul class="tw-swatches" aria-label="Game palette">
+        <li><span class="tw-chip tw-navy"></span>Navy</li>
+        <li><span class="tw-chip tw-teal"></span>Teal</li>
+        <li><span class="tw-chip tw-seafoam"></span>Seafoam</li>
+        <li><span class="tw-chip tw-sand"></span>Sand</li>
+        <li><span class="tw-chip tw-coral"></span>Coral</li>
+        <li><span class="tw-chip tw-iron"></span>Iron</li>
+        <li><span class="tw-chip tw-steel"></span>Steel</li>
+        <li><span class="tw-chip tw-edge"></span>Molten edge</li>
+        <li><span class="tw-chip tw-mid"></span>Molten mid</li>
+        <li><span class="tw-chip tw-core"></span>Molten core</li>
+      </ul>
+    </div>
+
+    <svg class="tw-symbols" aria-hidden="true" focusable="false">
+      <symbol id="tw-i-flame" viewBox="0 0 24 24"><path fill="currentColor" d="M12.4 2.5c.7 3.3 5.1 5.300 5.100 10.600a5.500 5.500 0 0 1-11 0c0-2.200 1-3.600 2.200-4.700 0 2.100.9 3.300 2 3.400-.3-3.100-.9-6 1.700-9.300z"/></symbol>
+      <symbol id="tw-i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M12 3l7 2.800v5.400c0 4.600-2.900 7.800-7 9.800-4.100-2-7-5.200-7-9.800V5.800z"/></symbol>
+      <symbol id="tw-i-feather" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M20 4c-8.500 0-13 4.500-13 11.500L4 20M7 15.500c6.500 0 11.500-4.500 13-11.500M7 15.500l8.500-8"/></symbol>
+      <symbol id="tw-i-wave" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M3 12c3-4.500 6-4.500 9 0s6 4.500 9 0"/></symbol>
+      <symbol id="tw-i-dash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" d="M6 12h12"/></symbol>
+      <symbol id="tw-i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4.500 4.500L19 6.500"/></symbol>
+      <symbol id="tw-i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.600l2.800 5.900 6.400.8-4.700 4.500 1.200 6.400L12 17.100l-5.700 3.100 1.200-6.400L2.800 9.300l6.400-.8z"/></symbol>
+      <symbol id="tw-i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.500" fill="none" stroke="currentColor" stroke-width="2.200"/><circle cx="12" cy="12" r="2.600" fill="currentColor"/></symbol>
+      <symbol id="tw-i-press" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></symbol>
+    </svg>
   </main>
 
   <footer>

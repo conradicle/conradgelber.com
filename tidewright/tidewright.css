@@ -67,3 +67,93 @@
 .tw-edge{background:var(--tw-edge)}
 .tw-mid{background:var(--tw-mid)}
 .tw-core{background:var(--tw-core)}
+
+/* While a station is being played the canvas takes every touch, so a hold
+   never scrolls the page. Scroll from the header or below the stage. */
+.tw-playing canvas{touch-action:none;cursor:pointer}
+.tw-playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tw-how{margin:.6rem 0 0}
+.tw-symbols{position:absolute;width:0;height:0;overflow:hidden}
+.tw-ico{width:1.15em;height:1.15em;flex:none}
+
+/* The HUD sits over the canvas. Only its controls take pointer input. */
+.tw-hud{
+  --q-rough:#3B82C4;
+  --q-fair:#9DBBDD;
+  --q-fine:#FFD08A;
+  --q-perfect:#FFB627;
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  color:var(--tw-sand);
+  font-size:.95rem;
+  line-height:1.35;
+  -webkit-user-select:none;
+  user-select:none;
+}
+.tw-hud[hidden],.tw-hud [hidden]{display:none}
+.tw-hud button{pointer-events:auto;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none}
+.tw-hud button:focus-visible{outline:3px solid var(--tw-seafoam);outline-offset:2px}
+
+.tw-top{position:absolute;top:.7rem;left:.7rem;right:4.2rem;display:flex;flex-direction:column;align-items:flex-start;gap:.4rem}
+.tw-station,.tw-prompt,.tw-slag{margin:0;background:rgba(18,35,63,.84);border-radius:8px;padding:.3rem .65rem}
+.tw-station{display:flex;align-items:center;gap:.4rem;font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.1rem;color:var(--tw-mid)}
+.tw-prompt{max-width:22rem}
+.tw-prompt:empty{display:none}
+.tw-slag{display:flex;align-items:center;gap:.4rem;color:var(--q-fair);font-variant-numeric:tabular-nums}
+
+/* Heat gauge: cool blue at the foot, hot orange at the top. The bracket is
+   the band to let go in. */
+.tw-gauge{position:absolute;right:.7rem;top:50%;height:min(52%,340px);transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:.35rem;color:var(--tw-mid);background:rgba(18,35,63,.84);border-radius:12px;padding:.45rem .5rem .6rem}
+.tw-track{position:relative;flex:1;width:18px;border-radius:9px;background:linear-gradient(to top,#3B82C4,#C9D6E2 52%,#FFB627)}
+.tw-band{position:absolute;left:-7px;right:-7px;border:3px solid var(--tw-sand);border-radius:7px;background:rgba(246,231,200,.22);color:var(--tw-sand)}
+.tw-band .tw-ico{position:absolute;right:calc(100% + 5px);top:50%;transform:translateY(-50%);width:1rem;height:1rem}
+.tw-in-band .tw-band{border-color:#fff;background:rgba(255,255,255,.42);box-shadow:0 0 0 2px var(--tw-navy),0 0 0 4px #fff}
+.tw-sweet{position:absolute;left:-10px;right:-10px;height:3px;margin-bottom:-1.5px;background:var(--tw-navy);box-shadow:0 0 0 1px var(--tw-sand)}
+.tw-heat{position:absolute;left:-5px;right:-5px;bottom:-13px;height:26px;border-radius:13px;background:radial-gradient(closest-side,#fff 0,rgba(255,255,255,.75) 45%,rgba(255,255,255,0) 100%);will-change:transform}
+.tw-gauge-exact .tw-heat{left:-9px;right:-9px;bottom:-2px;height:4px;border-radius:2px;background:#fff;box-shadow:0 0 0 1.5px var(--tw-navy)}
+.tw-slip{animation:tw-nudge .28s ease-out}
+@keyframes tw-nudge{0%{transform:translate(0,-50%)}30%{transform:translate(-6px,-50%)}65%{transform:translate(4px,-50%)}100%{transform:translate(0,-50%)}}
+
+.tw-blends{position:absolute;left:.7rem;right:.7rem;bottom:.7rem;display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;max-width:34rem;margin:0 auto}
+.tw-blend{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;min-height:5.4rem;padding:.6rem .65rem;text-align:left;background:rgba(18,35,63,.9);border:2px solid var(--tw-teal);border-radius:12px}
+.tw-blend:hover,.tw-blend:active{border-color:var(--tw-seafoam);background:rgba(31,122,140,.92)}
+.tw-blend-name{font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.08rem;color:var(--tw-sand)}
+.tw-blend-traits{display:flex;flex-direction:column;gap:.15rem}
+.tw-trait{display:flex;align-items:center;gap:.22rem;color:var(--tw-seafoam)}
+.tw-pip{width:.55rem;height:.55rem;border-radius:50%;border:2px solid var(--tw-seafoam)}
+.tw-pip-on{background:var(--tw-seafoam)}
+.tw-blend-note{font-size:.8rem;color:var(--tw-steel)}
+
+.tw-pump{position:absolute;left:50%;bottom:.9rem;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;min-height:3.4rem;padding:.6rem 1.4rem;white-space:nowrap;font-weight:500;font-size:1.02rem;color:var(--tw-navy);background:var(--tw-sand);border:3px solid var(--tw-navy);border-radius:2rem;box-shadow:0 4px 0 var(--tw-navy)}
+.tw-hud .tw-pump{color:var(--tw-navy)}
+.tw-pump-down{transform:translate(-50%,4px);box-shadow:0 0 0 var(--tw-navy);background:var(--tw-mid)}
+
+/* Passport card */
+.tw-card{position:absolute;left:.7rem;right:.7rem;bottom:.7rem;max-width:30rem;margin:0 auto;padding:.9rem 1rem 1rem;pointer-events:auto;background:rgba(18,35,63,.95);border:2px solid var(--tw-teal);border-radius:14px}
+.tw-card-title{margin:0;font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.5rem;color:var(--tw-sand)}
+.tw-card-title:focus{outline:none}
+.tw-card-line{margin:.15rem 0 .8rem;color:var(--tw-steel)}
+.tw-stamps{list-style:none;margin:0 0 .9rem;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:.3rem}
+.tw-stamp{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.1rem;font-size:.78rem}
+.tw-stamp-disc{display:grid;place-items:center;width:2.5rem;height:2.5rem;margin-bottom:.2rem;border-radius:50%;color:var(--tw-navy);font-size:1.25rem}
+.tw-stamp-name{font-weight:500;color:var(--tw-sand)}
+.tw-stamp-tier{color:var(--tw-steel)}
+.tw-q-none{border:2px dashed var(--tw-iron)}
+.tw-q-rough{background:var(--q-rough);color:#fff}
+.tw-q-fair{background:var(--q-fair)}
+.tw-q-fine{background:var(--q-fine)}
+.tw-q-perfect{background:var(--q-perfect)}
+.tw-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.tw-btn{min-height:2.75rem;padding:.5rem 1.2rem;font-weight:500;background:var(--tw-sand);border:0;border-radius:2rem}
+.tw-hud .tw-btn{color:var(--tw-navy)}
+.tw-next{margin:0;font-size:.82rem;color:var(--tw-steel)}
+
+@media (max-width:640px){
+  .tw-hud{font-size:.9rem}
+  .tw-blend{min-height:5.8rem;padding:.5rem}
+  .tw-blend-note{font-size:.74rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .tw-slip{animation:none;outline:3px solid var(--q-fair)}
+}
