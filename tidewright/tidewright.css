@@ -73,6 +73,7 @@
 .tw-playing canvas{touch-action:none;cursor:pointer}
 .tw-playing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .tw-how{margin:.6rem 0 0}
+.tw-how p{margin:0 0 .35rem}
 .tw-symbols{position:absolute;width:0;height:0;overflow:hidden}
 .tw-ico{width:1.15em;height:1.15em;flex:none}
 
@@ -96,11 +97,11 @@
 .tw-hud button:focus-visible{outline:3px solid var(--tw-seafoam);outline-offset:2px}
 
 .tw-top{position:absolute;top:.7rem;left:.7rem;right:4.2rem;display:flex;flex-direction:column;align-items:flex-start;gap:.4rem}
-.tw-station,.tw-prompt,.tw-slag{margin:0;background:rgba(18,35,63,.84);border-radius:8px;padding:.3rem .65rem}
+.tw-station,.tw-prompt,.tw-tag,.tw-clock{margin:0;background:rgba(18,35,63,.84);border-radius:8px;padding:.3rem .65rem}
 .tw-station{display:flex;align-items:center;gap:.4rem;font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.1rem;color:var(--tw-mid)}
 .tw-prompt{max-width:22rem}
 .tw-prompt:empty{display:none}
-.tw-slag{display:flex;align-items:center;gap:.4rem;color:var(--q-fair);font-variant-numeric:tabular-nums}
+.tw-tag,.tw-clock{display:flex;align-items:center;gap:.4rem;color:var(--q-fair);font-variant-numeric:tabular-nums}
 
 /* Heat gauge: cool blue at the foot, hot orange at the top. The bracket is
    the band to let go in. */
@@ -149,6 +150,35 @@
 .tw-hud .tw-btn{color:var(--tw-navy)}
 .tw-next{margin:0;font-size:.82rem;color:var(--tw-steel)}
 
+/* Thermometer upgrade at the mold and anvil: the hatched foot of the scale
+   is where the metal is too cold. */
+.tw-coldzone{position:absolute;left:0;right:0;bottom:0;border-radius:0 0 9px 9px;border-top:3px solid var(--tw-navy);background:repeating-linear-gradient(135deg,rgba(18,35,63,.85) 0 4px,rgba(18,35,63,.25) 4px 8px)}
+
+/* Pour: metal left in the crucible, metal in the mold. */
+.tw-levels{position:absolute;right:.7rem;top:50%;transform:translateY(-50%);display:flex;gap:.45rem;height:min(34%,220px);padding:.45rem .5rem .55rem;background:rgba(18,35,63,.84);border-radius:12px;color:var(--tw-mid)}
+.tw-gauge:not([hidden])~.tw-levels{right:4.1rem}
+.tw-level{display:flex;flex-direction:column;align-items:center;gap:.35rem}
+.tw-level-track{position:relative;flex:1;width:14px;border-radius:7px;background:rgba(201,214,226,.22);overflow:hidden}
+.tw-level-goal{outline:2px solid var(--tw-sand);outline-offset:1px}
+.tw-level-bar{position:absolute;inset:0;background:var(--tw-mid);transform-origin:50% 100%;transform:scaleY(0);will-change:transform}
+.tw-tilt{position:absolute;left:50%;bottom:.9rem;transform:translateX(-50%);display:flex;align-items:center;gap:.7rem;width:min(78%,22rem);padding:.55rem 1rem;pointer-events:auto;background:rgba(18,35,63,.9);border:2px solid var(--tw-teal);border-radius:2rem}
+.tw-tilt input{flex:1;min-width:0;height:2rem;margin:0;accent-color:var(--tw-mid);touch-action:none}
+.tw-tilt input:focus-visible{outline:3px solid var(--tw-seafoam);outline-offset:3px}
+
+/* Hammer: one pip per flaw, the clock, and the reheat button. */
+.tw-pips{list-style:none;margin:0;padding:.3rem .45rem;display:flex;flex-wrap:wrap;gap:.25rem;max-width:100%;background:rgba(18,35,63,.84);border-radius:8px}
+.tw-strike-pip{display:grid;place-items:center;width:1.35rem;height:1.35rem;border-radius:50%;color:var(--tw-navy);font-size:.82rem}
+.tw-pips .tw-q-none{border-width:1.5px;border-color:var(--tw-steel)}
+.tw-anvil{position:absolute;left:.7rem;right:.7rem;bottom:.9rem;display:flex;align-items:center;justify-content:center;gap:.7rem;flex-wrap:wrap}
+.tw-reheat{display:flex;align-items:center;gap:.45rem;min-height:3.2rem;padding:.55rem 1.3rem;font-weight:500;font-size:1rem;background:var(--tw-sand);border:3px solid var(--tw-navy);border-radius:2rem;box-shadow:0 4px 0 var(--tw-navy)}
+.tw-hud .tw-reheat{color:var(--tw-navy);touch-action:manipulation}
+.tw-reheat:disabled{opacity:.55;cursor:default}
+.tw-urgent{background:var(--tw-mid);animation:tw-beat 1s ease-in-out infinite}
+@keyframes tw-beat{0%,100%{box-shadow:0 4px 0 var(--tw-navy),0 0 0 0 rgba(255,182,39,.7)}50%{box-shadow:0 4px 0 var(--tw-navy),0 0 0 9px rgba(255,182,39,0)}}
+/* The strike button is for keyboards: it shows only while it has focus. */
+.tw-strike{position:absolute;left:50%;bottom:calc(100% + .5rem);transform:translateX(-50%);padding:.4rem .9rem;white-space:nowrap;background:var(--tw-navy);border:2px solid var(--tw-seafoam);border-radius:2rem;opacity:0}
+.tw-strike:focus-visible{opacity:1}
+
 @media (max-width:640px){
   .tw-hud{font-size:.9rem}
   .tw-blend{min-height:5.8rem;padding:.5rem}
@@ -156,4 +186,5 @@
 }
 @media (prefers-reduced-motion:reduce){
   .tw-slip{animation:none;outline:3px solid var(--q-fair)}
+  .tw-urgent{animation:none;outline:3px solid #fff;outline-offset:2px}
 }

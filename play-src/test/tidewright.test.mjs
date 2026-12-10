@@ -1,9 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { PALETTE, MOLTEN, OUTLINE, RENDER, LIGHTS, QUALITY, GLOW, moltenColor } from "../src/tidewright/look.js";
-import { anchor, workbench, room, hammer, ropeCoil, buoy, ingots, bucket, barrel, lantern, weld, furnace, bellows, crucible, flame, oreLump } from "../src/tidewright/parts.js";
-import { BLENDS, STATS, TIERS, SMELT, tierOf, newOrder, stepHeat, zoneOf, scorching, scoreSmelt } from "../src/tidewright/order.js";
+import { PALETTE, MOLTEN, OUTLINE, RENDER, LIGHTS, QUALITY, GLOW, HOT, moltenColor, makeHotMaterial, setIron } from "../src/tidewright/look.js";
+import {
+  anchor, workbench, room, hammer, ropeCoil, buoy, ingots, bucket, barrel, lantern, weld, furnace, bellows, crucible, flame, oreLump,
+  anchorBlank, mold, castingTable, pourPost, tipper, anvil, striker, flawMark, closingRing, MOLD, POUR_SPOT, FLAW_SPOTS, ANCHOR_FLAT,
+} from "../src/tidewright/parts.js";
+import {
+  BLENDS, STATS, TIERS, SMELT, POUR, HAMMER, STRIKES, tierOf, newOrder, stepHeat, zoneOf, scorching, scoreSmelt,
+  warmthOf, coolBy, heatTo, pourRate, pourReach, moldDrift, streamWobble, caught, newPour, stepPour, pourEnded, scorePour,
+  flawCount, strikeWindow, judgeStrike, scoreHammer, clockText,
+} from "../src/tidewright/order.js";
 
 const triangles = (geometry) => geometry.attributes.position.count / 3;
 
@@ -135,4 +142,145 @@ test("every quality tier has its own icon, so color never carries the meaning al
   assert.equal(tierOf(0.5).id, "fair");
   assert.equal(tierOf(0.7).id, "fine");
   assert.equal(tierOf(0.95).id, "perfect");
+});
+
+test("warmth is the temperature above each blend's own setting point", () => {
+  for (const blend of BLENDS) {
+    const order = newOrder(blend);
+    order.temperature = blend.band.center - blend.band.half;
+    const low = warmthOf(order);
+    order.temperature = blend.band.center + blend.band.half;
+    const high = warmthOf(order);
+    assert.ok(low > 0.4 && low < 0.5, `${blend.id} taps at ${low} at the cool edge`);
+    assert.ok(high > low && high <= 1);
+    heatTo(order, 0.5);
+    assert.ok(Math.abs(warmthOf(order) - 0.5) < 1e-9);
+    coolBy(order, 0.2);
+    assert.ok(Math.abs(warmthOf(order) - 0.3) < 1e-9);
+    coolBy(order, 5);
+    assert.equal(warmthOf(order), 0);
+  }
+});
+
+test("the stream reaches every place the mold can roll to, and no further", () => {
+  const cup = (POUR.reach[0] + POUR.reach[1]) / 2;
+  let far = 0;
+  for (let t = 0; t < 200; t += 0.05) far = Math.max(far, Math.abs(moldDrift(t)));
+  assert.ok(far <= POUR.drift + 1e-9);
+  assert.ok(far > POUR.drift * 0.9);
+  assert.ok(Math.abs(pourReach(POUR.flowStart) - (cup - POUR.drift)) < 1e-9);
+  assert.ok(Math.abs(pourReach(1) - (cup + POUR.drift)) < 1e-9);
+  assert.equal(pourRate(POUR.flowStart, 1), 0);
+  assert.ok(pourRate(1, 1) > pourRate(1, 0.3));
+  assert.ok(POUR.steadyDrift < POUR.drift);
+  assert.equal(streamWobble(3, POUR.wobbleFrom), 0);
+  assert.ok(Math.abs(streamWobble(3, 1)) <= POUR.wobble * 0.45 + 1e-9);
+});
+
+test("pouring: metal on the cup fills the mold, metal off it is spilled, and nothing is lost", () => {
+  assert.equal(caught(0), 1);
+  assert.equal(caught(POUR.cupHalf), 1);
+  assert.equal(caught(POUR.cupHalf + POUR.cupEdge), 0);
+  assert.ok(caught(POUR.cupHalf + POUR.cupEdge / 2) > 0.4);
+
+  const clean = newPour();
+  let steps = 0;
+  while (!pourEnded(clean, 0.7) && steps < 5000) { stepPour(clean, { tilt: 0.7, warmth: 0.7, offset: 0, dt: 1 / 60 }); steps += 1; }
+  assert.equal(pourEnded(clean, 0.7), "full");
+  assert.ok(Math.abs(clean.spill) < 1e-9);
+  assert.ok(Math.abs(clean.supply + clean.fill - POUR.supply) < 1e-9);
+  assert.equal(scorePour(clean), 1);
+  assert.ok(steps / 60 > 2 && steps / 60 < 8, `${steps / 60}s to fill`);
+
+  const sloppy = newPour();
+  for (let i = 0; i < 5000 && !pourEnded(sloppy, 0.7); i += 1) {
+    stepPour(sloppy, { tilt: 0.9, warmth: 0.7, offset: i % 2 ? 0 : 1, dt: 1 / 60 });
+  }
+  assert.equal(pourEnded(sloppy, 0.7), "empty");
+  assert.ok(sloppy.fill < 0.7 && sloppy.spill > 0.6);
+  assert.ok(Math.abs(sloppy.fill + sloppy.spill - POUR.supply) < 1e-6);
+  assert.equal(tierOf(scorePour(sloppy)).id, "rough");
+
+  const frozen = newPour();
+  assert.deepEqual(stepPour(frozen, { tilt: 1, warmth: POUR.freeze, offset: 0, dt: 1 }), { out: 0, into: 0 });
+  assert.equal(pourEnded(frozen, POUR.freeze), "frozen");
+  assert.ok(scorePour({ fill: 1, spill: 0.2 }) >= 0.9, "a little spill still earns Perfect");
+  assert.ok(scorePour({ fill: 1, spill: 0.3 }) < 0.9);
+});
+
+test("a just-melted pour can still be finished before it sets", () => {
+  // Tapped at the cool edge of the band, the coldest a pour can start.
+  const start = 0.44 - POUR.carry;
+  const seconds = (start - POUR.freeze) / POUR.cool;
+  const needed = 1 / pourRate(0.6, (start + POUR.freeze) / 2);
+  assert.ok(seconds > needed * 1.4, `${seconds}s to pour, ${needed}s needed`);
+});
+
+test("the passport flows on: impure metal and a short pour leave more flaws to hammer", () => {
+  assert.equal(flawCount({ purity: 1, fill: 1 }), HAMMER.flaws);
+  assert.ok(flawCount({ purity: 0.5, fill: 1 }) > HAMMER.flaws);
+  assert.ok(flawCount({ purity: 1, fill: 0.6 }) > HAMMER.flaws);
+  assert.ok(flawCount({ purity: 0.05, fill: 0.05 }) <= 12);
+  assert.equal(flawCount({ purity: null, fill: null }), HAMMER.flaws);
+});
+
+test("strikes: warm metal forgives more, cold metal only ever takes a weak blow", () => {
+  assert.ok(strikeWindow(1) > strikeWindow(0.2));
+  assert.equal(judgeStrike(0, 0.8), "perfect");
+  assert.equal(judgeStrike(-0.01, 0.8), "perfect");
+  assert.equal(judgeStrike(strikeWindow(0.8) * 0.9, 0.8), "good");
+  assert.equal(judgeStrike(-strikeWindow(0.8) * 1.5, 0.8), "weak");
+  assert.equal(judgeStrike(strikeWindow(0.8) * 2, 0.8), "miss");
+  assert.equal(judgeStrike(0, HAMMER.cold - 0.01), "weak");
+  // The same late blow that is good on hot metal is only weak on cool metal.
+  const late = strikeWindow(0.9) * 0.95;
+  assert.equal(judgeStrike(late, 0.9), "good");
+  assert.equal(judgeStrike(late, 0.2), "weak");
+
+  assert.equal(scoreHammer(["perfect", "perfect"]), 1);
+  assert.equal(tierOf(scoreHammer(["good", "good", "good"])).id, "fine");
+  assert.equal(tierOf(scoreHammer(["miss", "miss", "weak"])).id, "rough");
+  assert.ok(scoreHammer([]) > 0);
+  for (const kind of Object.values(STRIKES)) assert.ok(TIERS.some((tier) => tier.id === kind.tier));
+  assert.equal(clockText(75.4), "1:15");
+  assert.equal(clockText(0), "0:00");
+});
+
+test("the pour and the anvil stay inside the triangle budget", () => {
+  const cast = mold();
+  // Stream tube: 12 segments of 6 sides. Each lit hero draws as body, outline hull and shadow, and once more for the glow.
+  const count = (geometry) => (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
+  const pour = triangles(weld([...castingTable(2.3), ...pourPost()])) + count(tipper()) * 2 + count(cast.body) * 2
+    + count(cast.fill) * 2 + count(crucible()) * 4 + 12 * 6 * 2 * 2;
+  assert.ok(pour < 12000, `${pour} triangles at the pour`);
+  const forge = triangles(weld(anvil())) * 2 + count(anchorBlank()) * 5 + count(striker()) * 2
+    + count(flawMark()) * 12 + count(closingRing()) * 4;
+  assert.ok(forge < 22000, `${forge} triangles at the anvil`);
+});
+
+test("the mold: the cup is under the stream, and every flaw spot sits on the casting", () => {
+  // The cup has to sit inside the mold, clear of the anchor cavity.
+  assert.ok(MOLD.cupX - MOLD.cupR > -MOLD.halfX);
+  assert.ok(MOLD.cupX + MOLD.cupR < MOLD.anchorX - ANCHOR_FLAT.halfLength * MOLD.scale);
+  // The crucible's lip clears the mold top.
+  assert.ok(POUR_SPOT.pivotY > POUR_SPOT.moldTop + 0.3);
+  const blank = anchorBlank();
+  blank.computeBoundingBox();
+  for (const [x, z] of FLAW_SPOTS) {
+    assert.ok(Math.abs(x) < blank.boundingBox.max.x && Math.abs(z) < blank.boundingBox.max.z, `${x}, ${z}`);
+  }
+  assert.ok(new Set(FLAW_SPOTS.map(([x, z]) => `${x},${z}`)).size === FLAW_SPOTS.length);
+});
+
+test("iron on the anvil glows brighter the hotter it is, and is bare steel when the heat is gone", () => {
+  const material = makeHotMaterial();
+  const brightness = (warmth) => {
+    setIron(material, warmth);
+    return material.emissive.r + material.emissive.g + material.emissive.b;
+  };
+  assert.equal(brightness(0), 0);
+  assert.equal(material.color.getHex(), 0xffffff);
+  assert.ok(brightness(0.1) > 0, "cold iron still shows a dull ember");
+  assert.ok(brightness(0.1) < brightness(0.5) && brightness(0.5) < brightness(1));
+  assert.ok(HOT.dull > 0 && HOT.dull < 0.5);
 });

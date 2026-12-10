@@ -45,9 +45,9 @@ export function place(parts, { x = 0, y = 0, z = 0, ry = 0, scale = 1 } = {}) {
   return parts;
 }
 
-// Admiralty-pattern anchor, crown at the origin, about 2.2 tall. Returned as
-// one geometry because it is a hero object and moves on its own.
-export function anchor() {
+// The anchor's flat outline: arms, flukes, shank and eye. Every anchor part
+// starts from it: the finished anchor, the rough casting and the mold.
+function anchorShape() {
   // One outline for arms, flukes, shank and eye, so no faces overlap. It runs
   // anticlockwise from the left arm tip: under the crown, up the right fluke,
   // back along the inside of the arm, up and around the eye, and down again.
@@ -119,7 +119,11 @@ export function anchor() {
   hole.absarc(0, EYE.y, 0.055, 0, Math.PI * 2, true);
   outline.holes.push(hole);
 
-  const body = new THREE.ExtrudeGeometry(outline, {
+  return outline;
+}
+
+function anchorBody() {
+  const body = new THREE.ExtrudeGeometry(anchorShape(), {
     depth: 0.18,
     bevelEnabled: true,
     bevelThickness: 0.045,
@@ -127,7 +131,13 @@ export function anchor() {
     bevelSegments: 2,
     curveSegments: 10,
   });
-  body.translate(0, 0, -0.09);
+  return body.translate(0, 0, -0.09);
+}
+
+// Admiralty-pattern anchor, crown at the origin, about 2.2 tall. Returned as
+// one geometry because it is a hero object and moves on its own.
+export function anchor() {
+  const body = anchorBody();
 
   const parts = [paint(body, PALETTE.steel)];
 
@@ -290,7 +300,7 @@ export function room() {
 // The furnace: a stone hearth with an open firebox under an iron hood. Built
 // around its own origin (centre of the hearth, on the floor) and set down by
 // the room. `coals` is left unpainted because it takes one live color.
-export const FURNACE = { x: -5.2, z: -0.7, top: 0.86, bellowsTurn: -1.18 };
+export const FURNACE = { x: -7.0, z: -0.7, top: 0.86, bellowsTurn: -1.18 };
 
 export function furnace() {
   const lit = [];
@@ -385,4 +395,202 @@ export function flame() {
 
 export function oreLump() {
   return paint(new THREE.IcosahedronGeometry(0.1, 0), 0xffffff);
+}
+
+// The anchor lying flat: shank along x with the crown at -x, arms along z,
+// thickness along y. `half` is half its thickness, bevel included.
+export const ANCHOR_FLAT = { center: 0.235, halfLength: 0.985, halfWidth: 1.04, half: 0.135 };
+
+const FLAT = new THREE.Matrix4().set(0, 1, 0, -ANCHOR_FLAT.center, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1);
+
+// A point on the upright outline, as [x, z] on the anchor lying flat.
+export const anchorFlat = (x, y) => [y - ANCHOR_FLAT.center, x];
+
+// The rough casting: the anchor's body alone, lying flat, before any stock
+// or ring is rigged to it. A hero object.
+export function anchorBlank() {
+  return paint(anchorBody(), PALETTE.steel).applyMatrix4(FLAT);
+}
+
+// The outline of the anchor lying flat, as [x, z] pairs.
+export function anchorOutline() {
+  const points = anchorShape().getPoints(6);
+  const last = points[points.length - 1];
+  if (last.distanceTo(points[0]) < 1e-6) points.pop();
+  return points.map((point) => anchorFlat(point.x, point.y));
+}
+
+// Places on the flat anchor where a flaw can show, as [x, z].
+export const FLAW_SPOTS = [
+  anchorFlat(0, -0.6), anchorFlat(-0.5, -0.47), anchorFlat(0.5, -0.47), anchorFlat(-0.86, 0.08), anchorFlat(0.86, 0.08),
+  anchorFlat(0, -0.12), anchorFlat(0, 0.4), anchorFlat(0, 0.86),
+];
+
+// The sand mold, on its trolley. The origin is the middle of the mold's top
+// face. `fill` is the molten metal's surface, one flat sheet that rises
+// through the cavity; the cavity floor slopes, so the sheet spreads from the
+// cup end to the far end as it comes up.
+export const MOLD = {
+  scale: 0.4, anchorX: 0.13, cupX: -0.54, cupR: 0.14, halfX: 0.74, halfZ: 0.56,
+  thick: 0.16, deep: 0.145, floor: [0.13, 0.03], top: 0.012, under: 0.44,
+};
+
+export function mold() {
+  const { scale, anchorX, cupX, cupR, halfX, halfZ, thick, deep, floor, under } = MOLD;
+  const points = anchorOutline().map(([x, z]) => new THREE.Vector2(x * scale + anchorX, z * scale));
+  const lo = anchorX - ANCHOR_FLAT.halfLength * scale;
+  const span = ANCHOR_FLAT.halfLength * scale * 2;
+  const flat = (geometry) => geometry.rotateX(-Math.PI / 2);
+
+  const plate = new THREE.Shape();
+  plate.moveTo(-halfX, -halfZ);
+  plate.lineTo(halfX, -halfZ);
+  plate.lineTo(halfX, halfZ);
+  plate.lineTo(-halfX, halfZ);
+  plate.closePath();
+  const cup = new THREE.Path();
+  cup.absarc(cupX, 0, cupR, 0, Math.PI * 2, true);
+  plate.holes.push(new THREE.Path(points), cup);
+  const sand = flat(new THREE.ExtrudeGeometry(plate, { depth: thick, bevelEnabled: false, curveSegments: 8 })).translate(0, -thick, 0);
+
+  // Sloped floor of the cavity, deepest at the cup end.
+  const bed = flat(new THREE.ShapeGeometry(new THREE.Shape(points)));
+  const spot = bed.attributes.position;
+  for (let i = 0; i < spot.count; i += 1) {
+    const along = (spot.getX(i) - lo) / span;
+    spot.setY(i, -(floor[0] + (floor[1] - floor[0]) * along));
+  }
+  const cupBed = flat(new THREE.CircleGeometry(cupR, 14)).translate(cupX, -deep, 0);
+
+  const body = [paint(sand, SHADE.sandMold), paint(bed, SHADE.soot), paint(cupBed, SHADE.soot)];
+  body[1].computeVertexNormals();
+  // Wooden flask around the sand, iron-bound, on four wheels.
+  // The flask is a frame, so the cavity looks down onto its own dark floor.
+  for (const z of [-halfZ - 0.025, halfZ + 0.025]) body.push(at(box(halfX * 2 + 0.1, thick - 0.03, 0.05, SHADE.wood), 0, -thick / 2 - 0.02, z));
+  for (const x of [-halfX - 0.025, halfX + 0.025]) body.push(at(box(0.05, thick - 0.03, halfZ * 2, SHADE.wood), x, -thick / 2 - 0.02, 0));
+  body.push(at(box(halfX * 2 + 0.14, 0.12, halfZ * 2 + 0.14, SHADE.woodDark), 0, -thick - 0.06, 0));
+  for (const x of [-halfX - 0.03, halfX + 0.03]) {
+    for (const z of [-halfZ - 0.03, halfZ + 0.03]) body.push(at(box(0.1, thick + 0.1, 0.1, PALETTE.iron), x, -thick / 2 - 0.05, z));
+  }
+  for (const x of [-0.48, 0.48]) {
+    body.push(at(cyl(0.022, 0.022, 1.0, 6, PALETTE.iron).rotateX(Math.PI / 2), x, -under + 0.07, 0));
+    for (const z of [-0.45, 0.45]) body.push(at(cyl(0.07, 0.07, 0.06, 10, PALETTE.iron).rotateX(Math.PI / 2), x, -under + 0.07, z));
+  }
+
+  const fill = mergeGeometries([
+    flat(new THREE.ShapeGeometry(new THREE.Shape(points))),
+    flat(new THREE.CircleGeometry(cupR, 14)).translate(cupX, 0, 0),
+  ], false);
+  return { body: weld(body), fill };
+}
+
+// Where the pour happens. `x` and `z` are the crucible's pivot; the stream
+// leaves the lip `lip` further along and the cup rests `cup` beyond that.
+export const POUR_SPOT = { x: -4.4, z: 0.2, table: 0.48, rail: 0.03, lip: 0.38, cup: 0.55, drop: 0.8 };
+POUR_SPOT.moldTop = POUR_SPOT.table + POUR_SPOT.rail + MOLD.under;
+POUR_SPOT.pivotY = POUR_SPOT.moldTop + POUR_SPOT.drop;
+POUR_SPOT.moldX = POUR_SPOT.x + POUR_SPOT.lip + POUR_SPOT.cup - MOLD.cupX;
+
+// The low table the mold trolley rolls along, with its two rails. Built
+// around the floor under its middle.
+export function castingTable(length) {
+  const h = POUR_SPOT.table;
+  const parts = [];
+  [SHADE.wood, SHADE.woodLight, SHADE.wood].forEach((hex, i) => parts.push(at(box(length, 0.1, 0.44, hex), 0, h - 0.05, -0.44 + i * 0.44)));
+  for (const x of [-length / 2 + 0.14, length / 2 - 0.14]) {
+    for (const z of [-0.52, 0.52]) parts.push(at(box(0.14, h - 0.1, 0.14, SHADE.woodDark), x, (h - 0.1) / 2, z));
+    parts.push(at(box(0.08, 0.08, 1.0, SHADE.woodDark), x, 0.16, 0));
+  }
+  for (const z of [-0.58, 0.58]) parts.push(at(box(length - 0.2, 0.12, 0.05, SHADE.woodDark), 0, h - 0.16, z));
+  for (const z of [-0.45, 0.45]) {
+    parts.push(at(box(length - 0.06, POUR_SPOT.rail, 0.05, PALETTE.iron), 0, h + POUR_SPOT.rail / 2, z));
+    for (const x of [-length / 2 + 0.05, length / 2 - 0.05]) parts.push(at(box(0.05, 0.13, 0.09, PALETTE.iron), x, h + 0.065, z));
+  }
+  return parts;
+}
+
+// The post behind the crucible that carries its tipping arm. Built around the
+// floor under the pivot.
+export const TIPPER = { post: -0.8, grip: 0.27, lip: [0.385, 0.21] };
+
+export function pourPost() {
+  const top = POUR_SPOT.pivotY;
+  const z = TIPPER.post;
+  return [
+    at(box(0.1, top + 0.14, 0.1, PALETTE.iron), 0, (top + 0.14) / 2, z),
+    at(box(0.56, 0.07, 0.3, PALETTE.iron), 0, 0.035, z),
+    at(box(0.07, 0.5, 0.07, PALETTE.iron).rotateZ(0.5), -0.13, 0.26, z),
+    at(box(0.07, 0.5, 0.07, PALETTE.iron).rotateZ(-0.5), 0.13, 0.26, z),
+    at(box(0.2, 0.18, 0.16, PALETTE.steel), 0, top, z + 0.03),
+  ];
+}
+
+// The tipping arm: a ring that grips the crucible, a rod back to the post and
+// a lever that swings as the crucible tips. Built around the pivot.
+export function tipper() {
+  return weld([
+    paint(new THREE.TorusGeometry(0.345, 0.032, 6, 16).rotateX(Math.PI / 2), PALETTE.iron),
+    at(cyl(0.036, 0.036, 0.42, 6, PALETTE.iron).rotateX(Math.PI / 2), 0, 0, -0.56),
+    at(box(0.055, 0.62, 0.055, PALETTE.iron), 0, 0.31, -0.62),
+    at(cyl(0.05, 0.05, 0.22, 6, SHADE.wood), 0, 0.68, -0.62),
+  ]);
+}
+
+// The anvil on its stump. Built around the floor under its middle.
+export const ANVIL = { x: 3.9, z: 0.15, top: 1.05, face: [1.3, 0.7] };
+
+export function anvil() {
+  const [long, deep] = ANVIL.face;
+  return [
+    at(cyl(0.5, 0.54, 0.5, 10, SHADE.woodDark), 0, 0.25, 0),
+    at(cyl(0.515, 0.515, 0.07, 10, PALETTE.iron), 0, 0.4, 0),
+    at(box(0.95, 0.12, 0.62, PALETTE.iron), 0, 0.56, 0),
+    at(box(0.56, 0.2, 0.42, PALETTE.iron), 0, 0.72, 0),
+    at(box(long, 0.2, deep, PALETTE.iron), 0, 0.92, 0),
+    at(box(long, 0.03, deep, SHADE.stone), 0, ANVIL.top - 0.015, 0),
+    at(paint(new THREE.ConeGeometry(0.17, 0.52, 8).rotateZ(Math.PI / 2), PALETTE.iron), -long / 2 - 0.25, 0.9, 0),
+  ];
+}
+
+// The smith's hammer, for striking. Built around the grip end: the handle
+// runs along -x and the face sits `reach` along it and `drop` below.
+export const STRIKER = { reach: 0.84, drop: 0.2 };
+
+export function striker() {
+  return weld([
+    at(cyl(0.032, 0.042, 0.84, 6, SHADE.woodDark).rotateZ(Math.PI / 2), -0.42, 0, 0),
+    at(box(0.22, 0.34, 0.22, PALETTE.iron), -STRIKER.reach, -0.03, 0),
+    at(box(0.235, 0.05, 0.235, PALETTE.steel), -STRIKER.reach, -STRIKER.drop + 0.025, 0),
+    at(box(0.235, 0.05, 0.235, PALETTE.steel), -STRIKER.reach, 0.12, 0),
+  ]);
+}
+
+// A flaw: a jagged pit inside the ring a strike must land on. Lies flat.
+export const FLAW = { ring: [0.094, 0.126], closing: [0.1, 0.12] };
+
+export function flawMark() {
+  const pit = new THREE.Shape();
+  const corners = 10;
+  for (let i = 0; i < corners; i += 1) {
+    const turn = (i / corners) * Math.PI * 2 + 0.3;
+    const r = i % 2 ? 0.022 : 0.058;
+    if (i) pit.lineTo(Math.cos(turn) * r, Math.sin(turn) * r);
+    else pit.moveTo(Math.cos(turn) * r, Math.sin(turn) * r);
+  }
+  pit.closePath();
+  return weld([
+    paint(new THREE.ShapeGeometry(pit), PALETTE.navy),
+    paint(new THREE.RingGeometry(FLAW.ring[0], FLAW.ring[1], 22), PALETTE.navy),
+  ]).rotateX(-Math.PI / 2);
+}
+
+// The ring that closes on a flaw: a white band edged in navy so it shows on
+// glowing metal, cold steel and the dark anvil alike. Lies flat.
+export function closingRing() {
+  const [inner, outer] = FLAW.closing;
+  return weld([
+    paint(new THREE.RingGeometry(inner - 0.016, inner, 24), PALETTE.navy),
+    paint(new THREE.RingGeometry(inner, outer, 24), 0xffffff),
+    paint(new THREE.RingGeometry(outer, outer + 0.016, 24), PALETTE.navy),
+  ]).rotateX(-Math.PI / 2);
 }

@@ -1,13 +1,13 @@
-// Tidewright, a forge-crafting game, built in steps. Step 2 is the furnace.
-// /tidewright/?look shows the approved step 1 look test instead.
+// Tidewright, a forge-crafting game, built in steps. Step 3 adds the pour
+// and the hammer. /tidewright/?look shows the approved step 1 look test.
 
 import { createStage } from './stage.js';
 import { createGlow } from './glow.js';
 import { createSparks } from './sparks.js';
 import { buildRoom } from './room.js';
 import { buildLookTest, BENCH_SHOT } from './look-test.js';
-import { buildSmelt } from './smelt.js';
-import { createHud } from './smelt-hud.js';
+import { createGame } from './game.js';
+import { createHud } from './hud.js';
 
 const params = new URLSearchParams(window.location.search);
 const canvas = document.getElementById('tw-canvas');
@@ -18,24 +18,36 @@ if (!stage) {
   if (fallback) fallback.hidden = false;
   if (canvas) canvas.hidden = true;
 } else {
+  const look = params.has('look');
   const glow = createGlow(stage);
   const sparks = createSparks(stage, glow);
-  const room = buildRoom(stage, glow);
+  const room = buildRoom(stage, glow, { bare: look });
+  if (params.has('debug')) {
+    window.tidewright = stage;
+    stage.debug = {};
+  }
 
-  if (params.has('look')) {
+  if (look) {
     buildLookTest(stage, room);
     document.getElementById('tw-step').textContent = 'Look test · step 1 of 7';
     document.getElementById('tw-look').hidden = false;
+    document.getElementById('tw-how').hidden = true;
     canvas.setAttribute('aria-label', 'A steel anchor standing on a wooden workbench in a forge, drawn in flat cartoon shading with dark outlines. A lantern hangs to the right.');
   } else {
     canvas.parentElement.classList.add('tw-playing');
-    const smelt = buildSmelt(stage, room, { glow, sparks, hud: createHud(), thermometer: params.has('thermo') });
-    // Open on the workbench, then dolly along the room to the furnace.
-    stage.setShot(BENCH_SHOT, { cut: true });
-    window.setTimeout(() => stage.setShot(smelt.shot), 350);
+    // Upgrades arrive in step 6. Until then they can be tried from the URL.
+    const options = { thermometer: params.has('thermo'), steady: params.has('steady') };
+    const game = createGame(stage, room, { glow, sparks, hud: createHud(), options });
+    const at = params.get('at');
+    if (at) {
+      game.start({ at, warm: Number(params.get('warm') || 0.75), cut: true });
+    } else {
+      // Open on the workbench, then dolly along the room to the furnace.
+      stage.setShot(BENCH_SHOT, { cut: true });
+      window.setTimeout(() => game.start(), 350);
+    }
   }
 
-  if (params.has('debug')) window.tidewright = stage;
   stage.start();
 
   // Draw calls and triangles, to hold the scene to its budget on a phone.
