@@ -946,3 +946,34 @@ The desk discovers repositories accessible to the `DESK_GITHUB_TOKEN` Pages secr
 The importer reads project Markdown and explicitly related records using a directory, filename and section allowlist. Repository selection is saved in the existing private D1 store. Repository file previews are fetched on demand; supported UTF-8 text is limited to 100 KB, and sensitive paths, links, and submodules are excluded. Directory results stop at GitHub's 1,000-entry limit; the interface displays up to 100 in its list and 30 per expanded folder in its graph. The fleet is paginated up to 2,000 repositories; detail views identify their first-page limits, and workflow runs can be paged up to 600. GitHub Actions data is retrieved status, not live streaming. The source repositories are never modified.
 
 Before any future deployment, apply migration `0003_hub_sessions.sql` to D1 and configure the two settings in the appropriate Pages environment. This migration invalidates pre-existing cookies; users must sign in again. Logout revokes the current session in D1. The desk defaults to locking after 15 minutes of inactivity, configurable in `hub/tools/operations-desk/desk.js`. The browser stores no private content. Refresh bypasses the one-minute in-memory server cache.
+
+## The /tidewright/ game
+
+Tidewright, a 3D forge-crafting game, built in steps. Static, no Worker:
+`tidewright/` is what Pages serves (`index.html`, `tidewright.css` and the
+bundled `tidewright.js`). The page also loads `/play/play.css`. Until the
+game is finished the page carries `noindex`, and `/games/`, the sitemap and
+the search list leave it out.
+
+Source is in `play-src/src/tidewright/` (Three.js, bundled by esbuild):
+
+- `look.js`: the one shared look file. Palette, the three-step toon ramp,
+  materials, outline settings, lights and renderer settings. Every station
+  imports its look from here and nowhere else.
+- `parts.js`: the shared parts library. Every model is built in code from
+  primitives, lathes and extrusions, and carries its color per vertex so
+  parts weld into one draw call.
+- `stage.js`: renderer, the fixed diorama camera with its eased dolly and
+  pointer parallax, and the frame loop. Reduced motion gets hard cuts, no
+  parallax, and draws only when something changes.
+- `look-test.js`: step 1, one anchor on a workbench.
+
+```bash
+npm --prefix play-src run build:tidewright
+```
+
+Bump `?v=` on the `tidewright.js` or `tidewright.css` link in
+`tidewright/index.html` whenever either changes. Add `?debug` to the URL to
+get the stage as `window.tidewright` in the console. Tests
+(`tidewright.test.mjs`, run by `npm --prefix play-src test`) pin the palette
+and hold the models to the triangle budget.

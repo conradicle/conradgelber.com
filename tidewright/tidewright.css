@@ -1,0 +1,69 @@
+/* Tidewright. The 3D look lives in play-src/src/tidewright/look.js; this file
+   only lays out the page around the canvas. */
+
+.tw{
+  --tw-navy:#12233F;
+  --tw-teal:#1F7A8C;
+  --tw-seafoam:#BFE3DC;
+  --tw-sand:#F6E7C8;
+  --tw-coral:#FF6B4A;
+  --tw-iron:#4A5568;
+  --tw-steel:#C9D6E2;
+  --tw-edge:#FF5A1F;
+  --tw-mid:#FFB627;
+  --tw-core:#FFF3B0;
+  padding-top:1.2rem;
+}
+
+.tw-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.2rem 1rem;margin:0 0 .8rem}
+.tw-head .game-title{margin:0;font-size:clamp(1.9rem,5vw,2.6rem)}
+.tw-step{margin:0;font-size:.9rem;color:var(--ink-soft)}
+
+.tw-stage{
+  position:relative;
+  height:clamp(380px,calc(100svh - 13.5rem),760px);
+  background:var(--tw-navy);
+  border-radius:10px;
+  overflow:hidden;
+}
+.tw-stage canvas{
+  display:block;
+  width:100%;
+  height:100%;
+  /* Sideways drags turn the anchor; up and down still scrolls the page. */
+  touch-action:pan-y;
+  cursor:grab;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
+.tw-stage canvas:active{cursor:grabbing}
+.tw-stage canvas[hidden]{display:none}
+.tw-fallback{margin:0;padding:2rem 1.25rem;color:var(--tw-sand)}
+
+/* On a phone the stage runs edge to edge. */
+@media (max-width:640px){
+  .tw-stage{
+    margin-inline:calc(-1 * clamp(1.25rem,5vw,3.5rem));
+    border-radius:0;
+    height:clamp(380px,calc(100svh - 11.5rem),760px);
+  }
+}
+
+.tw-hint{margin:.8rem 0 0}
+.tw-stats{min-height:1.5em;margin:.2rem 0 0;font-size:.85rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+
+.tw-h2{margin:2rem 0 .7rem;font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.25rem}
+.tw-swatches{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.55rem 1rem;font-size:.9rem}
+.tw-swatches li{display:flex;align-items:center;gap:.6rem}
+.tw-chip{flex:none;width:2rem;height:2rem;border-radius:6px;border:1px solid var(--rule)}
+.tw-navy{background:var(--tw-navy)}
+.tw-teal{background:var(--tw-teal)}
+.tw-seafoam{background:var(--tw-seafoam)}
+.tw-sand{background:var(--tw-sand)}
+.tw-coral{background:var(--tw-coral)}
+.tw-iron{background:var(--tw-iron)}
+.tw-steel{background:var(--tw-steel)}
+.tw-edge{background:var(--tw-edge)}
+.tw-mid{background:var(--tw-mid)}
+.tw-core{background:var(--tw-core)}
