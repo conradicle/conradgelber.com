@@ -93,6 +93,8 @@ export const MATERIALS = {
   flat: new THREE.MeshBasicMaterial({ vertexColors: true }),
   // Unlit and white, for instanced glowing things that set a color each.
   ember: new THREE.MeshBasicMaterial(),
+  // Unlit and drawn over everything: marks that show where to act.
+  mark: new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }),
   outline: makeOutlineMaterial(),
 };
 
@@ -155,6 +157,8 @@ export const FORGE = {
   pour: { base: 0.5, warm: 1.3, flow: 1.6 },
   // At the anvil it is the workpiece itself, fading as the iron cools.
   anvil: { base: 0.15, warm: 1.25 },
+  // At the wheel the only fire is the sparks.
+  grind: { cut: 1.1, heat: 0.42 },
 };
 
 // How strongly hot metal glows from within, and how that maps to warmth.
@@ -236,3 +240,11 @@ export function configureRenderer(renderer, { phone }) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setClearColor(RENDER.background, 1);
 }
+
+// The edge being ground: dark scale before the wheel touches it, then bright
+// steel where the cut was true and a duller grey where it was not.
+export const GROUND = { raw: 0x333c4f, dull: 0x7d8aa0, keen: 0xffffff };
+
+// Sparks off the grindstone. `turn` is how far, in radians, they swing up or
+// down when the lean is as wrong as it can be; `rate` is sparks a second.
+export const GRIT = { turn: 0.95, rise: 0.1, rate: 46, quietRate: 9, doneRate: 5, speed: 3.6, spin: 8.5 };

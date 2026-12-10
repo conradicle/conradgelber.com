@@ -80,5 +80,26 @@ export function createSparks(stage, glow) {
       alive += n;
       stage.invalidate();
     },
+    // A stream thrown one way, as off a grindstone: `x`, `y`, `z` aim it and
+    // `spread` loosens it.
+    stream(origin, count, { x = 1, y = 0, z = 0, speed = 3, spread = 0.14, heat: h = 0.8 } = {}) {
+      for (let k = 0; k < count; k += 1) {
+        const i = next;
+        next = (next + 1) % max;
+        const p = i * 3;
+        const push = speed * (0.65 + Math.random() * 0.6);
+        position[p] = origin.x;
+        position[p + 1] = origin.y;
+        position[p + 2] = origin.z + (Math.random() - 0.5) * 0.08;
+        velocity[p] = (x + (Math.random() - 0.5) * spread) * push;
+        velocity[p + 1] = (y + (Math.random() - 0.5) * spread) * push;
+        velocity[p + 2] = (z + (Math.random() - 0.5) * spread) * push;
+        span[i] = SPARKS.life[0] + Math.random() * (SPARKS.life[1] - SPARKS.life[0]) * 0.7;
+        life[i] = span[i];
+        heat[i] = Math.min(1, h + Math.random() * 0.2);
+      }
+      alive += count;
+      stage.invalidate();
+    },
   };
 }

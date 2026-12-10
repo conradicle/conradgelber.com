@@ -1,5 +1,5 @@
-// Tidewright, a forge-crafting game, built in steps. Step 3 adds the pour
-// and the hammer. /tidewright/?look shows the approved step 1 look test.
+// Tidewright, a forge-crafting game, built in steps. Step 4 adds the
+// grinding wheel and the rigging bench. /tidewright/?look shows the approved step 1 look test.
 
 import { createStage } from './stage.js';
 import { createGlow } from './glow.js';
@@ -36,11 +36,13 @@ if (!stage) {
   } else {
     canvas.parentElement.classList.add('tw-playing');
     // Upgrades arrive in step 6. Until then they can be tried from the URL.
-    const options = { thermometer: params.has('thermo'), steady: params.has('steady') };
+    const options = {
+      thermometer: params.has('thermo'), steady: params.has('steady'), guide: params.has('guide'), pinned: params.has('pin'),
+    };
     const game = createGame(stage, room, { glow, sparks, hud: createHud(), options });
     const at = params.get('at');
     if (at) {
-      game.start({ at, warm: Number(params.get('warm') || 0.75), cut: true });
+      game.start({ at, warm: Number(params.get('warm') || 0.75), strength: Number(params.get('strength') || 0.7), cut: true });
     } else {
       // Open on the workbench, then dolly along the room to the furnace.
       stage.setShot(BENCH_SHOT, { cut: true });

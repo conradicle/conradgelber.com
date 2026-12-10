@@ -1,5 +1,5 @@
 // The rules of an order, with no drawing in them: ore blends, the quality
-// passport, and how the furnace heats and scores. Plain functions so they can
+// passport, and how each station works and scores. Plain functions so they can
 // be tested without a browser.
 
 // Two properties, Tough and Light. A tougher blend melts hotter.
@@ -278,4 +278,111 @@ export function scoreHammer(kinds) {
 export function clockText(seconds) {
   const whole = Math.max(0, Math.round(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+// Station 4, Grind. The crown's edge is a row of cells. Each has a fixed
+// amount of metal to come off; how true the lean was while it came off is
+// how sharp that cell ends up. There is no going back over a cell.
+export const GRIND = {
+  cells: 24,
+  // Seconds on the wheel to grind one cell through, for an even blend.
+  cellSeconds: 0.3,
+  // A cell this close to ground through is finished by the same stroke.
+  sliver: 0.04,
+  // Lean error with a full-quality cut, and the error where the cut is wasted.
+  sweet: 0.045,
+  tolerance: 0.2,
+  // How far the true lean wanders along the edge: a well forged piece, a
+  // badly forged one.
+  wander: [0.1, 0.25],
+  // Lean error at which the sparks fly at full tilt, and inside which they
+  // count as level.
+  sparkTurn: 0.28,
+  level: 0.06,
+};
+
+// Tough ore grinds slower, light ore faster.
+export const grindSeconds = (blend) => GRIND.cellSeconds * (0.7 + 0.15 * blend.tough);
+
+export function newEdge(order, random = Math.random) {
+  const strength = order.passport.strength ?? 0.7;
+  return {
+    good: new Array(GRIND.cells).fill(0),
+    bad: new Array(GRIND.cells).fill(0),
+    wander: GRIND.wander[0] + (GRIND.wander[1] - GRIND.wander[0]) * (1 - clamp01(strength)),
+    phase: [random(), random()],
+    seconds: grindSeconds(order.blend),
+  };
+}
+
+// The lean that cuts true at `along` (0 to 1) of the edge. Leans run 0 to 1.
+export function trueLean(edge, along) {
+  const turn = Math.PI * 2;
+  return 0.5 + edge.wander * (0.62 * Math.sin(turn * (0.85 * along + edge.phase[0])) + 0.38 * Math.sin(turn * (2.1 * along + edge.phase[1])));
+}
+
+export const leanError = (edge, along, lean) => lean - trueLean(edge, along);
+
+export function cutQuality(error) {
+  const off = Math.abs(error);
+  return clamp01(1 - (off - GRIND.sweet) / (GRIND.tolerance - GRIND.sweet));
+}
+
+// Which way the sparks fly: -1 hard down, 0 level, 1 hard up.
+export const sparkTilt = (error) => Math.max(-1, Math.min(1, error / GRIND.sparkTurn));
+export const sparkWord = (error) => (Math.abs(error) <= GRIND.level ? 'level' : error > 0 ? 'high' : 'low');
+export const cellAt = (along) => Math.min(GRIND.cells - 1, Math.floor(clamp01(along) * GRIND.cells));
+export const cellDone = (edge, cell) => edge.good[cell] + edge.bad[cell] >= 1 - 1e-9;
+
+// One frame on the wheel. Returns the cell touched and how much came off.
+export function stepGrind(edge, { along, lean, dt }) {
+  const cell = cellAt(along);
+  const left = 1 - edge.good[cell] - edge.bad[cell];
+  // The last sliver comes off with the stroke before it, so a length that
+  // looks ground is ground.
+  let off = Math.max(0, Math.min(left, dt / edge.seconds));
+  if (off > 0 && left - off < GRIND.sliver) off = left;
+  const quality = cutQuality(leanError(edge, along, lean));
+  edge.good[cell] += off * quality;
+  edge.bad[cell] += off * (1 - quality);
+  return { cell, off, quality };
+}
+
+export const edgeGround = (edge) => edge.good.reduce((sum, good, i) => sum + good + edge.bad[i], 0) / GRIND.cells;
+export const edgeDone = (edge) => edge.good.every((good, i) => cellDone(edge, i));
+// How well a cell is coming out so far, 0 to 1, or null before it is touched.
+export function cellQuality(edge, cell) {
+  const total = edge.good[cell] + edge.bad[cell];
+  return total > 1e-6 ? edge.good[cell] / total : null;
+}
+export const scoreGrind = (edge) => Math.max(0.05, Math.min(1, edge.good.reduce((sum, good) => sum + good, 0) / GRIND.cells));
+
+// Station 5, Rig. The captain's order is a picture of four fittings, one for
+// each slot. It is shown for a moment, then put away; another look costs
+// time on the clock.
+export const RIG_SLOTS = [
+  { id: 'grip', label: 'Grip', options: [{ id: 'cord', label: 'Cord wrap' }, { id: 'leather', label: 'Leather' }, { id: 'bands', label: 'Iron bands' }] },
+  { id: 'rope', label: 'Rope', options: [{ id: 'line', label: 'Thin line' }, { id: 'hawser', label: 'Hawser' }, { id: 'chain', label: 'Chain' }] },
+  { id: 'float', label: 'Float', options: [{ id: 'ball', label: 'Ball' }, { id: 'cone', label: 'Cone' }, { id: 'ring', label: 'Ring' }] },
+  { id: 'paint', label: 'Paint', options: [{ id: 'one', label: 'One band' }, { id: 'two', label: 'Two bands' }, { id: 'three', label: 'Three bands' }] },
+];
+
+export const RIG = { clueSeconds: 5, peekSeconds: 2.5, peekCost: 3 };
+
+export function newClue(random = Math.random) {
+  const clue = {};
+  for (const slot of RIG_SLOTS) clue[slot.id] = slot.options[Math.min(slot.options.length - 1, Math.floor(random() * slot.options.length))].id;
+  return clue;
+}
+
+export const rigComplete = (fitted) => RIG_SLOTS.every((slot) => fitted[slot.id]);
+
+export function scoreRig(clue, fitted) {
+  const matches = RIG_SLOTS.filter((slot) => fitted[slot.id] && fitted[slot.id] === clue[slot.id]).length;
+  return { matches, quality: Math.max(0.05, matches / RIG_SLOTS.length) };
+}
+
+// The order in words, for screen readers.
+export function clueText(clue) {
+  return RIG_SLOTS.map((slot) => `${slot.label}: ${slot.options.find((option) => option.id === clue[slot.id]).label}`).join('. ') + '.';
 }
