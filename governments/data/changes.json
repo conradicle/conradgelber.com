@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-12-11",
+  "code": "IL",
+  "country": "Israel",
+  "role": "Head of government",
+  "from": "Benjamin Netanyahu",
+  "to": "Gadi Eisenkot"
+ },
+ {
   "date": "2026-12-10",
   "code": "IN",
   "country": "India",

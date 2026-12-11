@@ -1,6 +1,6 @@
 {
- "date": "2026-12-10",
- "seconds": 537,
+ "date": "2026-12-11",
+ "seconds": 429,
  "counts": {
   "countries": 200,
   "hos": 200,
@@ -20,12 +20,12 @@
  "kept": [],
  "changes": [
   {
-   "date": "2026-12-10",
-   "code": "IN",
-   "country": "India",
-   "role": "Head of state",
-   "from": "Nathalie Tehio",
-   "to": "Droupadi Murmu"
+   "date": "2026-12-11",
+   "code": "IL",
+   "country": "Israel",
+   "role": "Head of government",
+   "from": "Benjamin Netanyahu",
+   "to": "Gadi Eisenkot"
   }
  ],
  "rosters": [
