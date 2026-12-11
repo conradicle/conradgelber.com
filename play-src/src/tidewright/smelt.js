@@ -118,6 +118,7 @@ export function buildSmelt(ctx) {
 
   function pick(blend) {
     if (!on || phase !== 'pick') return;
+    ctx.sound.play('pick');
     order = newOrder(blend);
     ctx.order = order;
     band = blend.band;
@@ -147,6 +148,7 @@ export function buildSmelt(ctx) {
     if (heat < SMELT.freeBelow) return;
     slips += 1;
     hud.slip(zone);
+    ctx.sound.play('slip');
     hud.say(zone === 'cool' ? 'Too cool. That let some slag in. Pump again.' : 'Too hot. Let it settle into the band, then pump and let go.');
     sparks.emit(mouthAt, 4, { heat: 0.25, speed: 1.2 });
   }
@@ -159,6 +161,7 @@ export function buildSmelt(ctx) {
     phase = 'done';
     pop = 1;
     stage.setShot(TAPPED_SHOT);
+    ctx.sound.play('verdict', { tier: tier.id });
     sparks.emit(mouthAt, tier.id === 'perfect' ? 46 : 22, { heat: 1, speed: 3, lift: 1.8 });
     stage.shake(tier.id === 'perfect' ? 0.7 : 0.4);
     if (tier.id === 'perfect') stage.hitstop();
@@ -205,6 +208,7 @@ export function buildSmelt(ctx) {
     leave() {
       on = false;
       holding = false;
+      ctx.sound.fire(0);
       pot.visible = false;
     },
     update(dt, time, still, active) {
@@ -221,6 +225,7 @@ export function buildSmelt(ctx) {
         heat += (0.1 - heat) * Math.min(1, dt * 1.5);
       }
       drop = Math.min(1, drop + dt * 2.4);
+      if (active) ctx.sound.fire(heat);
 
       // Bellows. Each squeeze sends a puff through the fire.
       if (active && holding && phase === 'pump') {
@@ -228,6 +233,7 @@ export function buildSmelt(ctx) {
         pump += dt * PUMPS_PER_SECOND;
         if (Math.floor(pump + 0.5) > Math.floor(before + 0.5)) {
           kick = 1;
+          ctx.sound.play('puff', { level: heat });
           sparks.emit(fireAt, 3 + Math.round(heat * 7), { heat: 0.45 + heat * 0.5, speed: 1.6 + heat });
         }
         const target = still ? 1 : 0.5 - 0.5 * Math.cos(pump * Math.PI * 2);

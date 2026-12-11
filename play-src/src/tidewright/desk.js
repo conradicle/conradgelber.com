@@ -52,9 +52,9 @@ export function buildDesk(ctx) {
       upgrades: UPGRADES.map((upgrade) => ({ ...upgrade, owned: owns(save, upgrade.id), reach: save.gold >= upgrade.price })),
       on: {
         take: () => ctx.take(),
-        view: (to) => { view = to; show(); },
+        view: (to) => { view = to; ctx.sound.play('click'); show(); },
         buy: (id) => { if (ctx.buy(id)) show(); },
-        reset: () => { ctx.reset(); view = 'order'; enter(); },
+        reset: () => { ctx.reset(); ctx.sound.play('click'); view = 'order'; enter(); },
       },
     });
   }

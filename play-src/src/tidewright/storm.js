@@ -243,6 +243,7 @@ export function buildStorm(ctx) {
   let owed = 0;
   let flashFor = 0;
   let flashed = -1;
+  let heard = -1;
   let pulse = 0;
   let still = false;
   const fired = new Set();
@@ -406,6 +407,7 @@ export function buildStorm(ctx) {
     const grade = judgeBoost(bt - T0, widen);
     tap = { at: bt, grade };
     pulse = 1;
+    ctx.sound.play('boost', { grade });
     if (grade === 'perfect') hud.chip('star', 'Perfect tap');
     else if (grade === 'good') hud.chip('check', 'Good tap');
     else hud.chip('dash', bt < T0 ? 'Too early' : 'Too late');
@@ -432,6 +434,7 @@ export function buildStorm(ctx) {
     const trouble = result.troubles === 0 ? 'The gear never faltered.'
       : `${result.troubles === 1 ? 'One thing' : `${result.troubles} things`} gave trouble${cost}.`;
     hud.hideStorm();
+    ctx.sound.play('verdict', { tier: tier.id });
     hud.chip('', '');
     hud.say(`${tier.label} rescue.`);
     stage.setShot(HOME_SHOT);
@@ -443,6 +446,7 @@ export function buildStorm(ctx) {
       detail: hud.payResult(outcomes, paid),
       stamps: false,
       note: `${paid.gold} gold in the purse.`,
+      paid: true,
     });
   }
 
@@ -480,11 +484,12 @@ export function buildStorm(ctx) {
       // The ride out, through the worst of the chop.
       scroll = TRIP * ease(bt / STORM.beat);
       wantSwell = 1.45;
-      if (since >= 0 && level === 'bad' && once('float') && float.visible) floatFly = { vx: 1.5, vy: 2.5 };
+      if (since >= 0 && level === 'bad' && once('float') && float.visible) { floatFly = { vx: 1.5, vy: 2.5 }; ctx.sound.play('snap'); }
       if (since >= 0 && level === 'bad' && once('grip')) {
         heroes[0].fittings.grip.visible = false;
         heroes[1].fittings.grip.visible = false;
         throwMotes('spray', pose.x, pose.y + 0.1, 0.1, 6, { vy: 1.5 });
+        ctx.sound.play('rattle');
         stage.shake(0.4);
       }
       if (since >= 0 && level === 'clean' && once('tight')) throwMotes('shine', pose.x, pose.y + 0.08, 0.15, 5, { vy: 0.4 });
@@ -493,13 +498,14 @@ export function buildStorm(ctx) {
       if (since < 0) {
         wantLean = -0.5;
       } else {
-        if (once('drop')) { anchorWX = scroll + OVER_X; sinkFrom = W + 0.1; throwMotes('spray', OVER_X, W, 0.12, 8, { vy: 1.6 }); }
+        if (once('drop')) { anchorWX = scroll + OVER_X; sinkFrom = W + 0.1; throwMotes('spray', OVER_X, W, 0.12, 8, { vy: 1.6 }); ctx.sound.play('splash'); }
         const span = { clean: 1.15, shaky: 1.8, bad: 2.6 }[level];
         if (since < span) {
           owed += { clean: 0, shaky: 7, bad: 22 }[level] * dt;
           while (owed >= 1) { owed -= 1; throwMotes('bubble', pose.x, pose.y + 0.05, 0.12, 1); }
         } else if (once('land')) {
           landed = true;
+          ctx.sound.play('thud');
           throwMotes('puff', anchorWX - scroll, bedHeight(anchorWX) + 0.05, 0.12, 8, { vy: 0.5 });
           stage.shake(0.15);
         }
@@ -518,6 +524,7 @@ export function buildStorm(ctx) {
           while (owed >= 1) { owed -= 1; throwMotes('puff', anchorWX - scroll, bedHeight(anchorWX) + 0.04, 0.12, 1, { vx: 0.4, vy: 0.3 }); }
         } else if (once('dig')) {
           dug = true;
+          ctx.sound.play('bite', { level: level === 'clean' ? 1 : 0.3 });
           throwMotes('puff', anchorWX - scroll, bedHeight(anchorWX) + 0.05, 0.12, level === 'clean' ? 12 : 6, { vy: 0.6 });
           stage.shake(level === 'clean' ? 0.3 : 0.15);
         }
@@ -534,11 +541,13 @@ export function buildStorm(ctx) {
         hump = 0.42 * (1 - ease(since / 1.6));
         humpX = SKIFF_X - since * 2.1;
         if (once('surge')) {
+          ctx.sound.play(level === 'clean' ? 'splash' : 'strain');
           stage.shake({ clean: 0.2, shaky: 0.4, bad: 0.65 }[level]);
           throwMotes('spray', SKIFF_X + 0.6, W + 0.3, 0.2, 9, { vx: -0.8, vy: 1.6 });
         }
         if (level === 'bad' && since > 0.18 && once('bend')) {
           bent = true;
+          ctx.sound.play('snap');
           throwMotes('flake', pose.x, pose.y, 0.12, 9, { vy: 0.5 });
         }
         if (level === 'bad') lurch = -0.14 * Math.sin(Math.min(1, since / 0.9) * Math.PI);
@@ -555,7 +564,7 @@ export function buildStorm(ctx) {
       if (since >= 0) {
         if (level === 'clean' && once('ring')) throwMotes('shine', pose.x, pose.y + TO_RING, 0.14, 7, { vy: 0.3 });
         if (level === 'shaky' && once('ring')) throwMotes('flake', pose.x, pose.y + TO_RING, 0.14, 5);
-        if (level === 'bad' && once('ring')) { throwMotes('flake', pose.x, pose.y + TO_RING, 0.14, 14, { vy: 0.4 }); stage.shake(0.5); }
+        if (level === 'bad' && once('ring')) { throwMotes('flake', pose.x, pose.y + TO_RING, 0.14, 14, { vy: 0.4 }); stage.shake(0.5); ctx.sound.play('snap'); }
       }
     } else {
       // Home, with the lit window coming up out of the rain.
@@ -708,7 +717,7 @@ export function buildStorm(ctx) {
       clock = 0; index = -2; bt = 0; tap = null; resolved = null; outcomes = [];
       scroll = -1.2; back = 0; swell = 1; hump = 0; seaTime = 0;
       anchorWX = 0; landed = false; dug = false; bent = false; stowed = 0; aboard = false;
-      floatGone = false; floatFly = null; lean = 0; owed = 0; flashFor = 0; flashed = -1; pulse = 0;
+      floatGone = false; floatFly = null; lean = 0; owed = 0; flashFor = 0; flashed = -1; heard = -1; pulse = 0;
       fired.clear();
       mote.life.fill(0);
       sailor.userData.cross = 0;
@@ -725,6 +734,9 @@ export function buildStorm(ctx) {
       lights.forge.distance = LOOK.lantern.reach;
       hud.showStorm(STORM_BEATS.map((beat) => ({ id: beat.stat, label: STAT_LABEL[beat.stat] })), { onBoost: boost });
       hud.say('The crew cast off with your anchor at the bow.');
+      // The forecast is heard too: more rain in a squall, a deeper sea in a swell.
+      ctx.sound.hold('rain', Math.min(1, 0.4 * weather.gust));
+      ctx.sound.hold('sea', Math.min(1, 0.45 * weather.heave));
     },
     leave() {
       on = false;
@@ -762,6 +774,7 @@ export function buildStorm(ctx) {
           hud.chip('', '');
         } else if (index === beats) {
           hud.say('Home, with the sailor aboard.');
+          ctx.sound.play('bell');
           hud.stormBeat(-1);
           hud.chip('', '');
         }
@@ -793,6 +806,10 @@ export function buildStorm(ctx) {
       // Lightning, once on the way out and once with the surge. Never under
       // reduced motion.
       const strike = index === 0 && bt > 3.7 ? 0 : index === 1 && bt > 4.2 && weather.gust > 1 ? 1 : index === 3 && resolved ? 2 : -1;
+      // The wind comes and goes in gusts.
+      ctx.sound.hold('wind', Math.min(1, (0.32 + 0.2 * Math.sin(time * 0.7)) * weather.gust), 1 + 0.3 * Math.sin(time * 0.43));
+      // Thunder is heard even when reduced motion holds back the flash.
+      if (strike > heard) { heard = strike; ctx.sound.play('thunder', { level: strike === 1 ? 0.7 : 1 }); }
       if (strike > flashed && !still) { flashed = strike; flashFor = 0.3; }
       flashFor = Math.max(0, flashFor - dt);
       flash.visible = flashFor > 0;

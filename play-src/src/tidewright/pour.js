@@ -162,6 +162,9 @@ export function buildPour(ctx) {
     if (reason === 'empty') line = `The crucible ran dry with the mold ${full}% full.`;
     if (reason === 'frozen') line = `The metal set in the crucible with the mold ${full}% full.`;
     hud.hidePour();
+    ctx.sound.hold('pour', 0);
+    ctx.sound.hold('sizzle', 0);
+    ctx.sound.play(reason === 'frozen' ? 'set' : 'verdict', { tier: tier.id });
     hud.say(`${tier.label} pour.`);
     stage.setShot(POURED_SHOT);
     if (reason === 'full') {
@@ -240,6 +243,8 @@ export function buildPour(ctx) {
     leave() {
       on = false;
       phase = 'idle';
+      ctx.sound.hold('pour', 0);
+      ctx.sound.hold('sizzle', 0);
       pot.visible = false;
       sheet.visible = false;
       stream.visible = false;
@@ -301,6 +306,11 @@ export function buildPour(ctx) {
           }
         }
 
+        // The stream is heard: fuller as it runs harder, and it hisses when
+        // it misses the cup.
+        const running = head >= 1 ? Math.min(1, flow / (POUR.rate[0] + POUR.rate[1])) : 0;
+        ctx.sound.hold('pour', running > 0 ? 0.3 + 0.7 * running : 0, 0.8 + 0.5 * inCup);
+        ctx.sound.hold('sizzle', running > 0 ? (1 - inCup) * (0.4 + 0.6 * running) : 0);
         hud.levels(pour.supply / POUR.supply, pour.fill);
         hud.chip('wave', pour.spill > 0.04 ? `Spilled ${Math.round((pour.spill / POUR.supply) * 100)}%` : '');
         if (!warned && started && warmth < POUR.freeze + 0.09) {
