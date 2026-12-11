@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tidewright &middot; Conrad Gelber</title>
-<meta name="description" content="Tidewright, a forge-crafting game in the works. So far: smelt the ore, pour the casting, hammer out its flaws, grind the edge and rig the anchor.">
+<meta name="description" content="Tidewright, a forge-crafting game in the works. So far: smelt the ore, pour the casting, hammer out its flaws, grind the edge, rig the anchor and watch it face the storm.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://conradgelber.com/tidewright/">
 <meta name="theme-color" content="#12233F">
@@ -17,8 +17,8 @@
 <link rel="stylesheet" href="/style.css?v=16">
 <script src="/js/site.js?v=2" data-app></script>
 <link rel="stylesheet" href="/play/play.css?v=4">
-<link rel="stylesheet" href="/tidewright/tidewright.css?v=4">
-<script src="/tidewright/tidewright.js?v=4" defer></script>
+<link rel="stylesheet" href="/tidewright/tidewright.css?v=5">
+<script src="/tidewright/tidewright.js?v=5" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -32,14 +32,15 @@
   <main id="main" class="game tw">
     <div class="tw-head">
       <h1 class="game-title" id="title">Tidewright</h1>
-      <p class="tw-step" id="tw-step">Step 4 of 7 &middot; furnace to rigging</p>
+      <p class="tw-step" id="tw-step">Step 5 of 7 &middot; forge and Storm Run</p>
     </div>
 
     <div class="tw-stage">
-      <canvas id="tw-canvas" role="img" aria-label="A forge drawn in flat cartoon shading: a stone furnace and bellows, a crucible that tips over a sand mold, an anvil, a grindstone, and a workbench where the anchor is rigged."></canvas>
+      <canvas id="tw-canvas" role="img" aria-label="A forge drawn in flat cartoon shading: a stone furnace and bellows, a crucible that tips over a sand mold, an anvil, a grindstone, and a workbench where the anchor is rigged. Then a rescue skiff on a stormy bay, seen in cutaway down to the sandy bottom."></canvas>
       <p class="tw-fallback" id="tw-fallback" hidden>This page needs WebGL, which this browser has turned off or does not support.</p>
 
       <div class="tw-hud" id="tw-hud" hidden>
+        <div class="tw-curtain" id="tw-curtain" aria-hidden="true"></div>
         <div class="tw-top">
           <p class="tw-station"><svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use id="tw-station-icon" href="#tw-i-flame"></use></svg><span id="tw-station-name">Smelt</span></p>
           <p class="tw-prompt" id="tw-prompt" role="status"></p>
@@ -112,6 +113,11 @@
           <div class="tw-tiles" id="tw-tiles" role="group"></div>
         </div>
 
+        <div class="tw-storm" id="tw-storm" hidden>
+          <button type="button" class="tw-strike" id="tw-boost">Boost as the ring closes</button>
+          <ol class="tw-storm-beats" id="tw-storm-beats" aria-label="Storm Run, beat by beat"></ol>
+        </div>
+
         <section class="tw-card" id="tw-card" hidden aria-labelledby="tw-card-title">
           <h2 class="tw-card-title" id="tw-card-title"></h2>
           <p class="tw-card-line" id="tw-card-line"></p>
@@ -132,7 +138,8 @@
       <p><strong>Hammer.</strong> Tap each flaw as its ring closes on it. The metal cools as you work; a reheat costs time.</p>
       <p><strong>Grind.</strong> Press and drag sideways to rock the crown along the wheel. Drag up or down to change the lean until the sparks fly level.</p>
       <p><strong>Rig.</strong> The order shows for a few seconds. Drag a grip, a rope, a float and a paint onto the anchor to match it. Another look costs time.</p>
-      <p>On a keyboard: hold Space to pump, use the arrow keys on the tilt slider, press Space on the strike button, use the arrow keys on the grind pad, and press Enter on a fitting.</p>
+      <p><strong>Storm Run.</strong> The rescue plays itself and shows how each part of the work holds up. Tap as each ring closes to give that part a boost.</p>
+      <p>On a keyboard: hold Space to pump, use the arrow keys on the tilt slider, press Space on the strike button, use the arrow keys on the grind pad, press Enter on a fitting, and press Space on the boost button.</p>
     </div>
 
     <div id="tw-look" hidden>
@@ -166,6 +173,7 @@
       <symbol id="tw-i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500" fill="none" stroke="currentColor" stroke-width="2.200"/><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M12 7.500V12l3 2"/></symbol>
       <symbol id="tw-i-pot" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M5 6h14l-2 13H7z"/></symbol>
       <symbol id="tw-i-mold" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M3 8h6v5h6V8h6v10H3z"/></symbol>
+      <symbol id="tw-i-storm" viewBox="0 0 24 24"><path fill="currentColor" d="M7 15.500a4.500 4.500 0 01-.600-8.960A5.500 5.500 0 0117 7.200a4.200 4.200 0 011 8.300H7z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12.500 17l-2 3h3l-2 3M6.500 18l-1 2.500M18 18l-1 2.500"/></symbol>
       <symbol id="tw-i-wheel" viewBox="0 0 24 24"><circle cx="11" cy="13" r="7.500" fill="none" stroke="currentColor" stroke-width="2.200"/><circle cx="11" cy="13" r="1.800" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M17 5l4-1.500M18.500 8.500l3.500.500"/></symbol>
       <symbol id="tw-i-anchor" viewBox="0 0 24 24"><circle cx="12" cy="4.800" r="2.200" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M12 7v13.500M8 10.500h8M4.500 14c0 4 3.300 6.500 7.500 6.500s7.500-2.500 7.500-6.500"/></symbol>
       <symbol id="tw-i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" d="M12 19.500V5M5.500 11.500L12 5l6.500 6.500"/></symbol>

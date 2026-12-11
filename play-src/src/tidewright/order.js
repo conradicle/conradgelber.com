@@ -386,3 +386,76 @@ export function scoreRig(clue, fitted) {
 export function clueText(clue) {
   return RIG_SLOTS.map((slot) => `${slot.label}: ${slot.options.find((option) => option.id === clue[slot.id]).label}`).join('. ') + '.';
 }
+
+// The Storm Run: an auto-played rescue of about half a minute. It has one
+// beat for each stat on the passport, and every beat turns that stat into
+// something that happens to the gear. One timed tap a beat can lift it.
+export const STORM = {
+  // Seconds: casting off, each beat, and the run home.
+  intro: 2,
+  beat: 5.2,
+  outro: 3,
+  // Into a beat, when its ring starts to close and how long it takes.
+  ringAt: 0.9,
+  approach: 1.5,
+  // Half-width in seconds of a tap that counts, and of a perfect one.
+  window: 0.2,
+  perfect: 0.075,
+  // What a well timed tap adds to the stat for this run.
+  boost: { perfect: 0.2, good: 0.1, miss: 0 },
+  // Seconds each kind of trouble costs on the way home.
+  delay: { clean: 0, shaky: 1.5, bad: 3.5 },
+  // Gear that is at least this good comes through clean, or only shaken.
+  clean: 0.65,
+  shaky: 0.4,
+};
+
+// The beats in the order they happen, and what each stat does out there.
+export const STORM_BEATS = [
+  {
+    stat: 'fit', name: 'The ride out', ask: 'Tap as the ring closes to lash the rigging down.',
+    clean: 'Every fitting rides tight.', shaky: 'The rigging rattles.', bad: 'Fittings shake loose.',
+  },
+  {
+    stat: 'fill', name: 'The drop', ask: 'Tap as the ring closes to let the anchor go clean.',
+    clean: 'A sound casting. It sinks true.', shaky: 'A seam weeps air on the way down.', bad: 'A leaking seam. It sinks slow.',
+  },
+  {
+    stat: 'edge', name: 'The bite', ask: 'Tap as the ring closes to set the flukes.',
+    clean: 'The flukes bite at once.', shaky: 'The flukes skip, then bite.', bad: 'Dull flukes drag the bottom.',
+  },
+  {
+    stat: 'strength', name: 'The surge', ask: 'Tap as the ring closes to ease the line.',
+    clean: 'It holds against the surge.', shaky: 'The shank creaks.', bad: 'The shank bends.',
+  },
+  {
+    stat: 'purity', name: 'The haul', ask: 'Tap as the ring closes to haul on the roll.',
+    clean: 'The ring hauls up clean.', shaky: 'Slag shows in the ring.', bad: 'The ring cracks under the haul.',
+  },
+];
+
+export const stormSeconds = () => STORM.intro + STORM_BEATS.length * STORM.beat + STORM.outro;
+
+// How a tap landed: `offset` is seconds from the moment the ring closes,
+// early or late. `widen` stretches the window, for an upgrade to come.
+export function judgeBoost(offset, widen = 1) {
+  const off = Math.abs(offset);
+  if (off <= STORM.perfect * widen) return 'perfect';
+  if (off <= STORM.window * widen) return 'good';
+  return 'miss';
+}
+
+// One beat's result: the stat as stamped, lifted by the tap, and what the
+// gear does about it.
+export function stormOutcome(stat, grade = 'miss') {
+  const quality = clamp01((stat ?? 0) + STORM.boost[grade]);
+  const level = quality >= STORM.clean ? 'clean' : quality >= STORM.shaky ? 'shaky' : 'bad';
+  return { quality, level, grade };
+}
+
+// The whole run: how good the rescue was and how long the way home took.
+export function scoreStorm(outcomes) {
+  const quality = outcomes.reduce((sum, outcome) => sum + outcome.quality, 0) / Math.max(1, outcomes.length);
+  const seconds = stormSeconds() + outcomes.reduce((sum, outcome) => sum + STORM.delay[outcome.level], 0);
+  return { quality: Math.max(0.05, quality), seconds, troubles: outcomes.filter((outcome) => outcome.level !== 'clean').length };
+}

@@ -983,6 +983,9 @@ Source is in `play-src/src/tidewright/` (Three.js, bundled by esbuild):
 - `hammer.js`: station 3, the anvil. Stamps Strength.
 - `grind.js`: station 4, the grinding wheel. Stamps Edge.
 - `rig.js`: station 5, the rigging bench. Stamps Fit.
+- `storm.js`: station 6, the Storm Run. A cutaway of the bay, set well away
+  from the room, where each stat on the passport becomes one beat of a
+  rescue and one timed tap can lift it.
 - `look-test.js`: step 1, one anchor on a workbench. Still served at
   `/tidewright/?look`, to compare later steps against.
 
@@ -996,9 +999,11 @@ get the stage as `window.tidewright` in the console, `?glow=bloom` or
 `?glow=sprites` to force one kind of glow, and `?thermo`, `?steady`,
 `?guide` or `?pin` to play with the thermometer, steadier-mold, lean-guide
 or pinned-order upgrade before upgrades exist. `?at=pour`, `?at=hammer`,
-`?at=grind` or `?at=rig` opens on that station with a stand-in order;
-`&warm=0.75` (0 to 1) sets how hot its metal arrives and `&strength=0.7`
-how well it was forged. Tests
+`?at=grind`, `?at=rig` or `?at=storm` opens on that station with a stand-in
+order; `&warm=0.75` (0 to 1) sets how hot its metal arrives, `&strength=0.7`
+how well it was forged, and `&pass=0.8,0.85,0.7,0.75,0.75` the whole
+passport (purity, fill, strength, edge, fit). `?calm` widens the storm's
+tap window, for an upgrade that does not exist yet. Tests
 (`tidewright.test.mjs`, run by `npm --prefix play-src test`) pin the palette,
 hold the models to the triangle budget and cover the smelting, pouring,
-hammering, grinding and rigging rules.
+hammering, grinding, rigging and storm rules.

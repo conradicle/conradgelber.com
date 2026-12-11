@@ -2,7 +2,7 @@
 // the passport card, and each station's own widgets. Plain DOM over the
 // canvas. Quality is always a blue-to-orange color and an icon together.
 
-import { BLENDS, STATS, TIERS, SMELT, STRIKES, GRIND, RIG_SLOTS, tierOf, clueText } from './order.js';
+import { BLENDS, STATS, TIERS, SMELT, STRIKES, GRIND, RIG_SLOTS, STORM_BEATS, tierOf, clueText } from './order.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -13,6 +13,7 @@ const STATIONS = {
   hammer: { name: 'Hammer', icon: 'hammer' },
   grind: { name: 'Grind', icon: 'wheel' },
   rig: { name: 'Rig', icon: 'anchor' },
+  storm: { name: 'Storm Run', icon: 'storm' },
 };
 
 function icon(name, extra = '') {
@@ -107,8 +108,12 @@ export function createHud() {
   const peek = $('tw-peek');
   const handOver = $('tw-hand-over');
   const cardExtra = $('tw-card-extra');
+  const storm = $('tw-storm');
+  const beatList = $('tw-storm-beats');
+  const curtain = $('tw-curtain');
   const on = {
     pick: null, press: null, release: null, tilt: null, reheat: null, strike: null, next: null, nudge: null, hold: null, rig: null,
+    boost: null,
   };
   let cellState = [];
   let cellLit = -1;
@@ -153,6 +158,7 @@ export function createHud() {
   grindKey.addEventListener('blur', () => on.hold && on.hold(false));
   grindKey.addEventListener('click', () => on.hold && on.hold(true));
 
+  $('tw-boost').addEventListener('click', () => on.boost && on.boost());
   peek.addEventListener('click', () => on.rig && on.rig.peek());
   handOver.addEventListener('click', () => on.rig && on.rig.done());
 
@@ -212,7 +218,7 @@ export function createHud() {
     heatMark.style.transform = `translateY(${-Math.max(0, Math.min(1, fraction)) * trackHeight}px)`;
   };
 
-  const widgets = [chip, pips, gauge, blends, pump, levels, tiltWrap, anvil, grind, rig, card];
+  const widgets = [chip, pips, gauge, blends, pump, levels, tiltWrap, anvil, grind, rig, storm, card];
   root.hidden = false;
 
   return {
@@ -444,8 +450,56 @@ export function createHud() {
       return list;
     },
 
+    // The Storm Run. One disc for each beat, named for the stat it tests:
+    // empty until its beat is settled, then that outcome's color and icon.
+    showStorm(beats, { onBoost }) {
+      on.boost = onBoost;
+      storm.hidden = false;
+      beatList.replaceChildren();
+      for (const beat of beats) {
+        const item = el('li', 'tw-beat');
+        item.append(el('span', 'tw-beat-disc tw-q-none'), el('span', 'tw-beat-name', beat.label), el('span', 'visually-hidden', 'Not yet tested.'));
+        beatList.append(item);
+      }
+    },
+    stormBeat(index) {
+      [...beatList.children].forEach((item, i) => item.classList.toggle('tw-beat-on', i === index));
+    },
+    stormPip(index, outcome, text) {
+      const item = beatList.children[index];
+      if (!item) return;
+      const tier = tierOf(outcome.quality);
+      item.firstChild.className = `tw-beat-disc tw-q-${tier.id}`;
+      item.firstChild.replaceChildren(icon(tier.icon));
+      item.lastChild.textContent = text;
+    },
+    hideStorm() { storm.hidden = true; },
+    // For the card: what happened at each beat, in the order it happened.
+    stormResult(outcomes) {
+      const list = el('ul', 'tw-outcomes');
+      STORM_BEATS.forEach((beat, i) => {
+        const outcome = outcomes[i];
+        if (!outcome) return;
+        const tier = tierOf(outcome.quality);
+        const item = el('li', 'tw-outcome');
+        const disc = el('span', `tw-outcome-disc tw-q-${tier.id}`);
+        disc.append(icon(tier.icon));
+        const words = el('span', 'tw-outcome-text', beat[outcome.level]);
+        if (outcome.grade !== 'miss') words.append(' ', el('span', 'tw-outcome-boost', outcome.grade === 'perfect' ? 'Perfect tap.' : 'Good tap.'));
+        item.append(disc, el('span', 'tw-outcome-name', STATS.find((stat) => stat.id === beat.stat).label), words);
+        list.append(item);
+      });
+      return list;
+    },
+    // A quick curtain over a cut to somewhere else.
+    curtain() {
+      curtain.classList.remove('tw-curtain-on');
+      void curtain.offsetWidth;
+      curtain.classList.add('tw-curtain-on');
+    },
+
     // The passport card, shown as each station finishes.
-    showCard({ order, title, line, detail = null, button, note = '', onNext }) {
+    showCard({ order, title, line, detail = null, stamps: showStamps = true, button, note = '', onNext }) {
       for (const widget of widgets) if (widget !== pips) widget.hidden = true;
       cardExtra.replaceChildren();
       cardExtra.hidden = !detail;
@@ -456,6 +510,7 @@ export function createHud() {
       next.textContent = button;
       $('tw-note').textContent = note;
       const stamps = $('tw-stamps');
+      stamps.hidden = !showStamps;
       stamps.replaceChildren();
       for (const stat of STATS) {
         const value = order.passport[stat.id];

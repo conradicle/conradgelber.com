@@ -123,6 +123,14 @@ export function setHeat(material, heat, amount = 0.55) {
   moltenColor(t, material.emissive).multiplyScalar(amount * t * t);
 }
 
+// Unlit and see-through, in one color: water looked through, rain, a flash.
+export function makeSeeThrough(hex, opacity, { additive = false } = {}) {
+  return new THREE.MeshBasicMaterial({
+    color: hex, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+  });
+}
+
 // An unlit surface in one color, set every frame: molten metal, live coals.
 export function makeGlowMaterial({ twoSided = false } = {}) {
   return new THREE.MeshBasicMaterial({ color: MOLTEN.edge, side: twoSided ? THREE.DoubleSide : THREE.FrontSide });
@@ -205,6 +213,7 @@ export const LIGHTS = {
   forge: MOLTEN.edge,
   forgeIntensity: 22,
   forgeReach: 8,
+  forgeDecay: 2,
   // Where the forge light rests when no fire is being worked.
   forgePosition: [-4.6, 1.3, 1.2],
   shadowSize: 1024,
@@ -224,7 +233,7 @@ export function addLights(scene) {
   cam.near = 1; cam.far = 16;
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.03;
-  const forge = new THREE.PointLight(LIGHTS.forge, LIGHTS.forgeIntensity, LIGHTS.forgeReach, 2);
+  const forge = new THREE.PointLight(LIGHTS.forge, LIGHTS.forgeIntensity, LIGHTS.forgeReach, LIGHTS.forgeDecay);
   scene.add(sky, key, key.target, forge);
   return { sky, key, forge };
 }
@@ -248,3 +257,39 @@ export const GROUND = { raw: 0x333c4f, dull: 0x7d8aa0, keen: 0xffffff };
 // Sparks off the grindstone. `turn` is how far, in radians, they swing up or
 // down when the lean is as wrong as it can be; `rate` is sparks a second.
 export const GRIT = { turn: 0.95, rise: 0.1, rate: 46, quietRate: 9, doneRate: 5, speed: 3.6, spin: 8.5 };
+
+// The Storm Run plays outside, on a cutaway of the bay: sky, a rolling sea
+// seen through its near face, and the sandy bottom. It stands well clear of
+// the room so the two never share a frame.
+export const STORM_LOOK = {
+  at: 40,
+  waterline: 2.4,
+  // Sky from the top down to the horizon, and the water from just under the
+  // surface down to the bottom.
+  sky: [0x12233f, 0x34547a],
+  deep: [0x1c6478, 0x122c4b],
+  // The sea's facets, darkest to lightest, and the foam on its crests.
+  sea: [0x145068, 0x1f7a8c, 0x43a0ad],
+  foam: 0xbfe3dc,
+  // The near face of the water, looked through.
+  glass: { color: 0x1f7a8c, opacity: 0.3 },
+  sand: 0xcfc59d,
+  sandCut: 0x8f9078,
+  rock: 0x4a5568,
+  weed: 0x2f8f86,
+  cloud: [0x1c2f4d, 0x27405f],
+  // Far shapes against the sky: home, and the mangroves.
+  far: 0x15273f,
+  window: MOLTEN.mid,
+  rain: 0x9dbbdd,
+  flash: 0x9dbbdd,
+  // Daylight is thin out here, and the skiff's lantern does the warming.
+  lights: { sky: 1.25, key: 1.7 },
+  lantern: { intensity: 5.5, reach: 3.4, decay: 1.4, color: MOLTEN.mid, flicker: 0.12 },
+  // Bubbles, wet sand, spray and scale, for the specks each beat throws up.
+  bubble: 0xbfe3dc,
+  puff: 0xd9cfa6,
+  spray: 0xe4f3ee,
+  flake: 0x2a3140,
+  shine: 0xffffff,
+};
