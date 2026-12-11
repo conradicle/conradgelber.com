@@ -100,6 +100,7 @@ export function buildRig(ctx) {
     fitted[slotId] = optionId;
     pop = { mesh, t: 0 };
     stage.shake(0.14);
+    ctx.sound.play('fit');
     hud.fitted(slotId, optionId);
     hud.say('Fitted. Drag another on to change it.');
     // On to the next empty slot, if there is one.
@@ -123,6 +124,7 @@ export function buildRig(ctx) {
     const reach = Math.max(70, box.width * 0.2);
     if (Math.hypot(x - sx, y - sy) > reach) {
       hud.say('Drop it on the ring to fit it.');
+      ctx.sound.play('nope');
       return false;
     }
     return fit(slotId, optionId);
@@ -139,6 +141,7 @@ export function buildRig(ctx) {
     peeks += 1;
     order.seconds += RIG.peekCost;
     showClue(RIG.peekSeconds);
+    ctx.sound.play('peek');
     hud.say(`Another look. That is ${RIG.peekCost} seconds on the clock.`);
   }
 
@@ -155,6 +158,7 @@ export function buildRig(ctx) {
     if (peeks) notes.push(peeks === 1 ? 'One more look at it.' : `${peeks} more looks at it.`);
     notes.push(`${clockText(order.seconds)} on the clock.`);
     hud.hideRig();
+    ctx.sound.play('verdict', { tier: tier.id });
     hud.chip('', '');
     hud.say(`${tier.label} fit.`);
     stage.setShot(RIGGED_SHOT);

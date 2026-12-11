@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tidewright &middot; Conrad Gelber</title>
-<meta name="description" content="Tidewright, a forge-crafting game in the works. So far: smelt the ore, pour the casting, hammer out its flaws, grind the edge, rig the anchor and watch it face the storm.">
+<meta name="description" content="Tidewright, a forge-crafting game. Smelt the ore, pour the casting, hammer out its flaws, grind the edge and rig the anchor, then watch it face the storm.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://conradgelber.com/tidewright/">
 <meta name="theme-color" content="#12233F">
@@ -17,8 +17,8 @@
 <link rel="stylesheet" href="/style.css?v=16">
 <script src="/js/site.js?v=2" data-app></script>
 <link rel="stylesheet" href="/play/play.css?v=4">
-<link rel="stylesheet" href="/tidewright/tidewright.css?v=6">
-<script src="/tidewright/tidewright.js?v=6" defer></script>
+<link rel="stylesheet" href="/tidewright/tidewright.css?v=7">
+<script src="/tidewright/tidewright.js?v=7" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -32,7 +32,7 @@
   <main id="main" class="game tw">
     <div class="tw-head">
       <h1 class="game-title" id="title">Tidewright</h1>
-      <p class="tw-step" id="tw-step">Step 6 of 7 &middot; orders, gold and upgrades</p>
+      <p class="tw-step" id="tw-step">Step 7 of 7 &middot; sound and a speed pass</p>
     </div>
 
     <div class="tw-stage">
@@ -41,6 +41,7 @@
 
       <div class="tw-hud" id="tw-hud" hidden>
         <div class="tw-curtain" id="tw-curtain" aria-hidden="true"></div>
+        <button type="button" class="tw-sound" id="tw-sound" aria-pressed="true" aria-label="Sound" hidden><svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use id="tw-sound-icon" href="#tw-i-sound"></use></svg></button>
         <div class="tw-top">
           <p class="tw-station"><svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use id="tw-station-icon" href="#tw-i-flame"></use></svg><span id="tw-station-name">Smelt</span></p>
           <p class="tw-prompt" id="tw-prompt" role="status"></p>
@@ -165,6 +166,7 @@
       <p><strong>Grind.</strong> Press and drag sideways to rock the crown along the wheel. Drag up or down to change the lean until the sparks fly level.</p>
       <p><strong>Rig.</strong> The order shows for a few seconds. Drag a grip, a rope, a float and a paint onto the anchor to match it. Another look costs time.</p>
       <p><strong>Storm Run.</strong> The rescue plays itself and shows how each part of the work holds up. Tap as each ring closes to give that part a boost.</p>
+      <p><strong>Sound.</strong> The speaker button in the corner of the game turns the sound off and on, and so does the M key. The choice is remembered on this device.</p>
       <p>On a keyboard: hold Space to pump, use the arrow keys on the tilt slider, press Space on the strike button, use the arrow keys on the grind pad, press Enter on a fitting, and press Space on the boost button.</p>
     </div>
 
@@ -200,6 +202,8 @@
       <symbol id="tw-i-pot" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M5 6h14l-2 13H7z"/></symbol>
       <symbol id="tw-i-mold" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M3 8h6v5h6V8h6v10H3z"/></symbol>
       <symbol id="tw-i-storm" viewBox="0 0 24 24"><path fill="currentColor" d="M7 15.500a4.500 4.500 0 01-.600-8.960A5.500 5.500 0 0117 7.200a4.200 4.200 0 011 8.300H7z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12.500 17l-2 3h3l-2 3M6.500 18l-1 2.500M18 18l-1 2.500"/></symbol>
+      <symbol id="tw-i-sound" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9.500h3.600L12 5v14l-5.400-4.500H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.500 9.200a4 4 0 010 5.600M18.300 6.400a8 8 0 010 11.200"/></symbol>
+      <symbol id="tw-i-mute" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9.500h3.600L12 5v14l-5.400-4.500H3z"/><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M15.500 9.200l5.600 5.600M21.100 9.200l-5.600 5.600"/></symbol>
       <symbol id="tw-i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor"/><circle cx="12" cy="12" r="5.600" fill="none" stroke="#12233F" stroke-width="1.600"/><path d="M12 9.300v5.400" stroke="#12233F" stroke-width="1.800" stroke-linecap="round"/></symbol>
       <symbol id="tw-i-swell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" d="M2 10c3.500-6 7-6 9.500 0s6.500 6 10.500 0M2 18c3.500-6 7-6 9.500 0s6.500 6 10.500 0"/></symbol>
       <symbol id="tw-i-gust" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M2 8h11a3 3 0 10-3-3M2 12.500h17a3 3 0 11-3 3M2 17h8a2.500 2.500 0 11-2.500 2.500"/></symbol>

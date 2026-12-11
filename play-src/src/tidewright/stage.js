@@ -3,7 +3,7 @@
 // frame loop.
 
 import * as THREE from 'three';
-import { configureRenderer, setOutlineScale, JUICE } from './look.js';
+import { configureRenderer, setOutlineScale, JUICE, RENDER } from './look.js';
 
 const DOLLY_SECONDS = 0.9;
 const PARALLAX = { x: 0.16, y: 0.09 };
@@ -63,6 +63,7 @@ export function createStage(canvas) {
   let time = 0;
   let trauma = 0;
   let freeze = 0;
+  let seen = true;
   let draw = () => renderer.render(scene, camera);
 
   const stage = {
@@ -87,6 +88,14 @@ export function createStage(canvas) {
     shake(amount) { if (!motion.matches) trauma = Math.min(1, Math.max(trauma, amount)); },
     // Holds the world still for a beat on a perfect hit.
     hitstop(seconds = JUICE.hitstop) { freeze = Math.max(freeze, seconds); },
+    // Gives up a step of resolution. False once there is no more to give.
+    coarsen() {
+      const now = renderer.getPixelRatio();
+      if (now <= RENDER.floorDpr) return false;
+      renderer.setPixelRatio(Math.max(RENDER.floorDpr, now - RENDER.stepDpr));
+      resize();
+      return true;
+    },
     stats() {
       const info = renderer.info.render;
       return { calls: info.calls, triangles: info.triangles, dpr: renderer.getPixelRatio() };
@@ -146,7 +155,9 @@ export function createStage(canvas) {
     requestAnimationFrame(tick);
     const real = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (document.hidden || !shot) return;
+    // Nothing runs while the tab is hidden or the game is scrolled out of
+    // sight: no drawing, and the clock does not move.
+    if (document.hidden || !shot || !seen) return;
     const still = motion.matches;
     let dt = real;
     if (freeze > 0) { freeze -= real; dt = 0; }
@@ -176,6 +187,9 @@ export function createStage(canvas) {
   canvas.addEventListener('webglcontextrestored', () => { dirty = true; });
   motion.addEventListener('change', () => { dirty = true; });
   new ResizeObserver(resize).observe(canvas);
+  if (window.IntersectionObserver) {
+    new IntersectionObserver((entries) => { seen = entries[entries.length - 1].isIntersecting; dirty = true; }).observe(canvas);
+  }
   resize();
 
   return stage;

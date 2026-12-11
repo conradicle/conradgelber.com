@@ -106,6 +106,8 @@ export function buildGrind(ctx) {
     order.passport.edge = quality;
     const fine = edge.good.filter((good, cell) => cellQuality(edge, cell) >= 0.65).length;
     hud.hideGrind();
+    ctx.sound.hold('grind', 0);
+    ctx.sound.play('verdict', { tier: tier.id });
     hud.chip('', '');
     hud.say(`${tier.label} edge.`);
     stage.setShot(GROUND_SHOT);
@@ -184,6 +186,7 @@ export function buildGrind(ctx) {
     leave() {
       on = false;
       phase = 'idle';
+      ctx.sound.hold('grind', 0);
       hold.visible = false;
       halo.level = 0;
       halo.update();
@@ -227,6 +230,10 @@ export function buildGrind(ctx) {
       // Sparks leave the top of the stone the way it turns, swung up or down
       // by how far off the lean is.
       cutting += ((cut > 0 ? 1 : 0) - cutting) * Math.min(1, dt * 10);
+      // The stone sings higher the truer the lean, and drops to a murmur
+      // over a length that is already done.
+      const off = Math.min(1, Math.abs(error) / (GRIND.level * 4));
+      ctx.sound.hold('grind', down && touch > 0.7 ? (cut > 0 ? 1 : 0.3) : 0, 1.3 - 0.6 * off);
       if (down && touch > 0.7) {
         const rate = cut > 0 ? (still ? GRIT.quietRate : GRIT.rate) : GRIT.doneRate;
         owed += rate * dt;

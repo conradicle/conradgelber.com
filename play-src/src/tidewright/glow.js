@@ -167,13 +167,20 @@ export function createGlow(stage) {
   seePicture();
   stage.drawWith(draw);
 
-  // Bloom that cannot hold the frame rate gives way to billboards.
+  // A device that cannot hold the frame rate is given less to draw: first
+  // bloom gives way to billboards, then the picture gets softer a step at a
+  // time. It never climbs back, so the picture does not flicker between two.
+  let settled = forced;
   stage.onFrame((dt, time, still, real) => {
-    if (mode !== 'bloom' || forced) return;
+    if (settled) return;
     frames += 1;
     if (frames < 45) return;
     slow += (real - slow) * 0.03;
-    if (frames > 150 && slow > GLOW.slowFrame) useSprites();
+    if (frames <= 150 || slow <= GLOW.slowFrame) return;
+    if (mode === 'bloom') useSprites();
+    else if (!stage.coarsen()) settled = true;
+    frames = 0;
+    slow = 0;
   });
 
   return {

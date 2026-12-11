@@ -1,3 +1,4 @@
+import { createSound, SOUNDS, LAYERS, SCENES, MIX, SOUND_KEY, loudest, makeup } from "../src/tidewright/sound.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
@@ -620,4 +621,133 @@ test("every captain has a figure of their own, and every forecast has its weathe
   }
   assert.equal(shapes.size, CAPTAINS.length);
   for (const forecast of FORECASTS) assert.ok(WEATHER[forecast.id], forecast.id);
+});
+
+// A stand-in for the browser's audio, counting what gets made.
+function fakeAudio() {
+  const made = { voices: 0, resumed: 0, suspended: 0 };
+  const param = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {}, exponentialRampToValueAtTime() {} });
+  const node = (extra = {}) => ({ connect() {}, disconnect() {}, start() {}, stop() {}, gain: param(), frequency: param(), Q: param(), threshold: param(), ratio: param(), ...extra });
+  class Fake {
+    constructor() { this.currentTime = 0; this.sampleRate = 8000; this.state = 'running'; this.destination = node(); }
+    createGain() { return node(); }
+    createDynamicsCompressor() { return node(); }
+    createAnalyser() { return node({ fftSize: 0, getFloatTimeDomainData() {} }); }
+    createBiquadFilter() { return node(); }
+    createBuffer(channels, length) { const data = new Float32Array(length); return { getChannelData: () => data }; }
+    createBufferSource() { made.voices += 1; return node(); }
+    createOscillator() { made.voices += 1; return node(); }
+    resume() { made.resumed += 1; this.state = 'running'; }
+    suspend() { made.suspended += 1; this.state = 'suspended'; }
+  }
+  return { Fake, made };
+}
+
+const SOUND_OPTIONS = {
+  verdict: TIERS.map((tier) => ({ tier: tier.id })),
+  clang: ["perfect", "good", "weak", "miss"].flatMap((kind) => [{ kind, level: 0 }, { kind, level: 1 }]),
+  boost: [{ grade: "perfect" }, { grade: "good" }, { grade: "miss" }],
+  puff: [{ level: 0 }, { level: 1 }],
+  thunder: [{ level: 1 }],
+  bite: [{ level: 1 }],
+  crackle: [{ level: 1 }],
+};
+
+test("every sound is a short list of sane parts, and none can clip on its own", () => {
+  for (const [name, plan] of Object.entries(SOUNDS)) {
+    for (const options of SOUND_OPTIONS[name] || [undefined]) {
+      const parts = plan(options);
+      assert.ok(parts.length >= 1 && parts.length <= 10, `${name}: ${parts.length} parts`);
+      for (const part of parts) {
+        assert.ok(part.kind === "tone" || part.kind === "noise", name);
+        assert.ok(part.freq >= 40 && part.freq <= 12000, `${name}: ${part.freq} Hz`);
+        assert.ok(part.gain > 0 && part.gain <= 0.5, `${name}: gain ${part.gain}`);
+        assert.ok(part.at >= 0 && part.at < 1 && part.decay > 0 && part.decay < 3, name);
+        if (part.kind === "noise") assert.ok(["lowpass", "highpass", "bandpass"].includes(part.filter), name);
+      }
+      assert.ok(loudest(parts) <= MIX.ceiling, `${name} ${JSON.stringify(options)}: ${loudest(parts).toFixed(2)}`);
+    }
+  }
+  for (const scene of Object.values(SCENES)) for (const layer of Object.keys(scene)) assert.ok(LAYERS[layer], layer);
+});
+
+test("better work is heard: the verdict climbs and the hammer rings longer", () => {
+  const top = (tier) => Math.max(...SOUNDS.verdict({ tier }).map((part) => part.freq));
+  assert.ok(top("perfect") > top("fine") && top("fine") > top("fair") && top("fair") > top("rough"));
+  const ring = (kind, level = 1) => Math.max(...SOUNDS.clang({ kind, level }).map((part) => part.decay));
+  assert.ok(ring("perfect") > ring("good") && ring("good") > ring("weak") && ring("weak") > ring("miss"));
+  // Cold metal is duller than hot.
+  assert.ok(ring("good", 0.1) < ring("good", 1));
+});
+
+test("sound waits for a tap, remembers the mute, and never throws without audio or storage", () => {
+  const kept = new Map();
+  const storage = { getItem: (key) => (kept.has(key) ? kept.get(key) : null), setItem: (key, value) => kept.set(key, value) };
+  const { Fake, made } = fakeAudio();
+  const sound = createSound({ storage, make: Fake });
+  assert.equal(sound.muted, false);
+  // Before the first tap nothing is built, but the call is still counted.
+  sound.play("clang", { kind: "good" });
+  assert.equal(sound.ready, false);
+  assert.equal(made.voices, 0);
+  sound.wake();
+  assert.equal(sound.ready, true);
+  const layers = made.voices;
+  assert.equal(layers, Object.keys(LAYERS).length);
+  sound.play("clang", { kind: "good" });
+  assert.equal(made.voices, layers + SOUNDS.clang({ kind: "good" }).length);
+  assert.equal(sound.state().counts.clang, 2);
+  // An unknown sound is ignored.
+  sound.play("nothing");
+  // Muted: remembered, and nothing more is made.
+  sound.setMuted(true);
+  assert.equal(kept.get(SOUND_KEY), "off");
+  const quiet = made.voices;
+  sound.play("verdict", { tier: "perfect" });
+  assert.equal(made.voices, quiet);
+  assert.equal(createSound({ storage, make: Fake }).muted, true);
+  sound.setMuted(false);
+  assert.equal(kept.get(SOUND_KEY), "on");
+  sound.play("coin");
+  assert.equal(made.voices, quiet + 2);
+  // The background follows the place, and the furnace lifts the fire.
+  sound.scene("forge");
+  assert.ok(sound.state().levels.fire > 0 && sound.state().levels.rain === 0);
+  const low = sound.state().levels.fire;
+  sound.fire(1);
+  assert.ok(sound.state().levels.fire > low);
+  sound.scene("storm");
+  assert.ok(sound.state().levels.rain > 0 && sound.state().levels.fire === 0);
+  // A hidden page makes no sound.
+  sound.setHidden(true);
+  const hiddenAt = made.voices;
+  sound.play("coin");
+  assert.equal(made.voices, hiddenAt);
+
+  // Storage that throws, and no audio at all.
+  const broken = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
+  const second = createSound({ storage: broken, make: Fake });
+  assert.equal(second.muted, false);
+  second.wake();
+  second.setMuted(true);
+  assert.equal(second.muted, true);
+  const none = createSound({ storage: null, make: null });
+  assert.equal(none.able, false);
+  none.wake();
+  none.play("clang");
+  none.hold("pour", 1);
+  none.scene("storm");
+  none.frame(0.016);
+  none.setMuted(true);
+  assert.equal(none.state().running, "none");
+});
+
+test("filtered noise is turned back up by how much the filter took away", () => {
+  // A deep rumble needs far more lift than a hiss.
+  assert.ok(makeup("lowpass", 190) > 4 && makeup("lowpass", 190) <= 8);
+  assert.ok(makeup("highpass", 5200) < 1);
+  assert.ok(makeup("bandpass", 950, 0.9) > makeup("bandpass", 2600, 0.5));
+  // Never unbounded, whatever is asked.
+  assert.ok(makeup("lowpass", 1) <= 8 && makeup("bandpass", 30, 20) <= 8);
+  for (const spec of Object.values(LAYERS)) assert.ok(spec.level * makeup(spec.filter, spec.freq, spec.q) < 1.2);
 });

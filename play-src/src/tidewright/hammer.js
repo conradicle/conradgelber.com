@@ -135,11 +135,13 @@ export function buildHammer(ctx) {
     scratch.set(home.x + x, home.y + half + 0.03, home.z + z);
     if (!kind) {
       // Bare metal: a dull knock and nothing gained.
+      ctx.sound.play('clang', { kind: 'miss' });
       sparks.emit(scratch, 2, { heat: 0.2 + warmth * 0.3, speed: 1.2 });
       squash = Math.max(squash, 0.25);
       return;
     }
     const cold = warmth < HAMMER.cold;
+    ctx.sound.play('clang', { kind, level: warmth });
     const count = { perfect: 26, good: 14, weak: 6, miss: 2 }[kind];
     sparks.emit(scratch, Math.round(count * (0.4 + warmth * 0.6)), { heat: 0.3 + warmth * 0.6, speed: kind === 'perfect' ? 3 : 2.2, lift: 1.5 });
     squash = { perfect: 1, good: 0.75, weak: 0.4, miss: 0.25 }[kind];
@@ -176,6 +178,7 @@ export function buildHammer(ctx) {
     reheated = false;
     reheats += 1;
     hud.reheat({ busy: true });
+    ctx.sound.play('whoosh');
     hud.say('Back in the fire. A reheat costs time.');
   }
 
@@ -189,6 +192,7 @@ export function buildHammer(ctx) {
     if (reheats) notes.push(reheats === 1 ? 'One reheat.' : `${reheats} reheats.`);
     notes.push(`${clockText(order.seconds)} on the clock.`);
     hud.hideHammer();
+    ctx.sound.play('verdict', { tier: tier.id });
     hud.say(`${tier.label} forging.`);
     stage.setShot(FORGED_SHOT);
     ctx.finish({ title: `${tier.label} forging`, line: notes.join(' ') });
@@ -304,6 +308,7 @@ export function buildHammer(ctx) {
             for (const flaw of waiting) flaw.at += push;
           }
           hud.reheat({});
+          ctx.sound.play('puff', { level: 0.9 });
           hud.say('Hot again. Tap each flaw as its ring closes on it.');
           scratch.copy(home).y += half;
           sparks.emit(scratch, 10, { heat: 0.8, speed: 1.6 });

@@ -965,10 +965,13 @@ Source is in `play-src/src/tidewright/` (Three.js, bundled by esbuild):
   parts weld into one draw call.
 - `stage.js`: renderer, the fixed diorama camera with its eased dolly and
   pointer parallax, and the frame loop. Reduced motion gets hard cuts, no
-  parallax, and draws only when something changes.
+  parallax, and draws only when something changes. Nothing runs while the
+  tab is hidden or the canvas is scrolled out of sight.
 - `glow.js`: glow for anything molten. A half-resolution bloom of the glow
   layer on capable devices; additive billboards everywhere else, and
-  whenever bloom cannot hold the frame rate.
+  whenever bloom cannot hold the frame rate. A device that is still slow
+  after that gives up resolution a quarter step at a time, down to a pixel
+  ratio of 1, and never climbs back.
 - `sparks.js`: one instanced mesh of sparks, shared by every station.
 - `room.js`: the forge room every station shares, with its lights.
 - `order.js`: the rules, with no drawing in them: ore blends, the quality
@@ -977,6 +980,8 @@ Source is in `play-src/src/tidewright/` (Three.js, bundled by esbuild):
 - `game.js`: the order of play. It owns the current order, walks it from
   station to station and shows the passport card between them. Each station
   is `{ shot, enter(order), leave(), update(dt, time, still, active) }`.
+  Only the station on screen is built before the first frame; the rest are
+  built one at a time in idle gaps just after, or on demand.
 - `hud.js`: every on-screen control and readout, for all stations.
 - `smelt.js`: station 1, the furnace. Stamps Purity.
 - `pour.js`: station 2, the crucible and the rolling mold. Stamps Fill.
@@ -993,6 +998,11 @@ Source is in `play-src/src/tidewright/` (Three.js, bundled by esbuild):
 - `storm.js`: station 6, the Storm Run. A cutaway of the bay, set well away
   from the room, where each stat on the passport becomes one beat of a
   rescue and one timed tap can lift it.
+- `sound.js`: every sound, made in the browser from sine waves and
+  filtered noise. There are no audio files. Each sound is a list of parts
+  (plain data), so the mix is tested without a speaker. Sound starts on the
+  first tap, the speaker button or the M key turns it off, and that choice
+  is kept in `localStorage` (`tidewright.sound.v1`).
 - `look-test.js`: step 1, one anchor on a workbench. Still served at
   `/tidewright/?look`, to compare later steps against.
 
@@ -1002,7 +1012,9 @@ npm --prefix play-src run build:tidewright
 
 Bump `?v=` on the `tidewright.js` or `tidewright.css` link in
 `tidewright/index.html` whenever either changes. Add `?debug` to the URL to
-get the stage as `window.tidewright` in the console, `?glow=bloom` or
+get the stage as `window.tidewright` in the console (`debug.boot` and
+`debug.built` time the start-up, `debug.sound.state()` reports the sound,
+and `&hold` stops the idle building), `?glow=bloom` or
 `?glow=sprites` to force one kind of glow, and `?thermo`, `?steady`,
 `?guide`, `?pin`, `?heavy` or `?calm` to turn an upgrade on without buying
 it. `?at=pour`, `?at=hammer`,

@@ -145,7 +145,8 @@ export const GLOW = {
   only: 2,
   scale: 0.5,
   strength: 0.85,
-  // A frame slower than this, averaged, drops bloom for billboards.
+  // A frame slower than this, averaged, drops bloom for billboards, and
+  // after that gives up resolution a step at a time.
   slowFrame: 0.024,
   billboardOpacity: 0.55,
 };
@@ -238,7 +239,9 @@ export function addLights(scene) {
   return { sky, key, forge };
 }
 
-export const RENDER = { background: PALETTE.navy, phoneDpr: 1.5, desktopDpr: 2 };
+// `floorDpr` is as soft as the picture is allowed to go on a device that
+// cannot hold the frame rate; `stepDpr` is how much it gives up at a time.
+export const RENDER = { background: PALETTE.navy, phoneDpr: 1.5, desktopDpr: 2, floorDpr: 1, stepDpr: 0.25 };
 
 export function configureRenderer(renderer, { phone }) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? RENDER.phoneDpr : RENDER.desktopDpr));
