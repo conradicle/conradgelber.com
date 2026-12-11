@@ -1,16 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { PALETTE, MOLTEN, OUTLINE, RENDER, LIGHTS, QUALITY, GLOW, HOT, moltenColor, makeHotMaterial, setIron } from "../src/tidewright/look.js";
+import { PALETTE, MOLTEN, OUTLINE, RENDER, LIGHTS, QUALITY, GLOW, HOT, moltenColor, makeHotMaterial, setIron, STORM_LOOK } from "../src/tidewright/look.js";
 import {
   anchor, workbench, room, hammer, ropeCoil, buoy, ingots, bucket, barrel, lantern, weld, furnace, bellows, crucible, flame, oreLump,
   anchorBlank, mold, castingTable, pourPost, tipper, anvil, striker, flawMark, closingRing, MOLD, POUR_SPOT, FLAW_SPOTS, ANCHOR_FLAT,
   anchorCrown, crownBand, grindstone, wheelStand, rigPart, slotMark, CROWN, WHEEL, RIG_AT,
+  skiff, crew, crewArm, seabed, channelMarker, stormClouds, farHouse, farMangrove, bendAnchor, speck, rainStreak,
 } from "../src/tidewright/parts.js";
 import {
   BLENDS, STATS, TIERS, SMELT, POUR, HAMMER, STRIKES, tierOf, newOrder, stepHeat, zoneOf, scorching, scoreSmelt,
   warmthOf, coolBy, heatTo, pourRate, pourReach, moldDrift, streamWobble, caught, newPour, stepPour, pourEnded, scorePour,
   flawCount, strikeWindow, judgeStrike, scoreHammer, clockText,
+  STORM, STORM_BEATS, stormSeconds, judgeBoost, stormOutcome, scoreStorm,
   GRIND, RIG, RIG_SLOTS, grindSeconds, newEdge, trueLean, leanError, cutQuality, sparkTilt, sparkWord, cellAt, cellDone, stepGrind,
   edgeGround, edgeDone, cellQuality, scoreGrind, newClue, rigComplete, scoreRig, clueText,
 } from "../src/tidewright/order.js";
@@ -424,4 +426,81 @@ test("the crown band has one strip to color for each length of the edge, on the 
   assert.equal(band.attributes.color.count, GRIND.cells * 6);
   assert.ok(CROWN.to > CROWN.from && CROWN.radius > 0);
   assert.ok(WHEEL.x > 5.5 && WHEEL.x < 8.5, "the wheel stands inside the widened room");
+});
+
+test("the storm run has one beat for each stat on the passport, and lasts about half a minute", () => {
+  assert.deepEqual(STORM_BEATS.map((beat) => beat.stat).sort(), STATS.map((stat) => stat.id).sort());
+  for (const beat of STORM_BEATS) {
+    for (const key of ["name", "ask", "clean", "shaky", "bad"]) assert.ok(beat[key].length > 5, `${beat.stat} ${key}`);
+  }
+  assert.ok(stormSeconds() >= 28 && stormSeconds() <= 34, `${stormSeconds()} seconds`);
+  // The ring has closed, with time left to watch what happens.
+  assert.ok(STORM.ringAt + STORM.approach + STORM.window < STORM.beat - 2);
+});
+
+test("a storm boost: a tap on the closing ring is perfect, near it good, and anything else no help", () => {
+  assert.equal(judgeBoost(0), "perfect");
+  assert.equal(judgeBoost(-STORM.perfect), "perfect");
+  assert.equal(judgeBoost(STORM.perfect + 0.01), "good");
+  assert.equal(judgeBoost(-STORM.window), "good");
+  assert.equal(judgeBoost(STORM.window + 0.01), "miss");
+  assert.equal(judgeBoost(STORM.window * 1.4, 1.5), "good");
+  assert.ok(STORM.boost.perfect > STORM.boost.good && STORM.boost.miss === 0);
+});
+
+test("the storm reads the passport: good gear comes through clean, poor gear fails, and a boost can lift it a level", () => {
+  assert.equal(stormOutcome(0.9).level, "clean");
+  assert.equal(stormOutcome(0.5).level, "shaky");
+  assert.equal(stormOutcome(0.2).level, "bad");
+  assert.equal(stormOutcome(0.5, "perfect").level, "clean");
+  assert.equal(stormOutcome(0.32, "good").level, "shaky");
+  assert.equal(stormOutcome(0.1, "perfect").level, "bad");
+  assert.equal(stormOutcome(0.95, "perfect").quality, 1);
+  assert.equal(stormOutcome(null).level, "bad");
+  // A boost never makes things worse.
+  for (const stat of [0, 0.3, 0.6, 0.9]) {
+    assert.ok(stormOutcome(stat, "good").quality >= stormOutcome(stat).quality);
+  }
+});
+
+test("the storm run scores the rescue and adds time for every bit of trouble", () => {
+  const clean = scoreStorm([0.9, 0.9, 0.9, 0.9, 0.9].map((stat) => stormOutcome(stat, "perfect")));
+  const rough = scoreStorm([0.2, 0.5, 0.2, 0.5, 0.2].map((stat) => stormOutcome(stat)));
+  assert.equal(clean.quality, 1);
+  assert.equal(clean.seconds, stormSeconds());
+  assert.equal(clean.troubles, 0);
+  assert.ok(rough.quality < 0.4);
+  assert.equal(rough.troubles, 5);
+  assert.equal(rough.seconds, stormSeconds() + 3 * STORM.delay.bad + 2 * STORM.delay.shaky);
+  assert.equal(tierOf(clean.quality).id, "perfect");
+  assert.equal(tierOf(rough.quality).id, "rough");
+});
+
+test("the storm run's models stay inside the triangle budget", () => {
+  const count = (geometry) => (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
+  const all = (parts) => parts.reduce((sum, part) => sum + count(part), 0);
+  const boat = skiff();
+  // The hull carries the helm, draws twice (body and outline hull) and again into the shadow map.
+  const hull = (all(boat.lit) + count(weld(crew()))) * 3 + all(boat.flat);
+  const people = count(weld(crew())) * 2 + count(weld(crew({ arms: false }))) + count(crewArm()) * 2;
+  const hero = count(bendAnchor(anchor({ bands: false }))) * 3 + count(rigPart("grip", "bands")) + count(rigPart("paint", "three"));
+  const set = all(seabed(-7.2, 22, { colors: STORM_LOOK })) + all(channelMarker(3.5).parts) + all(stormClouds(30, 5, 0, [0, 0])) + all(farHouse(0).dark)
+    + all(farMangrove(0, 1)) * 5;
+  // The sea is 36 by 5 quads with a foam edge and a glass face; the rest is specks and rain.
+  const water = 36 * 5 * 2 + 36 * 2 * 2;
+  const loose = count(speck()) * 56 + count(rainStreak()) * 64 + count(slotMark()) * 2;
+  const total = hull + people + hero + set + water + loose;
+  assert.ok(total < 30000, `${total} triangles in the storm`);
+});
+
+test("a bent anchor keeps every vertex and only moves the top of the shank", () => {
+  const straight = anchor({ bands: false });
+  const bent = bendAnchor(anchor({ bands: false }));
+  assert.equal(bent.attributes.position.count, straight.attributes.position.count);
+  let moved = 0;
+  for (let i = 0; i < bent.attributes.position.count; i += 1) {
+    const shift = Math.hypot(bent.attributes.position.getX(i) - straight.attributes.position.getX(i), bent.attributes.position.getY(i) - straight.attributes.position.getY(i));
+    if (shift > 0.001) { moved += 1; assert.ok(straight.attributes.position.getY(i) > 0.5, "only above the crown"); }
+  }
+  assert.ok(moved > 0 && moved < bent.attributes.position.count);
 });

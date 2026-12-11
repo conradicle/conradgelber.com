@@ -788,3 +788,223 @@ export function rigPart(slot, option) {
 export function slotMark() {
   return closingRing().rotateX(Math.PI / 2);
 }
+
+// ---- The Storm Run ----
+
+// The skiff, built along x with its bow at +x. `bow` is where the anchor
+// rides and the line runs out, `lamp` the lantern on its post, and the seats
+// are where the crew stand, all from the waterline amidships.
+export const SKIFF = {
+  bow: [0.52, 0.2, 0], line: [0.7, 0.17, 0], lamp: [-0.52, 0.66, 0],
+  helm: [-0.34, 0.13, 0], hand: [0.22, 0.13, 0.02], saved: [-0.06, 0.13, -0.04],
+};
+
+// Pinches a straight-sided hull into a boat: narrow at the bow, and at the keel.
+function boatShape(geometry) {
+  const spot = geometry.attributes.position;
+  for (let i = 0; i < spot.count; i += 1) {
+    const x = spot.getX(i);
+    const y = spot.getY(i);
+    const toBow = x > 0.05 ? 1 - 0.9 * Math.pow((x - 0.05) / 0.73, 1.7) : 1;
+    const flare = 0.7 + 0.3 * Math.max(0, Math.min(1, (y + 0.16) / 0.3));
+    spot.setZ(i, spot.getZ(i) * Math.max(0.04, toBow) * flare);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function skiff() {
+  const side = new THREE.Shape();
+  side.moveTo(-0.75, 0.14);
+  side.lineTo(-0.7, -0.14);
+  for (const [x, y] of [[-0.2, -0.17], [0.15, -0.16], [0.35, -0.12], [0.52, -0.05], [0.66, 0.06], [0.78, 0.21]]) side.lineTo(x, y);
+  for (const [x, y] of [[0.6, 0.175], [0.42, 0.155], [0.22, 0.145], [0.05, 0.14]]) side.lineTo(x, y);
+  side.closePath();
+  const hull = new THREE.ExtrudeGeometry(side, { depth: 0.52, bevelEnabled: false, steps: 1 }).translate(0, 0, -0.26);
+  const rail = (z) => at(paint(new THREE.BoxGeometry(1.46, 0.04, 0.045, 10, 1, 1), PALETTE.sand), -0.02, 0.165, z);
+  const deck = at(paint(new THREE.BoxGeometry(1.36, 0.02, 0.44, 10, 1, 1), SHADE.wood), -0.06, 0.143, 0);
+  const lit = [
+    boatShape(paint(hull, PALETTE.coral)),
+    boatShape(rail(0.245)), boatShape(rail(-0.245)), boatShape(deck),
+    // Thwart, bollard at the bow, and the motor on the transom.
+    at(box(0.1, 0.05, 0.42, SHADE.woodDark), -0.12, 0.175, 0),
+    at(cyl(0.028, 0.034, 0.09, 6, PALETTE.iron), 0.6, 0.2, 0),
+    at(box(0.13, 0.2, 0.14, PALETTE.iron), -0.81, 0.15, 0),
+    at(cyl(0.022, 0.022, 0.42, 5, PALETTE.iron), -0.81, -0.12, 0),
+    at(box(0.03, 0.16, 0.05, PALETTE.steel), -0.84, -0.33, 0),
+    at(box(0.2, 0.025, 0.025, SHADE.woodDark), -0.66, 0.27, 0.03),
+    // The lantern post and its cage.
+    at(cyl(0.016, 0.02, 0.42, 5, PALETTE.iron), SKIFF.lamp[0], 0.37, 0),
+    at(box(0.1, 0.018, 0.1, PALETTE.iron), SKIFF.lamp[0], 0.59, 0),
+    at(paint(new THREE.ConeGeometry(0.075, 0.06, 4).rotateY(Math.PI / 4), PALETTE.iron), SKIFF.lamp[0], 0.76, 0),
+  ];
+  for (const [dx, dz] of [[-0.04, -0.04], [0.04, -0.04], [-0.04, 0.04], [0.04, 0.04]]) {
+    lit.push(at(box(0.012, 0.13, 0.012, PALETTE.iron), SKIFF.lamp[0] + dx, 0.665, dz));
+  }
+  const flat = [at(box(0.06, 0.1, 0.06, MOLTEN.mid), ...SKIFF.lamp)];
+  return { lit, flat };
+}
+
+// A chunky figure in oilskins: a capsule, a ball and a sou'wester. Feet at
+// the origin. `arms` are hung at the sides unless they are left off for an
+// arm that moves.
+export function crew({ coat = PALETTE.coral, hat = PALETTE.sand, arms = true } = {}) {
+  const parts = [
+    at(paint(new THREE.CapsuleGeometry(0.1, 0.13, 3, 8), coat), 0, 0.165, 0),
+    at(box(0.21, 0.035, 0.21, PALETTE.navy), 0, 0.15, 0),
+    at(ball(0.082, PALETTE.sand), 0, 0.4, 0),
+    at(paint(new THREE.ConeGeometry(0.1, 0.075, 8), hat), 0, 0.485, 0),
+    at(cyl(0.125, 0.135, 0.018, 8, hat), 0, 0.445, -0.012),
+  ];
+  if (arms) parts.push(crewArm(coat).rotateZ(0.25).translate(0.11, 0.3, 0), crewArm(coat).rotateZ(-0.25).translate(-0.11, 0.3, 0));
+  return parts;
+}
+
+// One arm, hanging from its shoulder at the origin.
+export function crewArm(coat = PALETTE.coral) {
+  return weld([
+    at(paint(new THREE.CapsuleGeometry(0.03, 0.1, 2, 6), coat), 0, -0.075, 0),
+    at(ball(0.032, PALETTE.sand), 0, -0.165, 0),
+  ]);
+}
+
+// The bottom of the bay, along x. The same curve sets down anything that
+// rests on it.
+export const bedHeight = (x) => 0.1 * Math.sin(x * 0.9) + 0.05 * Math.sin(x * 2.3 + 1);
+
+// A strip of bottom from `from` to `to`: sand on top, a cut face toward the
+// camera, with rocks and weed set into it.
+export function seabed(from, to, { front = 0.6, back = -3.1, floor = -1.6, colors }) {
+  const step = 0.4;
+  const spots = [];
+  const tints = [];
+  const top = new THREE.Color(colors.sand);
+  const cut = new THREE.Color(colors.sandCut);
+  const quad = (a, b, c, d, tint) => {
+    for (const p of [a, b, c, a, c, d]) { spots.push(...p); tints.push(tint.r, tint.g, tint.b); }
+  };
+  for (let x = from; x < to - 1e-6; x += step) {
+    const a = bedHeight(x);
+    const b = bedHeight(x + step);
+    quad([x, a, front], [x + step, b, front], [x + step, b - 0.12, back], [x, a - 0.12, back], top);
+    quad([x, floor, front], [x + step, floor, front], [x + step, b, front], [x, a, front], cut);
+  }
+  const sand = new THREE.BufferGeometry();
+  sand.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+  sand.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3));
+  sand.computeVertexNormals();
+  const parts = [sand];
+  // Scattered by a fixed pattern, so the bottom is the same every run.
+  for (let i = 0, x = from + 0.7; x < to - 0.5; i += 1, x += 1.1 + ((i * 7) % 5) * 0.23) {
+    const z = -0.4 - ((i * 5) % 7) * 0.33;
+    const y = bedHeight(x) - 0.12 * ((front - z) / (front - back));
+    if (i % 3 === 0) {
+      const size = 0.12 + ((i * 3) % 4) * 0.035;
+      parts.push(at(paint(new THREE.IcosahedronGeometry(size, 0).scale(1.3, 0.75, 1), colors.rock), x, y + size * 0.3, z));
+    } else {
+      for (let blade = 0; blade < 3; blade += 1) {
+        const tall = 0.26 + ((i + blade) % 3) * 0.09;
+        parts.push(at(paint(new THREE.ConeGeometry(0.035, tall, 4).rotateZ((blade - 1) * 0.22), colors.weed), x + (blade - 1) * 0.07, y + tall / 2, z));
+      }
+    }
+  }
+  return parts;
+}
+
+// A channel marker: a braced post standing out of the water, with a perch
+// to cling to and a diamond board on top. Foot at the origin; `perch` is the
+// height of the platform.
+export function channelMarker(height) {
+  const perch = height - 0.72;
+  return {
+    perch,
+    parts: [
+      at(cyl(0.05, 0.065, height, 6, SHADE.woodDark), 0, height / 2, 0),
+      at(box(0.34, 0.035, 0.3, SHADE.wood), 0, perch, 0),
+      at(box(0.035, 0.3, 0.035, SHADE.woodDark).rotateZ(0.7), 0.1, perch - 0.13, 0),
+      at(box(0.035, 0.3, 0.035, SHADE.woodDark).rotateZ(-0.7), -0.1, perch - 0.13, 0),
+      at(box(0.34, 0.34, 0.03, PALETTE.navy).rotateZ(Math.PI / 4), 0, height - 0.1, 0.02),
+      at(box(0.25, 0.25, 0.034, PALETTE.seafoam).rotateZ(Math.PI / 4), 0, height - 0.1, 0.03),
+    ],
+  };
+}
+
+// Sky and deep water behind everything, each shaded from top to bottom.
+export function stormBackdrop({ width, waterline, top, floor, z, sky, deep }) {
+  const band = (y0, y1, low, high) => {
+    const plane = new THREE.PlaneGeometry(width, y1 - y0).translate(0, (y0 + y1) / 2, z).toNonIndexed();
+    plane.deleteAttribute('uv');
+    const a = new THREE.Color(low);
+    const b = new THREE.Color(high);
+    const spot = plane.attributes.position;
+    const tints = new Float32Array(spot.count * 3);
+    for (let i = 0; i < spot.count; i += 1) {
+      const tint = spot.getY(i) > (y0 + y1) / 2 ? b : a;
+      tints.set([tint.r, tint.g, tint.b], i * 3);
+    }
+    plane.setAttribute('color', new THREE.BufferAttribute(tints, 3));
+    return plane;
+  };
+  return weld([band(waterline - 0.4, top, sky[1], sky[0]), band(floor, waterline - 0.4, deep[1], deep[0])]);
+}
+
+// Storm clouds: flat-bottomed lumps strung along the top of the sky.
+export function stormClouds(width, height, z, colors) {
+  const parts = [];
+  for (let i = 0, x = -width / 2; x < width / 2; i += 1, x += 1.5 + (i % 3) * 0.5) {
+    const size = 0.6 + ((i * 5) % 4) * 0.16;
+    const lump = paint(new THREE.IcosahedronGeometry(size, 1).scale(1.9, 0.6, 0.5), colors[i % 2]);
+    parts.push(at(lump, x, height + ((i * 3) % 4) * 0.17, z + (i % 2) * 0.12));
+  }
+  return parts;
+}
+
+// Home, far off: the stilt house as a dark shape with one lit window.
+export function farHouse(hex) {
+  const roof = new THREE.Shape();
+  roof.moveTo(-0.62, 0);
+  roof.lineTo(0.62, 0);
+  roof.lineTo(0.1, 0.42);
+  roof.lineTo(-0.3, 0.42);
+  roof.closePath();
+  const dark = [
+    at(box(1.0, 0.55, 0.06, hex), 0, 0.8, 0),
+    at(paint(new THREE.ShapeGeometry(roof), hex), 0, 1.07, 0.03),
+    at(box(1.5, 0.05, 0.06, hex), 0.15, 0.5, 0),
+    at(box(0.07, 0.4, 0.06, hex), 0.42, 1.55, 0),
+  ];
+  for (const x of [-0.45, -0.1, 0.3, 0.8]) dark.push(at(box(0.05, 1.3, 0.06, hex), x, -0.15, 0));
+  return { dark, window: at(box(0.22, 0.22, 0.02, MOLTEN.mid), 0.16, 0.84, 0.05) };
+}
+
+// Mangroves, far off: a hump of leaves on arched roots.
+export function farMangrove(hex, size = 1) {
+  const parts = [at(paint(new THREE.CircleGeometry(0.5, 9, 0, Math.PI).scale(1.5, 1, 1), hex), 0, 0.3, 0)];
+  for (const x of [-0.5, -0.2, 0.15, 0.45]) parts.push(at(box(0.035, 0.5, 0.02, hex).rotateZ(x * 0.5), x, 0.1, 0));
+  for (const geometry of parts) geometry.scale(size, size, 1);
+  return parts;
+}
+
+// Bends an anchor, or anything fitted to one, as a surge it could not take
+// bends the shank. Works in place, in the anchor's own space.
+export function bendAnchor(geometry) {
+  const spot = geometry.attributes.position;
+  for (let i = 0; i < spot.count; i += 1) {
+    const over = Math.max(0, spot.getY(i) - 0.85);
+    spot.setX(i, spot.getX(i) + 0.42 * over * over);
+    spot.setY(i, spot.getY(i) - 0.1 * over * over);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// The anchor line by kind, one unit long from the origin up, to be stretched
+// between its two ends.
+export function stormLine(kind) {
+  const [radius, hex] = { line: [0.011, SHADE.rope], hawser: [0.021, SHADE.rope], chain: [0.017, PALETTE.iron] }[kind] || [0.011, SHADE.rope];
+  return paint(new THREE.CylinderGeometry(radius, radius, 1, 5).translate(0, 0.5, 0), hex);
+}
+
+// A speck: a bubble, a grain of sand, a drop of spray. And a streak of rain.
+export const speck = () => new THREE.OctahedronGeometry(1, 0);
+export const rainStreak = () => new THREE.PlaneGeometry(0.014, 0.34);

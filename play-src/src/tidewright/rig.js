@@ -148,6 +148,8 @@ export function buildRig(ctx) {
     const { matches, quality } = scoreRig(clue, fitted);
     const tier = tierOf(quality);
     order.passport.fit = quality;
+    // The storm run carries the anchor as it was rigged.
+    order.rig = { fitted: { ...fitted }, matches };
     mark.visible = false;
     const notes = [`${matches} of ${RIG_SLOTS.length} fittings match the order.`];
     if (peeks) notes.push(peeks === 1 ? 'One more look at it.' : `${peeks} more looks at it.`);

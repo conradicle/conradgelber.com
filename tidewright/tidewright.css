@@ -221,6 +221,28 @@
 .tw-result-badge{position:absolute;right:-.4rem;bottom:-.4rem;display:grid;place-items:center;width:1.25rem;height:1.25rem;border-radius:50%;border:1.5px solid var(--tw-navy);color:var(--tw-navy);font-size:.72rem}
 .tw-result-badge.tw-q-rough{color:#fff}
 
+/* Storm Run: one disc for each beat, and the outcomes on the card. */
+.tw-storm{position:absolute;left:50%;bottom:.8rem;transform:translateX(-50%);width:min(92%,21rem)}
+.tw-storm-beats{list-style:none;margin:0;padding:.45rem .4rem .35rem;display:grid;grid-template-columns:repeat(5,1fr);gap:.2rem;background:rgba(18,35,63,.9);border-radius:12px}
+.tw-beat{display:flex;flex-direction:column;align-items:center;gap:.15rem;font-size:.74rem;color:var(--tw-steel)}
+.tw-beat-disc{display:grid;place-items:center;box-sizing:border-box;width:1.9rem;height:1.9rem;border-radius:50%;color:var(--tw-navy);font-size:1rem}
+.tw-beat-disc.tw-q-none{border:1.5px dashed var(--tw-steel)}
+.tw-beat-disc.tw-q-rough{color:#fff}
+.tw-beat-on{color:#fff;font-weight:500}
+.tw-beat-on .tw-beat-disc{outline:2.5px solid #fff;outline-offset:2px}
+.tw-outcomes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.35rem}
+.tw-outcome{display:grid;grid-template-columns:1.5rem 4.1rem 1fr;align-items:center;gap:.5rem;font-size:.88rem;line-height:1.25}
+.tw-outcome-disc{display:grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:50%;color:var(--tw-navy);font-size:.8rem}
+.tw-outcome-disc.tw-q-rough{color:#fff}
+.tw-outcome-name{font-weight:500;color:var(--tw-sand)}
+.tw-outcome-text{color:var(--tw-steel)}
+.tw-outcome-boost{color:var(--q-fine);white-space:nowrap}
+@media (min-width:641px){.tw-storm .tw-strike{left:auto;right:calc(100% + .6rem);bottom:.55rem;transform:none}}
+.tw-curtain{position:absolute;inset:0;background:var(--tw-navy);opacity:0;pointer-events:none}
+.tw-curtain-on{animation:tw-curtain .75s ease-out}
+@keyframes tw-curtain{0%,30%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.tw-curtain-on{animation:none}}
+
 @media (max-width:640px){
   .tw-hud{font-size:.9rem}
   .tw-blend{min-height:5.8rem;padding:.5rem}
