@@ -983,6 +983,13 @@ Source is in `play-src/src/tidewright/` (Three.js, bundled by esbuild):
 - `hammer.js`: station 3, the anvil. Stamps Strength.
 - `grind.js`: station 4, the grinding wheel. Stamps Edge.
 - `rig.js`: station 5, the rigging bench. Stamps Fit.
+- `trade.js`: the rules around an order, with no drawing in them: the day's
+  forecast, the three captains, what a rescue pays, the upgrades and the
+  save. The save is one `localStorage` entry (`tidewright.save.v1`) holding
+  gold, the day and the upgrades owned; every read and write is wrapped, so
+  a browser that refuses storage still plays.
+- `desk.js`: the order desk each day starts at. A captain stands by the
+  bench, the forecast is posted, and gold buys upgrades.
 - `storm.js`: station 6, the Storm Run. A cutaway of the bay, set well away
   from the room, where each stat on the passport becomes one beat of a
   rescue and one timed tap can lift it.
@@ -997,13 +1004,14 @@ Bump `?v=` on the `tidewright.js` or `tidewright.css` link in
 `tidewright/index.html` whenever either changes. Add `?debug` to the URL to
 get the stage as `window.tidewright` in the console, `?glow=bloom` or
 `?glow=sprites` to force one kind of glow, and `?thermo`, `?steady`,
-`?guide` or `?pin` to play with the thermometer, steadier-mold, lean-guide
-or pinned-order upgrade before upgrades exist. `?at=pour`, `?at=hammer`,
+`?guide`, `?pin`, `?heavy` or `?calm` to turn an upgrade on without buying
+it. `?at=pour`, `?at=hammer`,
 `?at=grind`, `?at=rig` or `?at=storm` opens on that station with a stand-in
 order; `&warm=0.75` (0 to 1) sets how hot its metal arrives, `&strength=0.7`
 how well it was forged, and `&pass=0.8,0.85,0.7,0.75,0.75` the whole
-passport (purity, fill, strength, edge, fit). `?calm` widens the storm's
-tap window, for an upgrade that does not exist yet. Tests
+passport (purity, fill, strength, edge, fit), and `&blend=tough`, `even` or
+`light` the ore. Tests
 (`tidewright.test.mjs`, run by `npm --prefix play-src test`) pin the palette,
 hold the models to the triangle budget and cover the smelting, pouring,
-hammering, grinding, rigging and storm rules.
+hammering, grinding, rigging and storm rules, and the forecast, captains,
+pay, upgrades and save.

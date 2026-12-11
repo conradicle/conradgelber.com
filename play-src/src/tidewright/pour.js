@@ -67,7 +67,7 @@ export function buildPour(ctx) {
   const scratch = new THREE.Color();
   const spot = new THREE.Vector3();
   const lip = new THREE.Vector3();
-  const drift = options.steady ? POUR.steadyDrift : POUR.drift;
+  let drift = POUR.drift;
   const lipRest = POUR_SPOT.x + POUR_SPOT.lip;
   const tableTop = POUR_SPOT.table + POUR_SPOT.rail;
 
@@ -223,6 +223,7 @@ export function buildPour(ctx) {
       on = true;
       order = incoming;
       phase = 'pour';
+      drift = options.steady ? POUR.steadyDrift : POUR.drift;
       pour = newPour();
       coolBy(order, POUR.carry);
       clock = 0; tilt = 0; target = 0; head = 0; tail = 0;

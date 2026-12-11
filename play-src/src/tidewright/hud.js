@@ -8,6 +8,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
 
 const STATIONS = {
+  desk: { name: 'Orders', icon: 'coin' },
   smelt: { name: 'Smelt', icon: 'flame' },
   pour: { name: 'Pour', icon: 'drop' },
   hammer: { name: 'Hammer', icon: 'hammer' },
@@ -111,10 +112,16 @@ export function createHud() {
   const storm = $('tw-storm');
   const beatList = $('tw-storm-beats');
   const curtain = $('tw-curtain');
+  const desk = $('tw-desk');
+  const deskOrder = $('tw-desk-order');
+  const deskShop = $('tw-desk-shop');
+  const shopList = $('tw-shop');
+  const resetButton = $('tw-reset');
   const on = {
     pick: null, press: null, release: null, tilt: null, reheat: null, strike: null, next: null, nudge: null, hold: null, rig: null,
-    boost: null,
+    boost: null, desk: null,
   };
+  let resetArmed = false;
   let cellState = [];
   let cellLit = -1;
   let rigClue = null;
@@ -159,6 +166,20 @@ export function createHud() {
   grindKey.addEventListener('click', () => on.hold && on.hold(true));
 
   $('tw-boost').addEventListener('click', () => on.boost && on.boost());
+  $('tw-take').addEventListener('click', () => on.desk && on.desk.take());
+  $('tw-shop-open').addEventListener('click', () => on.desk && on.desk.view('shop'));
+  $('tw-shop-close').addEventListener('click', () => on.desk && on.desk.view('order'));
+  // Starting over takes two presses, so one slip cannot erase a save.
+  resetButton.addEventListener('click', () => {
+    if (!on.desk) return;
+    if (!resetArmed) {
+      resetArmed = true;
+      resetButton.textContent = 'Press again to erase all progress';
+      return;
+    }
+    resetArmed = false;
+    on.desk.reset();
+  });
   peek.addEventListener('click', () => on.rig && on.rig.peek());
   handOver.addEventListener('click', () => on.rig && on.rig.done());
 
@@ -218,7 +239,7 @@ export function createHud() {
     heatMark.style.transform = `translateY(${-Math.max(0, Math.min(1, fraction)) * trackHeight}px)`;
   };
 
-  const widgets = [chip, pips, gauge, blends, pump, levels, tiltWrap, anvil, grind, rig, storm, card];
+  const widgets = [chip, pips, gauge, blends, pump, levels, tiltWrap, anvil, grind, rig, storm, desk, card];
   root.hidden = false;
 
   return {
@@ -450,6 +471,55 @@ export function createHud() {
       return list;
     },
 
+    // The order desk: today's captain and forecast, or the upgrades gold
+    // can buy.
+    showDesk({ job, gold, view, saved, upgrades, on: handlers }) {
+      const moved = on.desk && desk.dataset.view !== view;
+      const fresh = desk.hidden;
+      on.desk = handlers;
+      desk.hidden = false;
+      desk.dataset.view = view;
+      deskOrder.hidden = view !== 'order';
+      deskShop.hidden = view !== 'shop';
+      for (const purse of desk.querySelectorAll('.tw-gold')) purse.textContent = String(gold);
+      $('tw-desk-day').textContent = `Day ${job.day}`;
+      $('tw-desk-name').textContent = `Captain ${job.captain.name}`;
+      $('tw-desk-quote').textContent = `"${job.captain.quote}"`;
+      $('tw-forecast-icon').setAttribute('href', `#tw-i-${job.forecast.icon}`);
+      $('tw-forecast-name').textContent = job.forecast.name;
+      $('tw-forecast-hint').textContent = job.forecast.hint;
+      $('tw-desk-note').hidden = saved;
+      const reach = upgrades.filter((upgrade) => !upgrade.owned && upgrade.reach).length;
+      $('tw-shop-open').textContent = reach ? `Upgrades: ${reach} in reach` : 'Upgrades';
+      resetArmed = false;
+      resetButton.textContent = 'Start over';
+      shopList.replaceChildren();
+      for (const upgrade of upgrades) {
+        const item = el('li', 'tw-up');
+        const words = el('p', 'tw-up-words');
+        words.append(el('strong', 'tw-up-name', upgrade.name), el('span', 'tw-up-effect', upgrade.effect));
+        item.append(icon(upgrade.icon, 'tw-up-icon'), words);
+        if (upgrade.owned) {
+          const owned = el('span', 'tw-owned');
+          owned.append(icon('check'), 'Owned');
+          item.append(owned);
+        } else {
+          const buy = el('button', 'tw-buy');
+          buy.type = 'button';
+          buy.dataset.upgrade = upgrade.id;
+          buy.disabled = !upgrade.reach;
+          buy.append(icon('coin'), String(upgrade.price));
+          buy.setAttribute('aria-label', upgrade.reach ? `Buy ${upgrade.name} for ${upgrade.price} gold` : `${upgrade.name} costs ${upgrade.price} gold. You have ${gold}.`);
+          buy.addEventListener('click', () => on.desk && on.desk.buy(upgrade.id));
+          item.append(buy);
+        }
+        shopList.append(item);
+      }
+      if (fresh || moved) (view === 'shop' ? $('tw-shop-close') : $('tw-take')).focus({ preventScroll: true });
+      else if (view === 'shop' && !desk.contains(document.activeElement)) $('tw-shop-close').focus({ preventScroll: true });
+    },
+    hideDesk() { desk.hidden = true; on.desk = null; },
+
     // The Storm Run. One disc for each beat, named for the stat it tests:
     // empty until its beat is settled, then that outcome's color and icon.
     showStorm(beats, { onBoost }) {
@@ -490,6 +560,37 @@ export function createHud() {
         list.append(item);
       });
       return list;
+    },
+    // For the card: how each beat went, and what the day paid. The lines
+    // under the rescue pay say why, so the weather and the captains can be
+    // learned.
+    payResult(outcomes, paid) {
+      const wrap = el('div', 'tw-payout');
+      const row = el('ol', 'tw-stamps tw-stamps-small');
+      row.setAttribute('aria-label', 'How each part held up');
+      STORM_BEATS.forEach((beat, i) => {
+        const outcome = outcomes[i];
+        if (!outcome) return;
+        const tier = tierOf(outcome.quality);
+        const item = el('li', 'tw-stamp');
+        const disc = el('span', `tw-stamp-disc tw-q-${tier.id}`);
+        disc.append(icon(tier.icon));
+        item.append(disc, el('span', 'tw-stamp-name', STATS.find((stat) => stat.id === beat.stat).label), el('span', 'visually-hidden', beat[outcome.level]));
+        row.append(item);
+      });
+      const list = el('ul', 'tw-pay');
+      const line = (mark, words, gold, extra = '') => {
+        const item = el('li', `tw-pay-line ${extra}`.trim());
+        item.append(icon(mark), el('span', 'tw-pay-words', words), el('span', 'tw-pay-gold', `+${gold}`));
+        list.append(item);
+      };
+      const mark = (level) => ['dash', 'dash', 'check', 'star'][level];
+      line('anchor', 'Rescue pay', paid.rescue);
+      line(mark(paid.forecast.level), paid.forecastLine, paid.forecast.gold);
+      line(mark(paid.tip.level), paid.tipLine, paid.tip.gold);
+      line('coin', 'Paid in gold', paid.total, 'tw-pay-total');
+      wrap.append(row, list);
+      return wrap;
     },
     // A quick curtain over a cut to somewhere else.
     curtain() {

@@ -1,7 +1,9 @@
 // The order's trip through the forge: which station is on, what comes after
-// it, and the one order they all work on.
+// it, the one order they all work on, and the purse it pays into.
 
 import { BLENDS, newOrder, heatTo } from './order.js';
+import { jobFor, payFor, forecastLine, tipLine, settle, buy, canBuy, freshSave, loadSave, storeSave, wipeSave, optionsFrom } from './trade.js';
+import { buildDesk } from './desk.js';
 import { buildSmelt } from './smelt.js';
 import { buildPour } from './pour.js';
 import { buildHammer } from './hammer.js';
@@ -15,12 +17,63 @@ const NEXT = {
   hammer: { to: 'grind', button: 'To the wheel' },
   grind: { to: 'rig', button: 'To the bench' },
   rig: { to: 'storm', button: 'Cast off' },
-  storm: { to: 'smelt', button: 'New order', note: 'The forecast, captains and upgrades come next, in step 6.' },
+  storm: { to: 'desk', button: 'Next day' },
 };
 
-export function createGame(stage, room, { glow, sparks, hud, options }) {
-  const ctx = { stage, room, glow, sparks, hud, options, order: null, finish: null };
-  const stations = { smelt: buildSmelt(ctx), pour: buildPour(ctx), hammer: buildHammer(ctx), grind: buildGrind(ctx), rig: buildRig(ctx), storm: buildStorm(ctx) };
+// `storage` is where progress is kept, or null if the browser will not allow
+// it. `forced` turns upgrades on for testing whether or not they are owned.
+export function createGame(stage, room, { glow, sparks, hud, storage = null, forced = {} }) {
+  const save = loadSave(storage);
+  const ctx = {
+    stage, room, glow, sparks, hud,
+    // The switches the upgrades turn on. One object for the whole game, so a
+    // station reads what is owned now.
+    options: optionsFrom(save, forced),
+    order: null,
+    finish: null,
+    save,
+    // Whether progress can be kept: there is storage, and the last write to
+    // it worked.
+    saved: Boolean(storage),
+    job: jobFor(save.day),
+  };
+
+  function keep(next) {
+    ctx.save = next;
+    ctx.saved = storeSave(storage, next);
+    Object.assign(ctx.options, optionsFrom(next, forced));
+  }
+
+  ctx.buy = (id) => {
+    if (!canBuy(ctx.save, id)) return false;
+    keep(buy(ctx.save, id));
+    return true;
+  };
+  ctx.reset = () => {
+    wipeSave(storage);
+    keep(freshSave());
+    ctx.job = jobFor(ctx.save.day);
+  };
+  // The storm calls this when the rescue is scored: the day is paid and
+  // saved at once, and tomorrow's captain is ready at the desk.
+  ctx.settle = (order, quality) => {
+    const job = ctx.job;
+    const pay = payFor(job, order, quality);
+    keep(settle(ctx.save, pay.total));
+    ctx.job = jobFor(ctx.save.day);
+    return {
+      ...pay,
+      gold: ctx.save.gold,
+      forecastIcon: job.forecast.icon,
+      forecastLine: forecastLine(job, order, pay.forecast.level),
+      tipLine: tipLine(job, pay.tip.level),
+    };
+  };
+
+  const stations = {
+    desk: buildDesk(ctx), smelt: buildSmelt(ctx), pour: buildPour(ctx), hammer: buildHammer(ctx), grind: buildGrind(ctx), rig: buildRig(ctx),
+    storm: buildStorm(ctx),
+  };
   let current = null;
   let name = '';
 
@@ -31,20 +84,23 @@ export function createGame(stage, room, { glow, sparks, hud, options }) {
     if (current) current.leave();
     name = to;
     current = stations[to];
-    if (to === 'smelt') ctx.order = null;
+    if (to === 'smelt' || to === 'desk') ctx.order = null;
     hud.station(to);
     if (apart) hud.curtain();
     stage.setShot(current.shot, { cut: cut || apart });
     current.enter(ctx.order);
+    // The forecast stays in sight while the ore is chosen.
+    if (to === 'smelt') hud.chip(ctx.job.forecast.icon, `Forecast: ${ctx.job.forecast.name}`);
   }
+  ctx.take = () => go('smelt');
 
   // A station calls this when its work is judged and stamped.
-  ctx.finish = ({ title, line, detail, stamps }) => {
+  ctx.finish = ({ title, line, detail, stamps, note }) => {
     const from = name;
     const step = NEXT[from];
     window.setTimeout(() => {
       if (name !== from) return;
-      hud.showCard({ order: ctx.order, title, line, detail, stamps, button: step.button, note: step.note, onNext: () => go(step.to) });
+      hud.showCard({ order: ctx.order, title, line, detail, stamps, button: step.button, note: note || step.note, onNext: () => go(step.to) });
     }, stage.reduced ? 150 : 700);
   };
 
@@ -55,24 +111,28 @@ export function createGame(stage, room, { glow, sparks, hud, options }) {
 
   return {
     stations,
-    // Opens on the furnace, or for testing straight at a later station with
-    // a stand-in order: `warm` sets how hot the metal arrives, `strength`
-    // how well it was forged, and `pass` the whole passport.
-    start({ at = 'smelt', warm = 0.75, strength = 0.7, pass = null, cut = false } = {}) {
-      if (at !== 'smelt' && stations[at]) {
-        ctx.order = newOrder(BLENDS[1]);
-        const done = ['smelt', 'pour', 'hammer', 'grind', 'rig', 'storm'].indexOf(at);
+    // Opens on the order desk, or for testing straight at a station with a
+    // stand-in order: `warm` sets how hot the metal arrives, `strength` how
+    // well it was forged, `pass` the whole passport, and `blend` the ore.
+    start({ at = 'desk', warm = 0.75, strength = 0.7, pass = null, blend = 'even', cut = false } = {}) {
+      const order = ['smelt', 'pour', 'hammer', 'grind', 'rig', 'storm'];
+      if (order.indexOf(at) > 0) {
+        ctx.order = newOrder(BLENDS.find((entry) => entry.id === blend) || BLENDS[1]);
+        const done = order.indexOf(at);
         const stand = { purity: 0.8, fill: 0.85, strength, edge: 0.75, fit: 0.75 };
         // `pass` sets the five stats outright, in the passport's own order.
         Object.keys(stand).forEach((stat, i) => { if (pass && Number.isFinite(pass[i])) stand[stat] = pass[i]; });
         Object.keys(stand).slice(0, done).forEach((stat) => { ctx.order.passport[stat] = stand[stat]; });
-        if (done > 4) ctx.order.rig = { fitted: { grip: 'cord', rope: 'hawser', float: 'ball', paint: 'one' } };
+        if (done > 4) {
+          const fitted = { grip: 'cord', rope: 'hawser', float: 'ball', paint: 'one' };
+          ctx.order.rig = { fitted, clue: { ...fitted } };
+        }
         if (done > 2) ctx.order.seconds = 40;
         heatTo(ctx.order, warm);
         go(at, { cut });
         return;
       }
-      go('smelt', { cut });
+      go(stations[at] ? at : 'desk', { cut });
     },
   };
 }
