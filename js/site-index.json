@@ -114,6 +114,11 @@
     },
     {
       "group": "Games",
+      "title": "Tidewright",
+      "url": "/tidewright/"
+    },
+    {
+      "group": "Games",
       "title": "Pin drop",
       "url": "/play/"
     },

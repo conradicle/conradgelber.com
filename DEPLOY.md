@@ -949,11 +949,10 @@ Before any future deployment, apply migration `0003_hub_sessions.sql` to D1 and 
 
 ## The /tidewright/ game
 
-Tidewright, a 3D forge-crafting game, built in steps. Static, no Worker:
+Tidewright, a 3D forge-crafting game. Static, no Worker:
 `tidewright/` is what Pages serves (`index.html`, `tidewright.css` and the
-bundled `tidewright.js`). The page also loads `/play/play.css`. Until the
-game is finished the page carries `noindex`, and `/games/`, the sitemap and
-the search list leave it out.
+bundled `tidewright.js`). The page also loads `/play/play.css`. It has a
+tile on `/games/` (Solo shelf) and a line in the sitemap.
 
 Source is in `play-src/src/tidewright/` (Three.js, bundled by esbuild):
 

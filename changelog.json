@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.29.0",
+    "date": "2026-12-11",
+    "title": "Tidewright",
+    "bullets": [
+      "Added Tidewright, a 3D forge-crafting game: take a captain's order, work the metal through five stations, then watch the gear face a storm rescue.",
+      "Gold buys upgrades, and progress is saved on your device.",
+      "Quality is always shown in blue-to-orange colors with icons, and the game has sound you can mute."
+    ]
+  },
+  {
     "version": "1.28.3",
     "date": "2026-12-10",
     "title": "Maintenance and fixes",
