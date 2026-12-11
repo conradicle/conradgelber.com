@@ -1,5 +1,5 @@
-// Tidewright, a forge-crafting game, built in steps. Step 5 adds the
-// Storm Run. /tidewright/?look shows the approved step 1 look test.
+// Tidewright, a forge-crafting game, built in steps. Step 6 adds the order
+// desk: the forecast, three captains, gold, upgrades and a save. /tidewright/?look shows the approved step 1 look test.
 
 import { createStage } from './stage.js';
 import { createGlow } from './glow.js';
@@ -35,18 +35,25 @@ if (!stage) {
     canvas.setAttribute('aria-label', 'A steel anchor standing on a wooden workbench in a forge, drawn in flat cartoon shading with dark outlines. A lantern hangs to the right.');
   } else {
     canvas.parentElement.classList.add('tw-playing');
-    // Upgrades arrive in step 6. Until then they can be tried from the URL.
-    const options = {
+    // Upgrades are bought with gold. For testing, the URL can turn one on.
+    const forced = {
       thermometer: params.has('thermo'), steady: params.has('steady'), guide: params.has('guide'), pinned: params.has('pin'),
-      calm: params.has('calm'),
+      heavy: params.has('heavy'), calm: params.has('calm'),
     };
-    const game = createGame(stage, room, { glow, sparks, hud: createHud(), options });
+    // Some browsers refuse storage outright. The game then plays unsaved.
+    let storage = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      storage = null;
+    }
+    const game = createGame(stage, room, { glow, sparks, hud: createHud(), storage, forced });
     const at = params.get('at');
     if (at) {
       game.start({ at, warm: Number(params.get('warm') || 0.75), strength: Number(params.get('strength') || 0.7),
-        pass: params.has('pass') ? params.get('pass').split(',').map(Number) : null, cut: true });
+        pass: params.has('pass') ? params.get('pass').split(',').map(Number) : null, blend: params.get('blend') || 'even', cut: true });
     } else {
-      // Open on the workbench, then dolly along the room to the furnace.
+      // Open on the workbench, then ease over to the captain waiting by it.
       stage.setShot(BENCH_SHOT, { cut: true });
       window.setTimeout(() => game.start(), 350);
     }

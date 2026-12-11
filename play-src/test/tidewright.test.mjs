@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { PALETTE, MOLTEN, OUTLINE, RENDER, LIGHTS, QUALITY, GLOW, HOT, moltenColor, makeHotMaterial, setIron, STORM_LOOK } from "../src/tidewright/look.js";
+import { PALETTE, MOLTEN, OUTLINE, RENDER, LIGHTS, QUALITY, GLOW, HOT, moltenColor, makeHotMaterial, setIron, STORM_LOOK, CAPTAIN_LOOK, WEATHER } from "../src/tidewright/look.js";
 import {
   anchor, workbench, room, hammer, ropeCoil, buoy, ingots, bucket, barrel, lantern, weld, furnace, bellows, crucible, flame, oreLump,
   anchorBlank, mold, castingTable, pourPost, tipper, anvil, striker, flawMark, closingRing, MOLD, POUR_SPOT, FLAW_SPOTS, ANCHOR_FLAT,
   anchorCrown, crownBand, grindstone, wheelStand, rigPart, slotMark, CROWN, WHEEL, RIG_AT,
-  skiff, crew, crewArm, seabed, channelMarker, stormClouds, farHouse, farMangrove, bendAnchor, speck, rainStreak,
+  skiff, crew, crewArm, seabed, channelMarker, stormClouds, farHouse, farMangrove, bendAnchor, speck, rainStreak, captain,
 } from "../src/tidewright/parts.js";
 import {
   BLENDS, STATS, TIERS, SMELT, POUR, HAMMER, STRIKES, tierOf, newOrder, stepHeat, zoneOf, scorching, scoreSmelt,
@@ -16,6 +16,10 @@ import {
   GRIND, RIG, RIG_SLOTS, grindSeconds, newEdge, trueLean, leanError, cutQuality, sparkTilt, sparkWord, cellAt, cellDone, stepGrind,
   edgeGround, edgeDone, cellQuality, scoreGrind, newClue, rigComplete, scoreRig, clueText,
 } from "../src/tidewright/order.js";
+import {
+  FORECASTS, CAPTAINS, UPGRADES, PAY, SAVE_KEY, captainFor, forecastFor, jobFor, suits, payFor, forecastLine, tipLine,
+  freshSave, loadSave, storeSave, wipeSave, canBuy, buy, settle, optionsFrom,
+} from "../src/tidewright/trade.js";
 
 const triangles = (geometry) => geometry.attributes.position.count / 3;
 
@@ -503,4 +507,117 @@ test("a bent anchor keeps every vertex and only moves the top of the shank", () 
     if (shift > 0.001) { moved += 1; assert.ok(straight.attributes.position.getY(i) > 0.5, "only above the crown"); }
   }
   assert.ok(moved > 0 && moved < bent.attributes.position.count);
+});
+
+test("every three days each captain calls once, and a day's captain and weather never change", () => {
+  for (let round = 0; round < 40; round += 1) {
+    const ids = [1, 2, 3].map((turn) => captainFor(round * 3 + turn).id).sort();
+    assert.deepEqual(ids, ["cautious", "racer", "showoff"]);
+  }
+  const seen = new Set();
+  for (let day = 1; day <= 60; day += 1) {
+    assert.equal(forecastFor(day), forecastFor(day));
+    assert.equal(jobFor(day).captain, captainFor(day));
+    seen.add(forecastFor(day).id);
+  }
+  assert.equal(seen.size, FORECASTS.length, "every kind of weather turns up");
+  assert.deepEqual([1, 2, 3].map((day) => forecastFor(day).wants), ["tough", "light", "even"]);
+});
+
+test("each kind of weather has one best blend, and it is a different blend each time", () => {
+  const best = FORECASTS.map((forecast) => {
+    const levels = BLENDS.map((blend) => suits(blend, forecast.wants));
+    assert.equal(levels.filter((level) => level === 3).length, 1, forecast.id);
+    assert.ok(levels.every((level) => level >= 1 && level <= 3));
+    return BLENDS[levels.indexOf(3)].id;
+  });
+  assert.equal(new Set(best).size, 3);
+});
+
+test("pay: a better rescue pays more, the right metal earns the forecast bonus, and a pleased captain tips", () => {
+  const [tough, even, light] = BLENDS;
+  const order = (blend, paint = "one") => ({ blend, rig: { clue: { paint: "one" }, fitted: { paint } } });
+  const swellQuill = jobFor(1);
+  assert.equal(swellQuill.captain.id, "cautious");
+  const right = payFor(swellQuill, order(tough), 1);
+  const wrong = payFor(swellQuill, order(light), 1);
+  assert.equal(right.total, PAY.base + PAY.quality + PAY.forecast[3] + PAY.tip[3]);
+  assert.equal(wrong.total, PAY.base + PAY.quality);
+  assert.ok(payFor(swellQuill, order(even), 1).total > wrong.total && payFor(swellQuill, order(even), 1).total < right.total);
+  assert.ok(payFor(swellQuill, order(tough), 0.2).rescue < right.rescue);
+  // The show-off only cares that the paint matches.
+  const roe = jobFor(3);
+  assert.equal(roe.captain.id, "showoff");
+  assert.equal(payFor(roe, order(even, "one"), 0.5).tip.gold, PAY.tip[3]);
+  assert.equal(payFor(roe, order(even, "two"), 0.5).tip.gold, 0);
+  assert.equal(payFor(roe, { blend: even }, 0.5).tip.gold, 0);
+  for (const level of [1, 2, 3]) {
+    assert.ok(forecastLine(swellQuill, order(tough), level).includes("Heavy swell"));
+    assert.ok(tipLine(swellQuill, level).startsWith("Quill"));
+    assert.ok(tipLine(roe, level).startsWith("Roe"));
+  }
+});
+
+test("upgrades: each turns on one switch, costs gold once, and cannot be bought twice or on credit", () => {
+  assert.equal(new Set(UPGRADES.map((upgrade) => upgrade.option)).size, UPGRADES.length);
+  let save = { ...freshSave(), gold: 100 };
+  assert.equal(canBuy(save, "thermometer"), true);
+  assert.equal(canBuy(save, "drill"), false);
+  assert.equal(buy(save, "drill"), save);
+  save = buy(save, "thermometer");
+  assert.deepEqual([save.gold, save.owned], [20, ["thermometer"]]);
+  assert.equal(buy(save, "thermometer"), save);
+  assert.equal(canBuy(save, "no-such-thing"), false);
+  const options = optionsFrom(save, { calm: true });
+  assert.deepEqual([options.thermometer, options.calm, options.steady, options.heavy], [true, true, false, false]);
+  assert.deepEqual(settle(save, 55), { v: 1, gold: 75, day: 2, owned: ["thermometer"] });
+});
+
+test("the save survives broken, missing and forbidden storage", () => {
+  const box = new Map();
+  const storage = { getItem: (key) => (box.has(key) ? box.get(key) : null), setItem: (key, value) => box.set(key, value), removeItem: (key) => box.delete(key) };
+  assert.deepEqual(loadSave(storage), freshSave());
+  assert.equal(storeSave(storage, { v: 1, gold: 120, day: 4, owned: ["clip", "gauge"] }), true);
+  assert.deepEqual(loadSave(storage), { v: 1, gold: 120, day: 4, owned: ["clip", "gauge"] });
+  box.set(SAVE_KEY, "{not json");
+  assert.deepEqual(loadSave(storage), freshSave());
+  box.set(SAVE_KEY, JSON.stringify({ gold: -5, day: "x", owned: ["clip", "cheat", 7], extra: true }));
+  assert.deepEqual(loadSave(storage), { v: 1, gold: 0, day: 1, owned: ["clip"] });
+  box.set(SAVE_KEY, JSON.stringify({ gold: 1e12, day: 2.9, owned: "clip" }));
+  assert.deepEqual(loadSave(storage), { v: 1, gold: 999999, day: 2, owned: [] });
+  assert.equal(wipeSave(storage), true);
+  assert.deepEqual(loadSave(storage), freshSave());
+  const broken = { getItem() { throw new Error("no"); }, setItem() { throw new Error("full"); }, removeItem() { throw new Error("no"); } };
+  assert.deepEqual(loadSave(broken), freshSave());
+  assert.equal(storeSave(broken, freshSave()), false);
+  assert.equal(wipeSave(broken), false);
+  assert.deepEqual(loadSave(null), freshSave());
+  assert.equal(storeSave(null, freshSave()), false);
+});
+
+test("a heavy hammer and a drilled crew each widen one window and nothing else", () => {
+  assert.ok(Math.abs(strikeWindow(0.5, HAMMER.heavy) - strikeWindow(0.5) * HAMMER.heavy) < 1e-9);
+  const edge = strikeWindow(0.8) * 1.15;
+  assert.equal(judgeStrike(edge, 0.8), "weak");
+  assert.equal(judgeStrike(edge, 0.8, HAMMER.heavy), "good");
+  assert.equal(judgeBoost(STORM.window * 1.3), "miss");
+  assert.equal(judgeBoost(STORM.window * 1.3, STORM.drilled), "good");
+});
+
+test("every captain has a figure of their own, and every forecast has its weather", () => {
+  const count = (geometry) => (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
+  const shapes = new Set();
+  for (const who of CAPTAINS) {
+    const look = CAPTAIN_LOOK[who.id];
+    assert.ok(look, who.id);
+    const figure = weld(captain(who.id, look));
+    // Drawn twice (body and outline hull) and again into the shadow map.
+    assert.ok(count(figure) * 3 < 9000, `${who.id}: ${count(figure)} triangles`);
+    figure.computeBoundingBox();
+    assert.ok(Math.abs(figure.boundingBox.min.y) < 0.01, "feet on the floor");
+    // Told apart by outline: no two are the same height and width.
+    shapes.add(`${figure.boundingBox.max.y.toFixed(2)}x${(figure.boundingBox.max.x - figure.boundingBox.min.x).toFixed(2)}`);
+  }
+  assert.equal(shapes.size, CAPTAINS.length);
+  for (const forecast of FORECASTS) assert.ok(WEATHER[forecast.id], forecast.id);
 });

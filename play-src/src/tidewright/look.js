@@ -293,3 +293,21 @@ export const STORM_LOOK = {
   flake: 0x2a3140,
   shine: 0xffffff,
 };
+
+// The three captains. Each has a build and a hat of their own, so they can be
+// told apart by outline and never by color alone.
+export const CAPTAIN_LOOK = {
+  // Times the size of the crew in the skiff, to stand in the forge.
+  size: 2.9,
+  cautious: { coat: PALETTE.steel, hat: PALETTE.navy, trim: PALETTE.teal, build: [1.14, 0.95] },
+  racer: { coat: PALETTE.coral, hat: PALETTE.iron, trim: PALETTE.seafoam, build: [0.92, 1.07] },
+  showoff: { coat: PALETTE.teal, hat: PALETTE.navy, trim: MOLTEN.mid, build: [1, 1] },
+};
+
+// What the forecast does to the look of the storm: how high the sea runs
+// and how hard the rain drives.
+export const WEATHER = {
+  swell: { heave: 1.32, gust: 1 },
+  squall: { heave: 0.92, gust: 1.45 },
+  shifting: { heave: 1, gust: 1 },
+};

@@ -228,6 +228,8 @@ export const HAMMER = {
   // `window[1]` at full warmth. Perfect is the middle `perfect` of that, and
   // a strike within `weak` times it still counts for something.
   window: [0.1, 0.13],
+  // How much wider a heavy hammer makes it.
+  heavy: 1.35,
   perfect: 0.4,
   weak: 1.9,
   // How close to a flaw a strike must land, in world units.
@@ -254,14 +256,15 @@ export function flawCount(passport) {
   return HAMMER.flaws + Math.round((1 - purity) * HAMMER.perImpurity) + Math.round((1 - fill) * HAMMER.perVoid);
 }
 
-export function strikeWindow(warmth) {
-  return HAMMER.window[0] + HAMMER.window[1] * clamp01(warmth);
+// `widen` is 1 for a plain hammer and HAMMER.heavy for the heavy one.
+export function strikeWindow(warmth, widen = 1) {
+  return (HAMMER.window[0] + HAMMER.window[1] * clamp01(warmth)) * widen;
 }
 
 // `error` is seconds from the moment the ring closes; early is negative.
-export function judgeStrike(error, warmth) {
+export function judgeStrike(error, warmth, widen = 1) {
   const off = Math.abs(error);
-  const good = strikeWindow(warmth);
+  const good = strikeWindow(warmth, widen);
   if (off > good * HAMMER.weak) return 'miss';
   if (warmth < HAMMER.cold) return 'weak';
   if (off <= good * HAMMER.perfect) return 'perfect';
@@ -400,6 +403,8 @@ export const STORM = {
   approach: 1.5,
   // Half-width in seconds of a tap that counts, and of a perfect one.
   window: 0.2,
+  // How much wider a drilled crew makes it.
+  drilled: 1.6,
   perfect: 0.075,
   // What a well timed tap adds to the stat for this run.
   boost: { perfect: 0.2, good: 0.1, miss: 0 },

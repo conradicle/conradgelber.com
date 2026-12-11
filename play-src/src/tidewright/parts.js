@@ -1008,3 +1008,53 @@ export function stormLine(kind) {
 // A speck: a bubble, a grain of sand, a drop of spray. And a streak of rain.
 export const speck = () => new THREE.OctahedronGeometry(1, 0);
 export const rainStreak = () => new THREE.PlaneGeometry(0.014, 0.34);
+
+// A captain, built at the size of the crew. The three differ in hat and
+// trimmings: a long-brimmed sou'wester and scarf, a cap with goggles, a tall
+// hat with a plume.
+export function captain(id, { coat, hat, trim }) {
+  const skin = PALETTE.sand;
+  const parts = [
+    at(paint(new THREE.CapsuleGeometry(0.1, 0.13, 5, 14), coat), 0, 0.165, 0),
+    at(cyl(0.104, 0.104, 0.034, 14, PALETTE.navy), 0, 0.15, 0),
+    at(paint(new THREE.SphereGeometry(0.082, 14, 10), skin), 0, 0.4, 0),
+    at(ball(0.011, PALETTE.navy), -0.03, 0.412, 0.076),
+    at(ball(0.011, PALETTE.navy), 0.03, 0.412, 0.076),
+    crewArm(coat).rotateZ(0.22).translate(0.112, 0.3, 0),
+    crewArm(coat).rotateZ(-0.22).translate(-0.112, 0.3, 0),
+  ];
+  if (id === 'cautious') {
+    parts.push(
+      at(paint(new THREE.ConeGeometry(0.1, 0.085, 12), hat), 0, 0.495, 0),
+      at(cyl(0.15, 0.168, 0.02, 14, hat), 0, 0.452, -0.022),
+      at(cyl(0.08, 0.094, 0.05, 12, trim), 0, 0.322, 0),
+      at(box(0.05, 0.12, 0.022, trim).rotateZ(0.14), 0.05, 0.255, 0.1),
+    );
+  } else if (id === 'racer') {
+    const lens = (x) => [
+      at(cyl(0.027, 0.027, 0.022, 10, PALETTE.navy).rotateX(Math.PI / 2), x, 0.455, 0.078),
+      at(cyl(0.018, 0.018, 0.028, 10, trim).rotateX(Math.PI / 2), x, 0.455, 0.08),
+    ];
+    parts.push(
+      at(paint(new THREE.SphereGeometry(0.088, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), hat), 0, 0.408, 0),
+      at(box(0.1, 0.012, 0.06, hat), 0, 0.43, 0.095),
+      at(cyl(0.089, 0.089, 0.02, 14, PALETTE.navy), 0, 0.452, 0),
+      ...lens(-0.033), ...lens(0.033),
+      at(cyl(0.078, 0.088, 0.038, 12, trim), 0, 0.325, 0),
+      // A racing number's plate on the chest.
+      at(cyl(0.036, 0.036, 0.014, 12, trim).rotateX(Math.PI / 2), 0, 0.225, 0.096),
+    );
+  } else {
+    parts.push(
+      at(cyl(0.07, 0.063, 0.125, 14, hat), 0, 0.54, 0),
+      at(cyl(0.12, 0.12, 0.013, 14, hat), 0, 0.476, 0),
+      at(cyl(0.068, 0.068, 0.026, 14, trim), 0, 0.497, 0),
+      at(paint(new THREE.ConeGeometry(0.026, 0.16, 6), PALETTE.coral).rotateZ(-0.5), 0.09, 0.6, 0),
+      at(box(0.08, 0.022, 0.08, trim), 0.118, 0.312, 0),
+      at(box(0.08, 0.022, 0.08, trim), -0.118, 0.312, 0),
+      at(ball(0.013, trim), 0, 0.205, 0.1),
+      at(ball(0.013, trim), 0, 0.255, 0.097),
+    );
+  }
+  return parts;
+}

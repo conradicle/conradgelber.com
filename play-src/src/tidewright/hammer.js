@@ -120,7 +120,7 @@ export function buildHammer(ctx) {
     const warmth = warmthOf(order);
     let kind = null;
     if (flaw) {
-      kind = judgeStrike(clock - flaw.at, warmth);
+      kind = judgeStrike(clock - flaw.at, warmth, options.heavy ? HAMMER.heavy : 1);
       resolve(flaw, kind);
     }
     strikeFrom.copy(tool.position);
@@ -273,7 +273,7 @@ export function buildHammer(ctx) {
           if (cold) hud.say('Too cold to shape. Reheat it.');
         }
         // A ring that closes and is left alone is a flaw left in.
-        const late = strikeWindow(warmth) * HAMMER.weak;
+        const late = strikeWindow(warmth, options.heavy ? HAMMER.heavy : 1) * HAMMER.weak;
         for (const flaw of flaws) if (!flaw.kind && clock > flaw.at + late) resolve(flaw, 'miss');
         if (ending < 0 && swing < 0 && flaws.every((flaw) => flaw.kind)) ending = 0.55;
       } else if (phase === 'reheat') {

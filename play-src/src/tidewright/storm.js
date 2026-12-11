@@ -3,7 +3,7 @@
 // from the passport to the test, and one well timed tap can lift it.
 
 import * as THREE from 'three';
-import { MATERIALS, LIGHTS, PALETTE, STORM_LOOK as LOOK, addOutline, makeSeeThrough } from './look.js';
+import { MATERIALS, LIGHTS, PALETTE, STORM_LOOK as LOOK, CAPTAIN_LOOK, WEATHER, addOutline, makeSeeThrough } from './look.js';
 import {
   anchor, bendAnchor, rigPart, slotMark, skiff, crew, crewArm, seabed, bedHeight, channelMarker, stormBackdrop, stormClouds,
   farHouse, farMangrove, stormLine, speck, rainStreak, weld, place, SKIFF,
@@ -56,7 +56,8 @@ export function buildStorm(ctx) {
   const { stage, room, glow, hud, options } = ctx;
   const { scene, canvas, camera } = stage;
   const { lights } = room;
-  const widen = options.calm ? 1.6 : 1;
+  let widen = 1;
+  let weather = WEATHER.shifting;
 
   const set = new THREE.Group();
   set.position.x = X;
@@ -122,13 +123,13 @@ export function buildStorm(ctx) {
   const heights = new Float32Array((NX + 1) * (NZ + 1));
   const tint = new THREE.Color();
 
-  // The skiff, with the helm welded in. The hand at the bow leans to work.
+  // The skiff. The captain who gave the order is at the helm, and the hand
+  // at the bow leans to work.
   const boat = new THREE.Group();
   const built = skiff();
-  const hull = new THREE.Mesh(weld([
-    ...built.lit,
-    ...place(crew({ coat: PALETTE.teal, hat: PALETTE.sand }), { x: SKIFF.helm[0], y: SKIFF.helm[1], z: SKIFF.helm[2] }),
-  ]), MATERIALS.paint);
+  const hull = new THREE.Mesh(weld(built.lit), MATERIALS.paint);
+  const helm = new THREE.Mesh(undefined, MATERIALS.paint);
+  helm.position.set(...SKIFF.helm);
   hull.castShadow = true;
   hull.receiveShadow = true;
   addOutline(hull);
@@ -137,7 +138,7 @@ export function buildStorm(ctx) {
   const hand = new THREE.Mesh(weld(crew({ coat: PALETTE.seafoam, hat: PALETTE.coral })), MATERIALS.paint);
   hand.position.set(...SKIFF.hand);
   hand.castShadow = true;
-  boat.add(hull, flame, hand);
+  boat.add(hull, flame, hand, helm);
   set.add(boat);
   const lampGlow = glow.source({ size: 0.9 });
   lampGlow.color.setHex(LOOK.lantern.color);
@@ -350,13 +351,13 @@ export function buildStorm(ctx) {
     for (let i = 0; i < RAIN; i += 1) {
       const drop = drops[i];
       if (!still) {
-        drop.y -= 8.5 * dt;
-        drop.x -= 2.6 * dt;
+        drop.y -= 8.5 * weather.gust * dt;
+        drop.x -= 2.6 * weather.gust * weather.gust * dt;
         if (drop.y < W - 0.1) { drop.y += 4.5; drop.x += 1.4; }
         if (drop.x < -HALF) drop.x += HALF * 2;
       }
       dummy.position.set(drop.x, drop.y, drop.z);
-      dummy.rotation.set(0, 0, -0.3);
+      dummy.rotation.set(0, 0, -0.3 * weather.gust);
       dummy.scale.setScalar(i < shown ? 1 : 0);
       dummy.updateMatrix();
       rain.setMatrixAt(i, dummy.matrix);
@@ -434,11 +435,14 @@ export function buildStorm(ctx) {
     hud.chip('', '');
     hud.say(`${tier.label} rescue.`);
     stage.setShot(HOME_SHOT);
+    // The day is paid for and saved here, before the card is even up.
+    const paid = ctx.settle(order, result.quality);
     ctx.finish({
       title: `${tier.label} rescue`,
       line: `The sailor is safe aboard. ${trouble}`,
-      detail: hud.stormResult(outcomes),
+      detail: hud.payResult(outcomes, paid),
       stamps: false,
+      note: `${paid.gold} gold in the purse.`,
     });
   }
 
@@ -562,7 +566,7 @@ export function buildStorm(ctx) {
       if (bt >= STORM.outro && phase === 'run') finish();
     }
 
-    swell += (wantSwell - swell) * Math.min(1, dt * 2.2);
+    swell += (wantSwell * weather.heave - swell) * Math.min(1, dt * 2.2);
     lean += (wantLean - lean) * Math.min(1, dt * 7);
 
     // The skiff rides the water under it.
@@ -709,6 +713,10 @@ export function buildStorm(ctx) {
       mote.life.fill(0);
       sailor.userData.cross = 0;
       dress(order);
+      widen = options.calm ? STORM.drilled : 1;
+      weather = WEATHER[ctx.job.forecast.id] || WEATHER.shifting;
+      const look = CAPTAIN_LOOK[ctx.job.captain.id];
+      helm.geometry = kept(`helm:${ctx.job.captain.id}`, () => weld(crew({ coat: look.coat, hat: look.hat })));
       set.visible = true;
       lights.sky.intensity = LOOK.lights.sky;
       lights.key.intensity = LOOK.lights.key;
@@ -784,7 +792,7 @@ export function buildStorm(ctx) {
 
       // Lightning, once on the way out and once with the surge. Never under
       // reduced motion.
-      const strike = index === 0 && bt > 3.7 ? 0 : index === 3 && resolved ? 1 : -1;
+      const strike = index === 0 && bt > 3.7 ? 0 : index === 1 && bt > 4.2 && weather.gust > 1 ? 1 : index === 3 && resolved ? 2 : -1;
       if (strike > flashed && !still) { flashed = strike; flashFor = 0.3; }
       flashFor = Math.max(0, flashFor - dt);
       flash.visible = flashFor > 0;

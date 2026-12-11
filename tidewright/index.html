@@ -17,8 +17,8 @@
 <link rel="stylesheet" href="/style.css?v=16">
 <script src="/js/site.js?v=2" data-app></script>
 <link rel="stylesheet" href="/play/play.css?v=4">
-<link rel="stylesheet" href="/tidewright/tidewright.css?v=5">
-<script src="/tidewright/tidewright.js?v=5" defer></script>
+<link rel="stylesheet" href="/tidewright/tidewright.css?v=6">
+<script src="/tidewright/tidewright.js?v=6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -32,11 +32,11 @@
   <main id="main" class="game tw">
     <div class="tw-head">
       <h1 class="game-title" id="title">Tidewright</h1>
-      <p class="tw-step" id="tw-step">Step 5 of 7 &middot; forge and Storm Run</p>
+      <p class="tw-step" id="tw-step">Step 6 of 7 &middot; orders, gold and upgrades</p>
     </div>
 
     <div class="tw-stage">
-      <canvas id="tw-canvas" role="img" aria-label="A forge drawn in flat cartoon shading: a stone furnace and bellows, a crucible that tips over a sand mold, an anvil, a grindstone, and a workbench where the anchor is rigged. Then a rescue skiff on a stormy bay, seen in cutaway down to the sandy bottom."></canvas>
+      <canvas id="tw-canvas" role="img" aria-label="A forge drawn in flat cartoon shading: a stone furnace and bellows, a crucible that tips over a sand mold, an anvil, a grindstone, and a workbench where the anchor is rigged and a captain waits with each day's order. Then a rescue skiff on a stormy bay, seen in cutaway down to the sandy bottom."></canvas>
       <p class="tw-fallback" id="tw-fallback" hidden>This page needs WebGL, which this browser has turned off or does not support.</p>
 
       <div class="tw-hud" id="tw-hud" hidden>
@@ -118,6 +118,31 @@
           <ol class="tw-storm-beats" id="tw-storm-beats" aria-label="Storm Run, beat by beat"></ol>
         </div>
 
+        <section class="tw-card tw-desk" id="tw-desk" hidden aria-labelledby="tw-desk-name">
+          <div id="tw-desk-order">
+            <p class="tw-desk-top"><span class="tw-desk-day" id="tw-desk-day"></span><span class="tw-purse"><svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#tw-i-coin"></use></svg><span class="tw-gold">0</span><span class="visually-hidden"> gold</span></span></p>
+            <h2 class="tw-card-title" id="tw-desk-name"></h2>
+            <p class="tw-quote" id="tw-desk-quote"></p>
+            <div class="tw-forecast">
+              <svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use id="tw-forecast-icon" href="#tw-i-swell"></use></svg>
+              <p><span class="tw-forecast-label">Forecast</span><strong id="tw-forecast-name"></strong><span id="tw-forecast-hint"></span></p>
+            </div>
+            <div class="tw-card-actions">
+              <button type="button" class="tw-btn" id="tw-take">Take the order</button>
+              <button type="button" class="tw-btn tw-btn-quiet" id="tw-shop-open">Upgrades</button>
+            </div>
+            <p class="tw-next" id="tw-desk-note" hidden>This browser will not keep a save, so progress lasts until the page closes.</p>
+          </div>
+          <div id="tw-desk-shop" hidden>
+            <p class="tw-desk-top"><span class="tw-desk-day">Upgrades</span><span class="tw-purse"><svg class="tw-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#tw-i-coin"></use></svg><span class="tw-gold">0</span><span class="visually-hidden"> gold</span></span></p>
+            <ul class="tw-shop" id="tw-shop"></ul>
+            <div class="tw-card-actions">
+              <button type="button" class="tw-btn" id="tw-shop-close">Back to the order</button>
+              <button type="button" class="tw-reset" id="tw-reset">Start over</button>
+            </div>
+          </div>
+        </section>
+
         <section class="tw-card" id="tw-card" hidden aria-labelledby="tw-card-title">
           <h2 class="tw-card-title" id="tw-card-title"></h2>
           <p class="tw-card-line" id="tw-card-line"></p>
@@ -133,6 +158,7 @@
 
     <p class="tw-stats" id="tw-stats" role="status"></p>
     <div class="hint tw-how" id="tw-how">
+      <p><strong>Orders.</strong> Each day a captain brings an order and a forecast is posted. Both hint at which ore will pay best. Gold buys upgrades, and each upgrade does one thing. Progress is saved on this device.</p>
       <p><strong>Smelt.</strong> Pick an ore, hold anywhere on the forge to pump the bellows, and let go while the heat mark sits inside the bracket.</p>
       <p><strong>Pour.</strong> Drag right or down to tip the crucible, and keep the stream in the cup while the mold rolls with the tide. Let go to stop.</p>
       <p><strong>Hammer.</strong> Tap each flaw as its ring closes on it. The metal cools as you work; a reheat costs time.</p>
@@ -174,6 +200,10 @@
       <symbol id="tw-i-pot" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M5 6h14l-2 13H7z"/></symbol>
       <symbol id="tw-i-mold" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M3 8h6v5h6V8h6v10H3z"/></symbol>
       <symbol id="tw-i-storm" viewBox="0 0 24 24"><path fill="currentColor" d="M7 15.500a4.500 4.500 0 01-.600-8.960A5.500 5.500 0 0117 7.200a4.200 4.200 0 011 8.300H7z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12.500 17l-2 3h3l-2 3M6.500 18l-1 2.500M18 18l-1 2.500"/></symbol>
+      <symbol id="tw-i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor"/><circle cx="12" cy="12" r="5.600" fill="none" stroke="#12233F" stroke-width="1.600"/><path d="M12 9.300v5.400" stroke="#12233F" stroke-width="1.800" stroke-linecap="round"/></symbol>
+      <symbol id="tw-i-swell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" d="M2 10c3.500-6 7-6 9.500 0s6.500 6 10.500 0M2 18c3.500-6 7-6 9.500 0s6.500 6 10.500 0"/></symbol>
+      <symbol id="tw-i-gust" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M2 8h11a3 3 0 10-3-3M2 12.500h17a3 3 0 11-3 3M2 17h8a2.500 2.500 0 11-2.500 2.500"/></symbol>
+      <symbol id="tw-i-vane" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M12 9v13M8 22h8M3 6h15M14.500 2.500L18.500 6l-4 3.500M6.500 3.500L3 6l3.500 2.500"/></symbol>
       <symbol id="tw-i-wheel" viewBox="0 0 24 24"><circle cx="11" cy="13" r="7.500" fill="none" stroke="currentColor" stroke-width="2.200"/><circle cx="11" cy="13" r="1.800" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M17 5l4-1.500M18.500 8.500l3.500.500"/></symbol>
       <symbol id="tw-i-anchor" viewBox="0 0 24 24"><circle cx="12" cy="4.800" r="2.200" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M12 7v13.500M8 10.500h8M4.500 14c0 4 3.300 6.500 7.500 6.500s7.500-2.500 7.500-6.500"/></symbol>
       <symbol id="tw-i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" d="M12 19.500V5M5.500 11.500L12 5l6.500 6.500"/></symbol>
