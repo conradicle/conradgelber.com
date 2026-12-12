@@ -1,6 +1,6 @@
 {
- "date": "2026-12-11",
- "seconds": 429,
+ "date": "2026-12-12",
+ "seconds": 496,
  "counts": {
   "countries": 200,
   "hos": 200,
@@ -18,16 +18,7 @@
   "howChosen": 112
  },
  "kept": [],
- "changes": [
-  {
-   "date": "2026-12-11",
-   "code": "IL",
-   "country": "Israel",
-   "role": "Head of government",
-   "from": "Benjamin Netanyahu",
-   "to": "Gadi Eisenkot"
-  }
- ],
+ "changes": [],
  "rosters": [
   "AT National Council (183/183)",
   "CH National Council (192/200)",
