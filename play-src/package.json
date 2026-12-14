@@ -19,6 +19,8 @@
     "build:12axes": "esbuild src/12axes/main.js --bundle --minify --format=iife --target=es2019 --outfile=../12axes/12axes.js",
     "12axes:data": "node scripts/12axes/import-source.mjs",
     "build:desk": "esbuild src/operations-desk/scene.js --bundle --minify --format=esm --target=es2020 --outfile=../hub/tools/operations-desk/scene.js",
+    "build:chancellery": "esbuild src/chancellery/main.js --bundle --minify --format=iife --target=es2019 --outfile=../chancellery/chancellery.js && esbuild src/chancellery/teacher.js --bundle --minify --format=iife --target=es2019 --outfile=../chancellery/teacher/teacher.js",
+    "chancellery:data": "node scripts/chancellery/build-wars.mjs && node scripts/chancellery/build-maps.mjs",
     "build:rack": "esbuild src/rackwright/scene.js --bundle --minify --format=esm --target=es2020 --outfile=../hub/tools/rackwright/scene.js"
   },
   "dependencies": {

@@ -17,22 +17,29 @@
       "baden": "gray",
       "hesse": "gray"
     },
+    "labels": { "ngc": "Prussia", "austria-hungary": "Austria" },
+    "key": [
+      ["player", "Prussia and the North German Confederation (you)"],
+      ["navy", "France"],
+      ["ochre", "Austria"],
+      ["gray", "South German states"]
+    ],
     "pins": {
       "berlin": [52.52, 13.4, "Berlin"],
-      "vienna": [48.21, 16.37, "Vienna"],
-      "nikolsburg": [48.81, 16.64, "Nikolsburg"],
-      "koniggratz": [50.21, 15.83, "Königgrätz"],
+      "vienna": [48.21, 16.37, "Vienna", "s"],
+      "nikolsburg": [48.81, 16.64, "Nikolsburg", "n"],
+      "koniggratz": [50.21, 15.83, "Königgrätz", "n"],
       "munich": [48.14, 11.58, "Munich"],
-      "stuttgart": [48.78, 9.18, "Stuttgart"],
+      "stuttgart": [48.78, 9.18, "Stuttgart", "w"],
       "essen": [51.46, 7.01, "Essen"],
-      "ems": [50.33, 7.72, "Bad Ems"],
+      "ems": [50.33, 7.72, "Bad Ems", "s"],
       "paris": [48.86, 2.35, "Paris"],
       "london": [51.51, -0.13, "London"],
       "brussels": [50.85, 4.35, "Brussels"],
-      "sedan": [49.7, 4.94, "Sedan"],
+      "sedan": [49.7, 4.94, "Sedan", "n"],
       "metz": [49.12, 6.18, "Metz"],
-      "strasbourg": [48.58, 7.75, "Strasbourg"],
-      "versailles": [48.8, 2.13, "Versailles"]
+      "strasbourg": [48.58, 7.75, "Strasbourg", "s"],
+      "versailles": [48.8, 2.13, "Versailles", "w"]
     }
   },
   "meters": { "army": 55, "treasury": 55, "homeFront": 55, "diplomacy": 50 },
@@ -63,8 +70,18 @@
       "place": "Nikolsburg, Moravia",
       "title": "The Road to Vienna",
       "dispatch": "Three weeks ago the army broke the Austrians at Königgrätz. The road to Vienna lies open. The King and his generals want a victory march through the Austrian capital and a slice of Bohemia. Cholera is spreading in the camps. In Paris, Napoleon III has offered to mediate and is asking what France will receive for standing aside. You must advise the King on terms for Austria.",
-      "map": { "focus": ["ngc", "austria-hungary"], "pins": ["koniggratz", "nikolsburg", "vienna", "paris"] },
+      "map": {
+        "focus": ["ngc", "austria-hungary"],
+        "pins": ["koniggratz", "nikolsburg", "vienna", "paris"]
+      },
       "choices": [
+        {
+          "label": "March on Vienna",
+          "text": "Let the army take the capital and dictate terms from the Emperor's own palace.",
+          "effects": { "army": -8, "diplomacy": -12, "homeFront": 6 },
+          "flags": { "austria_bitter": true },
+          "result": "The regiments parade through Vienna while cholera thins their ranks. France moves troops toward the Rhine, and the Austrians swear to repay the insult."
+        },
         {
           "label": "Offer Austria a lenient peace",
           "text": "Take no Austrian land and hold no parade in Vienna. Ask only that Austria leave German affairs to Prussia.",
@@ -72,13 +89,6 @@
           "flags": { "austria_reconciled": true },
           "result": "The King is bitter and the generals call you faint-hearted, but he signs. Austria keeps its lands and its pride, and has no defeat to avenge.",
           "historical": true
-        },
-        {
-          "label": "March on Vienna",
-          "text": "Let the army take the capital and dictate terms from the Emperor's own palace.",
-          "effects": { "army": -8, "diplomacy": -12, "homeFront": 6 },
-          "flags": { "austria_bitter": true },
-          "result": "The regiments parade through Vienna while cholera thins their ranks. France moves troops toward the Rhine, and the Austrians swear to repay the insult."
         },
         {
           "label": "Annex Austrian territory",
@@ -95,7 +105,10 @@
       "place": "Berlin",
       "title": "South of the Main",
       "dispatch": "The old German Confederation is dissolved. North of the River Main, Prussia is building a North German Confederation. South of it, Bavaria, Württemberg and Baden fought as Austria's allies and now wait for their peace terms. Napoleon III insists the south must stay independent, and his ambassador hints that France wants land on the Rhine as compensation. The southern ministers fear Paris more than Berlin.",
-      "map": { "focus": ["ngc", "bavaria", "wurttemberg", "baden", "hesse", "france"], "pins": ["berlin", "munich", "stuttgart", "paris"] },
+      "map": {
+        "focus": ["ngc", "bavaria", "wurttemberg", "baden", "hesse", "france"],
+        "pins": ["berlin", "munich", "stuttgart", "paris"]
+      },
       "choices": [
         {
           "label": "Sign secret defensive alliances",
@@ -126,15 +139,11 @@
       "place": "Berlin",
       "title": "Steel and Timetables",
       "dispatch": "The war of 1866 taught two lessons. Railways carried our corps to the frontier faster than the Austrians could march, and the Austrian artillery outshot ours. General von Moltke asks for money to plan mobilization by rail, line by line and hour by hour. Alfred Krupp of Essen offers steel cannon that load at the breech. The French are rearming with a fine new rifle, the Chassepot. The budget will stretch to one priority.",
-      "map": { "focus": ["ngc", "france"], "pins": ["berlin", "essen", "paris"] },
+      "map": {
+        "focus": ["ngc", "france"],
+        "pins": ["berlin", "essen", "paris"]
+      },
       "choices": [
-        {
-          "label": "Fund Krupp guns and railway plans",
-          "text": "Buy steel breech-loading artillery and pay for the General Staff's railway mobilization plans.",
-          "effects": { "army": 15, "treasury": -12 },
-          "result": "Krupp's steel guns reach the batteries, and the General Staff drafts a railway timetable for every corps. The treasury feels it.",
-          "historical": true
-        },
         {
           "label": "Cut taxes and keep the old guns",
           "text": "Ease the burden on taxpayers. The army that beat Austria is good enough.",
@@ -146,6 +155,13 @@
           "text": "Spend the money on ironclad warships to challenge France at sea.",
           "effects": { "treasury": -10, "army": 1, "diplomacy": -4 },
           "result": "Keels are laid on the Baltic and the North Sea. The fleet will not be ready for years, and the French navy remains many times larger."
+        },
+        {
+          "label": "Fund Krupp guns and railway plans",
+          "text": "Buy steel breech-loading artillery and pay for the General Staff's railway mobilization plans.",
+          "effects": { "army": 15, "treasury": -12 },
+          "result": "Krupp's steel guns reach the batteries, and the General Staff drafts a railway timetable for every corps. The treasury feels it.",
+          "historical": true
         }
       ],
       "history": "After 1866 Prussia re-equipped its field artillery with Krupp steel breech-loaders, which outranged the French bronze muzzle-loaders in 1870. Moltke's General Staff planned mobilization by rail in detail, and in 1870 the German states put far more men on the frontier in the first weeks than France did."
@@ -155,8 +171,18 @@
       "place": "Berlin",
       "title": "The Ems Telegram",
       "dispatch": "Spain offered its empty throne to Prince Leopold of Hohenzollern, a relative of the King. France raged at the thought of Hohenzollerns on two of its borders, and yesterday the prince withdrew. Paris wants more. This morning at Bad Ems the French ambassador, Count Benedetti, stopped the King on the promenade and asked him to promise that the candidacy would never be renewed. The King politely declined. His account has just reached you by telegraph, with leave to inform the press. Generals von Roon and von Moltke are dining at your table.",
-      "map": { "focus": ["ngc", "france"], "pins": ["ems", "berlin", "paris"] },
+      "map": {
+        "focus": ["ngc", "france"],
+        "pins": ["ems", "berlin", "paris"]
+      },
       "choices": [
+        {
+          "label": "Publish the telegram as written",
+          "text": "Give the press the King's full account, courtesies and all.",
+          "effects": { "homeFront": -4, "diplomacy": 2 },
+          "flags": { "prussia_struck_first": true },
+          "result": "The full text shows a polite King and a pushy ambassador. Tempers cool. But the quarrel over who leads Europe remains, and when war comes weeks later it is Prussia that must find the pretext. Abroad, you look like the aggressor."
+        },
         {
           "label": "Edit the telegram and publish it",
           "text": "Cut the King's courteous phrases so the text reads as a curt dismissal of the ambassador, then release it to the newspapers and the embassies tonight.",
@@ -164,13 +190,6 @@
           "flags": { "france_declared_first": true },
           "result": "Berlin reads that the King has snubbed France. Paris reads that France has been insulted, and crowds shout for war. On 19 July France declares war. To all Europe, and to south Germany, France is the aggressor.",
           "historical": true
-        },
-        {
-          "label": "Publish the telegram as written",
-          "text": "Give the press the King's full account, courtesies and all.",
-          "effects": { "homeFront": -4, "diplomacy": 2 },
-          "flags": { "prussia_struck_first": true },
-          "result": "The full text shows a polite King and a pushy ambassador. Tempers cool. But the quarrel over who leads Europe remains, and when war comes weeks later it is Prussia that must find the pretext. Abroad, you look like the aggressor."
         },
         {
           "label": "Give France its guarantee",
@@ -189,20 +208,20 @@
       "dispatch": "It is war. Everything now turns on who else joins. Vienna has not forgotten 1866 and is weighing its choices. London fears above all for Belgium, whose neutrality the powers guaranteed in 1839. In your files lies a draft treaty in Count Benedetti's own handwriting, from 1866, in which France sought Prussian help in taking Belgium. The southern kings must decide whether their treaties bind them.",
       "notes": [
         {
-          "if": { "all": [{ "flag": "south_treaties" }, { "flag": "france_declared_first", "is": false }] },
+          "if": {
+            "all": [
+              { "flag": "south_treaties" },
+              { "flag": "france_declared_first", "is": false }
+            ]
+          },
           "text": "Because Prussia opened hostilities, the southern courts argue that a defensive treaty does not apply."
         }
       ],
-      "map": { "focus": ["ngc", "france", "austria-hungary", "united-kingdom", "belgium", "bavaria", "wurttemberg", "baden"], "pins": ["berlin", "vienna", "london", "brussels", "metz"] },
+      "map": {
+        "focus": ["ngc", "france", "austria-hungary", "united-kingdom", "belgium", "bavaria", "wurttemberg", "baden"],
+        "pins": ["berlin", "vienna", "london", "brussels", "metz"]
+      },
       "choices": [
-        {
-          "label": "Send Benedetti's draft to The Times",
-          "text": "Let London read, in the ambassador's own hand, that France wanted Belgium.",
-          "effects": { "diplomacy": 10 },
-          "flags": { "britain_reassured": true },
-          "result": "The Times of London prints the draft. British opinion turns sharply against Napoleon III, and London obtains fresh pledges from both sides to respect Belgium. Britain will stay out.",
-          "historical": true
-        },
         {
           "label": "Offer Vienna a prize for its friendship",
           "text": "Promise Austria support in the Balkans if it stays out of the war.",
@@ -214,20 +233,41 @@
           "text": "Say nothing abroad. The troop trains are the only argument that matters.",
           "effects": { "army": 3, "diplomacy": -5 },
           "result": "The Foreign Office goes quiet while the troop trains roll. Abroad, the silence is read as arrogance."
+        },
+        {
+          "label": "Send Benedetti's draft to The Times",
+          "text": "Let London read, in the ambassador's own hand, that France wanted Belgium.",
+          "effects": { "diplomacy": 10 },
+          "flags": { "britain_reassured": true },
+          "result": "The Times of London prints the draft. British opinion turns sharply against Napoleon III, and London obtains fresh pledges from both sides to respect Belgium. Britain will stay out.",
+          "historical": true
         }
       ],
       "events": [
         {
           "name": "The southern armies",
-          "if": { "all": [{ "flag": "south_treaties" }, { "flag": "france_declared_first" }] },
+          "if": {
+            "all": [
+              { "flag": "south_treaties" },
+              { "flag": "france_declared_first" }
+            ]
+          },
           "effects": { "army": 10, "homeFront": 5 },
           "flags": { "south_fighting": true },
           "text": "Bavaria, Württemberg and Baden honor their treaties and mobilize under Prussian command. For the first time, all Germany marches together."
         },
         {
           "name": "The southern armies",
-          "if": { "all": [{ "flag": "south_treaties" }, { "flag": "france_declared_first", "is": false }] },
-          "check": { "weights": { "diplomacy": 1 }, "target": 60 },
+          "if": {
+            "all": [
+              { "flag": "south_treaties" },
+              { "flag": "france_declared_first", "is": false }
+            ]
+          },
+          "check": {
+            "weights": { "diplomacy": 1 },
+            "target": 60
+          },
           "success": {
             "effects": { "army": 8 },
             "flags": { "south_fighting": true },
@@ -252,10 +292,17 @@
         {
           "name": "Vienna decides",
           "if": { "flag": "austria_bitter" },
-          "check": { "weights": { "diplomacy": 1 }, "bonus": [{ "if": { "flag": "france_declared_first" }, "add": 10 }], "target": 62 },
-          "success": {
-            "text": "Austria arms but does not move. Your diplomacy has left it without a pretext."
+          "check": {
+            "weights": { "diplomacy": 1 },
+            "bonus": [
+              {
+                "if": { "flag": "france_declared_first" },
+                "add": 10
+              }
+            ],
+            "target": 62
           },
+          "success": { "text": "Austria arms but does not move. Your diplomacy has left it without a pretext." },
           "failure": {
             "effects": { "army": -12 },
             "flags": { "austria_hostile": true },
@@ -264,7 +311,10 @@
         },
         {
           "name": "The frontier battles",
-          "check": { "weights": { "army": 1 }, "target": 62 },
+          "check": {
+            "weights": { "army": 1 },
+            "target": 62
+          },
           "success": {
             "effects": { "army": -5, "homeFront": 5 },
             "flags": { "frontier_won": true },
@@ -289,7 +339,10 @@
           "text": "The victory came later and cost more than Moltke promised. The army is tired."
         }
       ],
-      "map": { "focus": ["ngc", "france", "alsace-lorraine"], "pins": ["sedan", "metz", "strasbourg", "paris"] },
+      "map": {
+        "focus": ["ngc", "france", "alsace-lorraine"],
+        "pins": ["sedan", "metz", "strasbourg", "paris"]
+      },
       "choices": [
         {
           "label": "Demand Alsace and Lorraine",
@@ -314,7 +367,16 @@
       "events": [
         {
           "name": "The siege of Paris",
-          "check": { "weights": { "army": 1 }, "bonus": [{ "if": { "flag": "frontier_won" }, "add": 5 }], "target": 62 },
+          "check": {
+            "weights": { "army": 1 },
+            "bonus": [
+              {
+                "if": { "flag": "frontier_won" },
+                "add": 5
+              }
+            ],
+            "target": 62
+          },
           "success": {
             "effects": { "army": -3 },
             "flags": { "siege_holding": true },
@@ -339,8 +401,40 @@
           "text": "The southern states stayed out of the fighting. Their envoys have come to listen, but they owe you nothing."
         }
       ],
-      "map": { "focus": ["ngc", "bavaria", "wurttemberg", "baden", "hesse"], "pins": ["versailles", "paris", "munich", "stuttgart", "berlin"] },
+      "map": {
+        "focus": ["ngc", "bavaria", "wurttemberg", "baden", "hesse"],
+        "pins": ["versailles", "paris", "munich", "stuttgart", "berlin"]
+      },
       "choices": [
+        {
+          "label": "Demand one centralized state",
+          "text": "No special rights. One army and one government, ruled from Berlin.",
+          "effects": { "homeFront": 3, "diplomacy": -8 },
+          "result": "You tell the envoys that Germany will have one army and one government.",
+          "events": [
+            {
+              "name": "The southern crowns",
+              "check": {
+                "weights": { "diplomacy": 1 },
+                "bonus": [
+                  {
+                    "if": { "flag": "south_fighting" },
+                    "add": 8
+                  }
+                ],
+                "target": 96
+              },
+              "success": {
+                "effects": { "homeFront": 8 },
+                "flags": { "germany_unified": true },
+                "text": "Against all expectation the southern kings give way, and a single German state is proclaimed at Versailles."
+              },
+              "failure": {
+                "text": "Bavaria refuses outright and Württemberg follows. An empire is proclaimed without the south: a larger Prussia and nothing more."
+              }
+            }
+          ]
+        },
         {
           "label": "Grant Bavaria special rights",
           "text": "Let Bavaria and Württemberg keep their own armies in peacetime, their postal services and their railways. Quietly pay King Ludwig to invite your King to take the crown.",
@@ -357,7 +451,10 @@
             {
               "name": "The southern crowns",
               "if": { "flag": "south_fighting", "is": false },
-              "check": { "weights": { "diplomacy": 1 }, "target": 78 },
+              "check": {
+                "weights": { "diplomacy": 1 },
+                "target": 78
+              },
               "success": {
                 "effects": { "homeFront": 8 },
                 "flags": { "germany_unified": true },
@@ -369,26 +466,6 @@
             }
           ],
           "historical": true
-        },
-        {
-          "label": "Demand one centralized state",
-          "text": "No special rights. One army and one government, ruled from Berlin.",
-          "effects": { "homeFront": 3, "diplomacy": -8 },
-          "result": "You tell the envoys that Germany will have one army and one government.",
-          "events": [
-            {
-              "name": "The southern crowns",
-              "check": { "weights": { "diplomacy": 1 }, "bonus": [{ "if": { "flag": "south_fighting" }, "add": 8 }], "target": 96 },
-              "success": {
-                "effects": { "homeFront": 8 },
-                "flags": { "germany_unified": true },
-                "text": "Against all expectation the southern kings give way, and a single German state is proclaimed at Versailles."
-              },
-              "failure": {
-                "text": "Bavaria refuses outright and Württemberg follows. An empire is proclaimed without the south: a larger Prussia and nothing more."
-              }
-            }
-          ]
         },
         {
           "label": "Wait until the war is over",
@@ -415,19 +492,14 @@
           "text": "The siege cost more than expected. The army wants to go home, and Thiers knows that too."
         }
       ],
-      "map": { "focus": ["ngc", "france", "alsace-lorraine"], "pins": ["versailles", "paris", "metz", "strasbourg"] },
+      "map": {
+        "focus": ["ngc", "france", "alsace-lorraine"],
+        "pins": ["versailles", "paris", "metz", "strasbourg"]
+      },
       "articles": [
         {
           "title": "Article I. Territory",
           "options": [
-            {
-              "label": "Alsace and part of Lorraine, with Metz",
-              "text": "Annex Alsace, except the fortress of Belfort, and the part of Lorraine around Metz.",
-              "vars": { "demand": 18 },
-              "effects": { "homeFront": 6 },
-              "result": "The new frontier runs along the crest of the Vosges and west of Metz.",
-              "historical": true
-            },
             {
               "label": "Alsace only",
               "text": "Take Strasbourg and Alsace. Leave Metz and French-speaking Lorraine to France.",
@@ -441,6 +513,14 @@
               "vars": { "demand": 2 },
               "effects": { "homeFront": -8, "diplomacy": 6 },
               "result": "France keeps its provinces. The German press is furious."
+            },
+            {
+              "label": "Alsace and part of Lorraine, with Metz",
+              "text": "Annex Alsace, except the fortress of Belfort, and the part of Lorraine around Metz.",
+              "vars": { "demand": 18 },
+              "effects": { "homeFront": 6 },
+              "result": "The new frontier runs along the crest of the Vosges and west of Metz.",
+              "historical": true
             }
           ]
         },
@@ -448,19 +528,19 @@
           "title": "Article II. Indemnity",
           "options": [
             {
-              "label": "Six billion francs",
-              "text": "Demand the largest war indemnity in history.",
-              "vars": { "demand": 20 },
-              "effects": { "treasury": 14 },
-              "result": "Six billion francs: more than any nation has ever paid."
-            },
-            {
               "label": "Five billion francs",
               "text": "A vast sum, to be paid within three years.",
               "vars": { "demand": 14 },
               "effects": { "treasury": 12 },
               "result": "Five billion francs, due within three years.",
               "historical": true
+            },
+            {
+              "label": "Six billion francs",
+              "text": "Demand the largest war indemnity in history.",
+              "vars": { "demand": 20 },
+              "effects": { "treasury": 14 },
+              "result": "Six billion francs: more than any nation has ever paid."
             },
             {
               "label": "Two billion francs",
@@ -475,18 +555,18 @@
           "title": "Article III. Guarantees",
           "options": [
             {
-              "label": "Occupation until the indemnity is paid",
-              "text": "German troops hold northern and eastern France until the last franc arrives, and parade once through Paris.",
-              "vars": { "demand": 8 },
-              "result": "German troops will hold the eastern departments as security, and will march once down the Champs-Élysées.",
-              "historical": true
-            },
-            {
               "label": "Withdraw at once",
               "text": "Bring the army home as soon as the treaty is signed.",
               "vars": { "demand": 0 },
               "effects": { "diplomacy": 5 },
               "result": "The army will go home as soon as the ink is dry."
+            },
+            {
+              "label": "Occupation until the indemnity is paid",
+              "text": "German troops hold northern and eastern France until the last franc arrives, and parade once through Paris.",
+              "vars": { "demand": 8 },
+              "result": "German troops will hold the eastern departments as security, and will march once down the Champs-Élysées.",
+              "historical": true
             },
             {
               "label": "A permanent garrison and a limit on the French army",
@@ -505,9 +585,18 @@
             "weights": { "army": 0.5, "diplomacy": 0.3 },
             "vars": { "demand": -1 },
             "bonus": [
-              { "if": { "flag": "siege_holding" }, "add": 8 },
-              { "if": { "flag": "frontier_won" }, "add": 4 },
-              { "if": { "flag": "austria_hostile" }, "add": -12 }
+              {
+                "if": { "flag": "siege_holding" },
+                "add": 8
+              },
+              {
+                "if": { "flag": "frontier_won" },
+                "add": 4
+              },
+              {
+                "if": { "flag": "austria_hostile" },
+                "add": -12
+              }
             ],
             "target": 20
           },

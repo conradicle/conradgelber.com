@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chancellery &middot; Conrad Gelber</title>
+<meta name="description" content="Chancellery, a history game. Play the chief minister of a great power through one war in eight turns: read the dispatch, choose, and see how your choices compare with what really happened.">
+<link rel="canonical" href="https://conradgelber.com/chancellery/">
+<meta name="theme-color" content="#13233C">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/fonts/spectral-latin-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/spectral-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=16">
+<script src="/js/site.js?v=2" data-app></script>
+<link rel="stylesheet" href="/play/play.css?v=4">
+<link rel="stylesheet" href="/chancellery/chancellery.css?v=1">
+<script src="/chancellery/chancellery.js?v=1" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div class="wrap">
+
+  <header class="playhead">
+    <a href="/">Conrad Gelber</a>
+    <a class="back" href="/games/">&larr; Games</a>
+  </header>
+
+  <main id="main" class="game chy">
+
+    <!-- Join: name, student ID and class code. No accounts. -->
+    <section class="screen" id="screen-join" aria-labelledby="join-title">
+      <div class="sheet sheet-narrow">
+        <p class="eyebrow">A history game in eight dispatches</p>
+        <h1 class="chy-title" id="join-title" tabindex="-1">Chancellery</h1>
+        <p class="lede">You are the chief minister of a great power at war. You never
+          command troops. Each turn a dispatch arrives, you choose one of three
+          courses, and the Army, the Treasury, the Home Front and your Diplomacy
+          answer for it. The history sets the rules, so knowing what really
+          happened is how you do well.</p>
+
+        <form class="join" id="join-form" novalidate>
+          <label class="field">
+            <span class="field-name">Full name</span>
+            <input type="text" id="join-name" name="name" autocomplete="off" maxlength="80" required>
+          </label>
+          <label class="field">
+            <span class="field-name">Student ID</span>
+            <input type="text" id="join-id" name="studentId" autocomplete="off" inputmode="numeric" maxlength="20" required>
+          </label>
+          <label class="field">
+            <span class="field-name">Class code</span>
+            <input type="text" id="join-code" name="classCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" required>
+            <span class="field-hint">Six letters and numbers from your teacher.</span>
+          </label>
+          <p class="form-msg" id="join-msg" role="alert" hidden></p>
+          <button type="submit" class="ink-button" id="join-go">Enter the chancellery</button>
+        </form>
+
+        <p class="aside">No class code? <button type="button" class="link-button" id="visitor-go">Play a practice run</button>.
+          Practice runs are never recorded.</p>
+        <p class="aside"><a href="/chancellery/teacher/">Teacher dashboard</a></p>
+      </div>
+    </section>
+
+    <!-- Pick a war. -->
+    <section class="screen" id="screen-wars" aria-labelledby="wars-title" hidden>
+      <div class="sheet">
+        <p class="eyebrow" id="wars-who"></p>
+        <h1 class="chy-title" id="wars-title" tabindex="-1">Choose your war</h1>
+        <p class="lede" id="wars-lede"></p>
+        <div class="wars" id="wars-list"></div>
+        <p class="form-msg" id="wars-msg" role="alert" hidden></p>
+        <p class="aside"><button type="button" class="link-button" id="leave-go">Leave</button></p>
+      </div>
+    </section>
+
+    <!-- Briefing before turn 1. -->
+    <section class="screen" id="screen-brief" aria-labelledby="brief-title" hidden>
+      <div class="sheet sheet-narrow">
+        <p class="ribbon" id="brief-mode"></p>
+        <p class="eyebrow" id="brief-years"></p>
+        <h1 class="chy-title" id="brief-title" tabindex="-1"></h1>
+        <p class="role" id="brief-role"></p>
+        <p class="dispatch-text" id="brief-text"></p>
+        <ul class="rules">
+          <li>Eight turns. Each has a dispatch and three choices. The last is the peace conference.</li>
+          <li>Four meters run from 0 to 100. Battles and events are decided by your meters plus a small roll of fortune, from -10 to +10.</li>
+          <li>You have four objectives. They are revealed at the end.</li>
+          <li>To pass: finish all eight turns, meet at least three objectives, and answer the closing question in 40 words or more.</li>
+        </ul>
+        <button type="button" class="ink-button" id="brief-go">Open the first dispatch</button>
+      </div>
+    </section>
+
+    <!-- The board: meters, map, dispatch, choices. -->
+    <section class="screen" id="screen-play" aria-labelledby="turn-title" hidden>
+      <div class="sheet board">
+        <div class="board-top">
+          <p class="ribbon" id="play-mode"></p>
+          <p class="board-war" id="play-war"></p>
+          <p class="board-turn" id="play-turn"></p>
+        </div>
+        <div class="meters" id="meters" aria-label="State of the realm"></div>
+        <div class="board-main">
+          <figure class="map" id="map">
+            <div class="map-frame" id="map-frame"></div>
+            <figcaption class="map-key" id="map-key"></figcaption>
+          </figure>
+          <div class="desk">
+            <article class="dispatch" id="dispatch" aria-live="polite">
+              <p class="stamp" id="turn-stamp"></p>
+              <h2 class="dispatch-title" id="turn-title" tabindex="-1"></h2>
+              <div class="dispatch-text" id="turn-text"></div>
+            </article>
+            <div class="choices" id="choices"></div>
+            <div class="outcome" id="outcome" hidden></div>
+            <p class="form-msg" id="play-msg" role="alert" hidden></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- After turn 8: your choices beside the record, then the reflection. -->
+    <section class="screen" id="screen-end" aria-labelledby="end-title" hidden>
+      <div class="sheet">
+        <p class="ribbon" id="end-mode"></p>
+        <p class="eyebrow" id="end-war"></p>
+        <h1 class="chy-title" id="end-title" tabindex="-1">Your choices and the record</h1>
+        <p class="lede">Here is each choice you made beside what really happened.</p>
+        <ol class="record" id="record"></ol>
+        <p class="aside" id="record-back-row" hidden><button type="button" class="ink-button" id="record-back">Back to the result</button></p>
+
+        <form class="reflect" id="reflect-form" novalidate>
+          <h2 class="section-title">The closing question</h2>
+          <p class="prompt" id="reflect-prompt"></p>
+          <label class="field">
+            <span class="field-name">Your answer, in at least <span id="reflect-min">40</span> words</span>
+            <textarea id="reflect-text" rows="7" maxlength="6000" required></textarea>
+          </label>
+          <p class="counter" id="reflect-count" aria-live="polite"></p>
+          <p class="form-msg" id="reflect-msg" role="alert" hidden></p>
+          <button type="submit" class="ink-button" id="reflect-go">Submit and see the result</button>
+          <button type="button" class="link-button" id="reflect-skip" hidden>Skip the question (practice only)</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- PASS or NOT YET. -->
+    <section class="screen" id="screen-verdict" aria-labelledby="verdict-title" hidden>
+      <div class="sheet sheet-narrow">
+        <p class="ribbon" id="verdict-mode"></p>
+        <p class="eyebrow" id="verdict-war"></p>
+        <h1 class="visually-hidden" id="verdict-title" tabindex="-1"></h1>
+        <p class="verdict-stamp" id="verdict-stamp" aria-hidden="true"></p>
+        <p class="lede" id="verdict-lede"></p>
+        <ul class="checks" id="verdict-checks"></ul>
+        <h2 class="section-title">Your four objectives</h2>
+        <ul class="objectives" id="verdict-objectives"></ul>
+        <div class="verdict-actions">
+          <button type="button" class="ink-button" id="verdict-again">Back to the wars</button>
+          <button type="button" class="link-button" id="verdict-record">See the record again</button>
+        </div>
+      </div>
+    </section>
+
+    <noscript><p class="sheet sheet-narrow">Chancellery needs JavaScript to run.</p></noscript>
+  </main>
+
+  <footer>
+    <p class="colophon"><a href="/accessibility/">Accessibility</a> &middot; <a href="/changelog/">Changelog</a>
+      &middot; Maps drawn from CShapes-Europe and historical-basemaps; borders are approximate.</p>
+  </footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chancellery teacher dashboard &middot; Conrad Gelber</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#13233C">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/style.css?v=16">
+<link rel="stylesheet" href="/play/play.css?v=4">
+<link rel="stylesheet" href="/chancellery/chancellery.css?v=1">
+<script src="/chancellery/teacher/teacher.js?v=1" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div class="wrap">
+
+  <header class="playhead">
+    <a href="/">Conrad Gelber</a>
+    <a class="back" href="/chancellery/">&larr; Chancellery</a>
+  </header>
+
+  <main id="main" class="game chy">
+
+    <section class="screen" id="screen-login" aria-labelledby="login-title" hidden>
+      <div class="sheet sheet-narrow">
+        <p class="eyebrow">Chancellery</p>
+        <h1 class="chy-title" id="login-title" tabindex="-1">Teacher dashboard</h1>
+        <p class="lede">Sign in to make class codes and see your students' results.</p>
+        <form id="login-form" novalidate>
+          <label class="field">
+            <span class="field-name">Teacher password</span>
+            <input type="password" id="login-password" autocomplete="current-password" maxlength="200" required>
+          </label>
+          <p class="form-msg" id="login-msg" role="alert" hidden></p>
+          <button type="submit" class="ink-button" id="login-go">Sign in</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-classes" aria-labelledby="classes-title" hidden>
+      <div class="sheet">
+        <p class="eyebrow">Chancellery teacher dashboard</p>
+        <h1 class="chy-title" id="classes-title" tabindex="-1">Your classes</h1>
+        <p class="lede">Make a class, then give its six-character code to your students. They join at
+          conradgelber.com/chancellery with their name, student ID and the code.</p>
+        <form class="toolbar" id="class-form" novalidate>
+          <label class="field">
+            <span class="field-name">New class name</span>
+            <input type="text" id="class-name" maxlength="60" autocomplete="off" placeholder="AP European History, period 3" required>
+          </label>
+          <button type="submit" class="ink-button" id="class-go">Create class code</button>
+        </form>
+        <p class="form-msg" id="classes-msg" role="alert" hidden></p>
+        <div class="table-scroll" id="classes-table"></div>
+        <p class="aside"><button type="button" class="link-button" id="signout-go">Sign out</button></p>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-class" aria-labelledby="class-title" hidden>
+      <div class="sheet">
+        <p class="crumbs"><button type="button" class="link-button" id="class-back">&larr; All classes</button></p>
+        <p class="eyebrow">Class code <span class="code" id="class-code"></span></p>
+        <h1 class="chy-title" id="class-title" tabindex="-1"></h1>
+        <div class="toolbar">
+          <a class="ink-button" id="class-csv" href="#" download>Export CSV</a>
+          <button type="button" class="ghost-button" id="class-refresh">Refresh</button>
+          <span class="aside" id="class-summary"></span>
+        </div>
+        <p class="form-msg" id="class-msg" role="alert" hidden></p>
+        <div class="detail" id="detail" hidden></div>
+        <div class="table-scroll" id="class-table"></div>
+        <p class="aside">Only graded attempts appear here. Practice runs are never recorded.
+          Resetting a student deletes that attempt so they can play the war again.</p>
+      </div>
+    </section>
+
+    <noscript><p class="sheet sheet-narrow">The dashboard needs JavaScript to run.</p></noscript>
+  </main>
+
+  <footer>
+    <p class="colophon"><a href="/accessibility/">Accessibility</a> &middot; <a href="/changelog/">Changelog</a></p>
+  </footer>
+
+</div>
+</body>
+</html>

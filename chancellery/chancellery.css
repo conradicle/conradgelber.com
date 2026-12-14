@@ -1,0 +1,454 @@
+/* /chancellery/: an old engraved atlas on paper. Loads after /style.css and
+   /play/play.css and uses their header, footer and .screen rules. The game
+   itself sits on a paper sheet with its own ink colours, so it reads the
+   same in the site's dark and light themes.
+
+   Colour never carries meaning alone: countries differ by pattern, and
+   results by shape and wording. No red against green anywhere. */
+
+@font-face{
+  font-family:"IBM Plex Mono";
+  font-style:normal;
+  font-weight:400;
+  font-display:swap;
+  src:url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+/* This stylesheet loads on Chancellery's pages only, so widening the page
+   here changes nothing elsewhere. A 1366px Chromebook gets the full board. */
+.wrap{max-width:1240px}
+.wrap{padding-top:1.1rem}
+.playhead{padding-top:0;padding-bottom:.7rem}
+.game.chy{padding-top:1rem}
+.chy .screen{padding-top:0}
+
+.chy{
+  --chy-paper:#f3ecd9;
+  --chy-paper-deep:#e9dfc6;
+  --chy-ink:#13233c;
+  --chy-ink-soft:#44506a;
+  --chy-rule:#b9ad8f;
+  --chy-teal:#1c7c7a;
+  --chy-teal-deep:#125957;
+  --chy-ochre:#a9781c;
+  --chy-ochre-deep:#74520c;
+  --chy-serif:Spectral,Georgia,serif;
+  --chy-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+
+/* The sheet: paper, a ruled double border like an atlas plate. */
+.chy .sheet{
+  background:var(--chy-paper);
+  color:var(--chy-ink);
+  border:1px solid var(--chy-ink);
+  outline:1px solid var(--chy-ink);
+  outline-offset:-6px;
+  padding:1.6rem clamp(1.1rem,3vw,2.2rem) 1.8rem;
+  font-family:var(--chy-serif);
+  font-size:1.02rem;
+  line-height:1.5;
+}
+.chy .sheet-narrow{max-width:46rem;margin:0 auto}
+.chy .sheet a{color:var(--chy-ink);border-bottom-color:var(--chy-teal)}
+.chy .sheet a:hover{color:var(--chy-teal-deep)}
+.chy ::selection{background:var(--chy-teal);color:var(--chy-paper)}
+
+.chy .eyebrow,.chy .stamp{
+  font-family:var(--chy-mono);
+  font-size:.74rem;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+  color:var(--chy-ink-soft);
+  margin:0 0 .35rem;
+}
+.chy-title{
+  font-family:var(--chy-serif);
+  font-weight:600;
+  font-size:clamp(1.9rem,4vw,2.6rem);
+  line-height:1.08;
+  letter-spacing:-.015em;
+  margin:0 0 .7rem;
+}
+.chy-title:focus,.dispatch-title:focus{outline:none}
+.chy .lede{margin:0 0 1.2rem;max-width:62ch}
+.chy .role{font-style:normal;color:var(--chy-teal-deep);font-weight:500;margin:0 0 .9rem}
+.chy .section-title{
+  font-family:var(--chy-serif);
+  font-weight:600;
+  font-size:1.25rem;
+  margin:1.6rem 0 .5rem;
+  padding-top:1rem;
+  border-top:1px solid var(--chy-ink);
+}
+.chy .aside{font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:.9rem;color:var(--chy-ink-soft);margin:1rem 0 0}
+
+/* Mode ribbon: graded or practice, always in words. */
+.chy .ribbon{
+  display:inline-block;
+  font-family:var(--chy-mono);
+  font-size:.72rem;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  padding:.2rem .55rem;
+  margin:0 0 .7rem;
+  border:1px solid var(--chy-ink);
+}
+.chy .ribbon-graded{background:var(--chy-ink);color:var(--chy-paper)}
+.chy .ribbon-practice{background:none;color:var(--chy-ink);border-style:dashed}
+
+/* Forms */
+.chy .field{display:block;margin:0 0 .9rem}
+.chy .field-name{
+  display:block;
+  font-family:var(--chy-mono);
+  font-size:.74rem;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--chy-ink-soft);
+  margin-bottom:.25rem;
+}
+.chy .field-hint{display:block;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:.84rem;color:var(--chy-ink-soft);margin-top:.25rem}
+.chy input[type=text],.chy input[type=password],.chy textarea{
+  width:100%;
+  max-width:26rem;
+  min-height:44px;
+  padding:.5rem .65rem;
+  border:1px solid var(--chy-ink);
+  border-radius:0;
+  background:#fbf7ea;
+  color:var(--chy-ink);
+  font-family:var(--chy-serif);
+  font-size:1.05rem;
+}
+.chy textarea{max-width:none;line-height:1.5;resize:vertical}
+.chy #join-code{font-family:var(--chy-mono);letter-spacing:.2em;text-transform:uppercase;max-width:12rem}
+.chy input:focus-visible,.chy textarea:focus-visible,.chy button:focus-visible,.chy .sheet a:focus-visible{
+  outline:3px solid var(--chy-teal);
+  outline-offset:2px;
+  border-radius:0;
+}
+.chy .form-msg{
+  margin:.6rem 0;
+  padding:.5rem .7rem;
+  border:1px solid var(--chy-ink);
+  border-left-width:6px;
+  background:#fbf7ea;
+  font-family:"IBM Plex Sans",system-ui,sans-serif;
+  font-size:.93rem;
+}
+
+.chy .ink-button,.chy .ghost-button{
+  min-height:44px;
+  padding:.55rem 1.1rem;
+  border:1px solid var(--chy-ink);
+  border-radius:0;
+  background:var(--chy-ink);
+  color:var(--chy-paper);
+  font-family:var(--chy-mono);
+  font-size:.8rem;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  cursor:pointer;
+}
+.chy .ghost-button{background:none;color:var(--chy-ink)}
+.chy .ink-button:hover{background:var(--chy-teal-deep);border-color:var(--chy-teal-deep)}
+.chy .ghost-button:hover{background:var(--chy-paper-deep)}
+.chy button:disabled{opacity:.5;cursor:default}
+.chy .link-button{
+  border:0;
+  padding:0;
+  background:none;
+  color:var(--chy-ink);
+  font:inherit;
+  text-decoration:underline;
+  text-decoration-color:var(--chy-teal);
+  text-underline-offset:3px;
+  cursor:pointer;
+}
+.chy .link-button:hover{color:var(--chy-teal-deep)}
+
+.chy .rules{margin:1rem 0 1.3rem;padding-left:1.2rem;font-size:.97rem}
+.chy .rules li{margin:.3rem 0}
+
+/* War picker */
+.wars{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1rem;margin:0 0 .4rem}
+.war{display:flex;flex-direction:column;border:1px solid var(--chy-ink);padding:1rem 1.1rem 1.1rem;background:var(--chy-paper-deep)}
+.war-years{font-family:var(--chy-mono);font-size:.74rem;letter-spacing:.09em;text-transform:uppercase;color:var(--chy-ink-soft);margin:0}
+.war-title{font-family:var(--chy-serif);font-weight:600;font-size:1.4rem;line-height:1.15;margin:.15rem 0 .4rem}
+.war-role{color:var(--chy-teal-deep);font-weight:500;margin:0 0 .4rem}
+.war-blurb{margin:0 0 .8rem}
+.war-status{font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:.9rem;margin:0 0 .8rem}
+.war-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:auto}
+
+/* Tags: shape and words, never colour alone. */
+.chy .tag{
+  display:inline-block;
+  font-family:var(--chy-mono);
+  font-size:.72rem;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  padding:.08rem .4rem;
+  border:1px solid var(--chy-ink);
+  white-space:nowrap;
+}
+.chy .tag-pass,.chy .tag-match{background:var(--chy-ink);color:var(--chy-paper)}
+.chy .tag-notyet,.chy .tag-differ{background:none;color:var(--chy-ink);border-style:dashed}
+
+/* ---- The board ---- */
+.chy .board{padding-top:1rem;padding-bottom:1.1rem}
+.board-top{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;margin-bottom:.6rem}
+.board-top .ribbon{margin:0}
+.board-war{font-family:var(--chy-serif);font-weight:600;font-size:1.1rem;margin:0}
+.board-turn{font-family:var(--chy-mono);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;margin:0 0 0 auto}
+
+.meters{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  border:1px solid var(--chy-ink);
+  margin-bottom:.9rem;
+  background:var(--chy-paper-deep);
+}
+.meter{
+  display:grid;
+  grid-template-columns:auto 1fr auto;
+  align-items:baseline;
+  gap:.1rem .5rem;
+  padding:.45rem .7rem .55rem;
+  border-left:1px solid var(--chy-ink);
+  font-family:var(--chy-mono);
+  position:relative;
+}
+.meter:first-child{border-left:0}
+.meter-name{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+.meter-value{font-size:1.25rem;line-height:1;text-align:right;font-variant-numeric:tabular-nums}
+.meter-delta{font-size:.76rem;min-width:3.4em;text-align:right;white-space:nowrap}
+.meter-delta.is-up{color:var(--chy-teal-deep)}
+.meter-delta.is-down{color:var(--chy-ochre-deep)}
+.meter-bar{grid-column:1 / -1;display:block;width:100%;height:8px;margin-top:.3rem}
+.meter-track{fill:var(--chy-paper);stroke:var(--chy-ink);stroke-width:1;vector-effect:non-scaling-stroke}
+.meter-fill{fill:var(--chy-ink)}
+.meter-ticks{stroke:var(--chy-rule);stroke-width:1;vector-effect:non-scaling-stroke;fill:none}
+.meter-low{
+  position:absolute;
+  right:.7rem;
+  bottom:.95rem;
+  font-size:.62rem;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  background:var(--chy-paper);
+  border:1px dashed var(--chy-ink);
+  padding:0 .25rem;
+}
+
+.board-main{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:1.3rem;align-items:start}
+
+/* Map */
+.map{margin:0;position:sticky;top:.6rem}
+.map-frame{border:1px solid var(--chy-ink);background:var(--chy-paper);line-height:0}
+.map-svg{display:block;width:100%;height:auto}
+.map-wait{line-height:1.5;padding:3rem 1rem;text-align:center;font-family:var(--chy-mono);font-size:.8rem;margin:0}
+.map-graticule{fill:none;stroke:var(--chy-ink);stroke-opacity:.16;stroke-width:.6}
+.map-border{fill:none;stroke:var(--chy-ink);stroke-width:2}
+.rg{stroke:var(--chy-ink);stroke-width:.7;stroke-linejoin:round}
+.rg.is-dim{fill-opacity:.55}
+.rg.is-focus{stroke-width:1.7}
+.rg-overlay{stroke-dasharray:4 2.5;stroke-width:1.6}
+.rg-label{
+  font-family:var(--chy-mono);
+  font-size:11.5px;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  text-anchor:middle;
+  fill:var(--chy-ink);
+  fill-opacity:.62;
+  paint-order:stroke;
+  stroke:var(--chy-paper);
+  stroke-width:3.2px;
+  stroke-linejoin:round;
+  pointer-events:none;
+}
+.rg-label.is-focus{fill-opacity:1;font-size:12.5px}
+.rg-label-player,.rg-label-player.is-focus{fill:#fbf7ea;fill-opacity:1;stroke:var(--chy-teal-deep);stroke-width:3.6px}
+.pin-ring{fill:var(--chy-paper);stroke:var(--chy-ink);stroke-width:1.6}
+.pin-dot{fill:var(--chy-ink)}
+.pin-label{
+  font-family:var(--chy-serif);
+  font-weight:600;
+  font-size:14.5px;
+  fill:var(--chy-ink);
+  paint-order:stroke;
+  stroke:var(--chy-paper);
+  stroke-width:3.6px;
+  stroke-linejoin:round;
+}
+.map-key{
+  display:flex;
+  flex-wrap:wrap;
+  gap:.2rem 1rem;
+  margin-top:.45rem;
+  font-family:"IBM Plex Sans",system-ui,sans-serif;
+  font-size:.8rem;
+  line-height:1.4;
+  color:var(--chy-ink);
+}
+.key-item{display:inline-flex;align-items:center;gap:.35rem}
+.key-swatch{width:22px;height:14px;flex:none}
+
+/* Dispatch */
+.dispatch{border-top:3px double var(--chy-ink);padding-top:.55rem}
+.dispatch-title{font-family:var(--chy-serif);font-weight:600;font-size:1.45rem;line-height:1.15;margin:0 0 .45rem}
+.dispatch-text{font-family:var(--chy-serif);font-size:1.02rem;line-height:1.5}
+.dispatch-text p{margin:0 0 .5rem}
+#brief-text{margin:0 0 .4rem;font-size:1.08rem}
+
+.choices-head{
+  font-family:var(--chy-mono);
+  font-size:.72rem;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+  color:var(--chy-ink-soft);
+  margin:.8rem 0 .4rem;
+}
+
+/* A choice: a wax seal pressed beside the order it would send. */
+.chy .choice{
+  display:grid;
+  grid-template-columns:auto 1fr;
+  gap:.8rem;
+  align-items:center;
+  width:100%;
+  margin:0 0 .4rem;
+  padding:.38rem .8rem .38rem .5rem;
+  border:1px solid var(--chy-ink);
+  border-radius:0;
+  background:var(--chy-paper-deep);
+  color:var(--chy-ink);
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.chy .choice:hover:not(:disabled){background:#fbf7ea}
+.chy .choice:hover:not(:disabled) .seal{transform:rotate(-6deg)}
+.chy .choice.is-picked{background:#fbf7ea;box-shadow:inset 0 0 0 2px var(--chy-ink)}
+.seal{
+  display:grid;
+  place-items:center;
+  width:2.7rem;
+  height:2.7rem;
+  flex:none;
+  /* A slightly uneven blob of wax with a pressed ring. */
+  border-radius:47% 53% 51% 49% / 52% 47% 53% 48%;
+  background:radial-gradient(circle at 34% 28%,#e3b95e 0%,#b98a2a 46%,#8a6212 100%);
+  box-shadow:inset 0 0 0 3px rgba(116,82,12,.5),inset 0 0 0 4.5px rgba(255,240,200,.28),0 1px 2px rgba(19,35,60,.45);
+  color:#3d2b05;
+  font-family:var(--chy-serif);
+  font-weight:600;
+  font-size:1.05rem;
+  letter-spacing:.04em;
+  text-shadow:0 1px 0 rgba(255,236,190,.55);
+  transition:transform .12s ease-out;
+}
+.choice-body{display:block}
+.choice-label{display:block;font-family:var(--chy-serif);font-weight:600;font-size:1.04rem;line-height:1.25}
+.choice-text{display:block;font-size:.93rem;line-height:1.4;color:var(--chy-ink-soft);margin-top:.1rem}
+.chy .choice-small{padding:.35rem .7rem .35rem .45rem;margin-bottom:.35rem;gap:.65rem}
+.choice-small .seal{width:2.2rem;height:2.2rem;font-size:.8rem}
+.choice-small .choice-text{font-size:.88rem}
+.article-title{font-family:var(--chy-serif);font-weight:600;font-size:1.02rem;margin:.7rem 0 .35rem}
+.chy .sign{margin-top:.6rem}
+
+/* What happened */
+.outcome-choice{font-family:var(--chy-serif);font-weight:600;font-size:1.08rem;margin:0 0 .4rem}
+.outcome-text{margin:0 0 .6rem}
+.event{border-left:3px double var(--chy-ink);padding:.05rem 0 .05rem .7rem;margin:0 0 .6rem}
+.event-head{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem;margin:0 0 .15rem;font-family:var(--chy-mono);font-size:.72rem;letter-spacing:.07em;text-transform:uppercase}
+.event-name{font-weight:400}
+.event-roll{border:1px solid var(--chy-ink);padding:0 .3rem}
+.event-mark.is-good{color:var(--chy-teal-deep)}
+.event-mark.is-bad{color:var(--chy-ochre-deep)}
+.event-text{margin:0}
+.outcome-deltas{font-family:var(--chy-mono);font-size:.8rem;margin:.7rem 0 .8rem;padding-top:.5rem;border-top:1px solid var(--chy-rule)}
+
+/* The record */
+.record{list-style:none;margin:0;padding:0;border-top:1px solid var(--chy-ink)}
+.record-row{padding:.8rem 0 .85rem;border-bottom:1px solid var(--chy-rule)}
+.record-title{font-family:var(--chy-serif);font-weight:600;font-size:1.15rem;margin:0 0 .3rem}
+.record-line{margin:0 0 .25rem}
+.record-key{font-family:var(--chy-mono);font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--chy-ink-soft)}
+.record-history{margin:.35rem 0 0;max-width:78ch}
+.reflect{max-width:46rem}
+.prompt{font-family:var(--chy-serif);font-size:1.1rem;font-weight:500;margin:0 0 .9rem;padding:.6rem .8rem;border:1px solid var(--chy-ink);background:var(--chy-paper-deep)}
+.counter{font-family:var(--chy-mono);font-size:.8rem;margin:-.4rem 0 .8rem}
+.counter.is-ready::before{content:"\25c6  "}
+.reflect .link-button{margin-left:1rem;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:.9rem}
+
+/* Verdict: PASS is a solid double-ruled stamp, NOT YET a dashed one. */
+.verdict-stamp{
+  display:inline-block;
+  margin:.4rem 0 1rem;
+  padding:.3rem 1.1rem .2rem;
+  font-family:var(--chy-serif);
+  font-weight:600;
+  font-size:clamp(2.6rem,7vw,3.8rem);
+  line-height:1.05;
+  letter-spacing:.06em;
+  transform:rotate(-3deg);
+}
+.verdict-stamp.is-pass{color:var(--chy-teal-deep);border:5px double var(--chy-teal-deep)}
+.verdict-stamp.is-notyet{color:var(--chy-ochre-deep);border:3px dashed var(--chy-ochre-deep)}
+.checks,.objectives{list-style:none;margin:0 0 .5rem;padding:0}
+.check{display:flex;gap:.55rem;align-items:baseline;margin:.25rem 0;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:.95rem}
+.check-mark{font-size:.8rem}
+.objective{padding:.6rem 0;border-bottom:1px solid var(--chy-rule)}
+.objective-head{margin:0 0 .2rem}
+.objective-title{font-family:var(--chy-serif);font-weight:600;font-size:1.06rem}
+.objective-note{margin:0;color:var(--chy-ink-soft);font-size:.95rem}
+.verdict-actions{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin-top:1.3rem}
+
+/* ---- Teacher dashboard ---- */
+.chy table{width:100%;border-collapse:collapse;font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:.9rem}
+.chy th,.chy td{text-align:left;vertical-align:top;padding:.45rem .6rem;border-bottom:1px solid var(--chy-rule)}
+.chy th{
+  font-family:var(--chy-mono);
+  font-weight:400;
+  font-size:.7rem;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  border-bottom:1px solid var(--chy-ink);
+  white-space:nowrap;
+}
+.chy td.num,.chy th.num{text-align:right;font-variant-numeric:tabular-nums}
+.chy .code{font-family:var(--chy-mono);font-size:1.05rem;letter-spacing:.18em}
+.table-scroll{overflow-x:auto;margin:0 0 1rem}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 1rem;margin:0 0 1rem}
+.toolbar .field{margin:0;flex:1 1 14rem}
+.toolbar input[type=text]{max-width:none}
+.td-reflection{max-width:26rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.td-reflection.is-clipped{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+.row-button{min-height:32px;padding:.2rem .55rem;border:1px solid var(--chy-ink);background:none;color:var(--chy-ink);font-family:var(--chy-mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.row-button:hover{background:var(--chy-paper-deep)}
+.detail{border:1px solid var(--chy-ink);background:var(--chy-paper-deep);padding:1rem 1.1rem;margin:0 0 1.2rem}
+.detail h3{font-family:var(--chy-serif);font-weight:600;font-size:1.2rem;margin:0 0 .5rem}
+.detail-turn{padding:.55rem 0;border-top:1px solid var(--chy-rule)}
+.detail-turn p{margin:0 0 .2rem}
+.detail-meters{font-family:var(--chy-mono);font-size:.76rem}
+.crumbs{font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:.9rem;margin:0 0 .8rem}
+
+@media (max-width:900px){
+  .board-main{grid-template-columns:1fr}
+  .map{position:static}
+  .meters{grid-template-columns:repeat(2,1fr)}
+  .meter:nth-child(3){border-left:0}
+  .meter:nth-child(n+3){border-top:1px solid var(--chy-ink)}
+}
+@media (prefers-reduced-motion:reduce){
+  .seal{transition:none}
+  .chy .choice:hover:not(:disabled) .seal{transform:none}
+}
+@media print{
+  .playhead,footer,.chy button{display:none}
+}
+
+/* The hidden attribute does nothing to SVG on its own. */
+.chy svg [hidden]{display:none}
