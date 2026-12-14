@@ -48,11 +48,11 @@ const BASES = {
       return { id: slug(name), name };
     },
     overlays: () => [alsaceLorraine()],
-    labels: { ngc: [17.2, 53.5], france: [2.2, 45.6], 'austria-hungary': [18.4, 46.3], 'united-kingdom': [-1.6, 52.6], russia: [21.2, 52.3], italy: [10.9, 44.4], sweden: [14.2, 56.2], denmark: [9.2, 56.1], bavaria: [11.6, 48.9], spain: [-3.5, 42.7], netherlands: [5.6, 52.4], switzerland: [8.1, 46.8] },
+    labels: { ngc: [17.2, 53.5], france: [2.2, 45.6], 'austria-hungary': [18.4, 46.3], 'united-kingdom': [-2.6, 54.2], russia: [21.2, 52.3], italy: [10.9, 44.4], sweden: [14.2, 56.2], denmark: [9.2, 56.1], bavaria: [11.6, 48.9], spain: [-3.5, 42.7], netherlands: [5.6, 52.4], switzerland: [8.1, 46.8] },
     hide: ['luxembourg', 'baden', 'wurttemberg', 'hesse', 'papal-states', 'ottoman-empire'],
   },
   'europe-1914': {
-    view: [-11, 35, 42, 61.5],
+    view: [-10.5, 42, 33.5, 61],
     features: () => cshapes(1914),
     region(name) {
       if (TINY.includes(name)) return null;
@@ -60,7 +60,7 @@ const BASES = {
       return { id: slug(nice), name: nice };
     },
     overlays: () => [alsaceLorraine()],
-    labels: { germany: [10.5, 51.6], france: [2.4, 46.9], 'austria-hungary': [17.5, 47.2], 'united-kingdom': [-1.8, 53], russia: [33, 54.5], italy: [12.4, 42.8], 'ottoman-empire': [33, 39.2], spain: [-3.8, 40.2], sweden: [15.5, 60.2], norway: [8.6, 60.6], serbia: [20.9, 43.7], romania: [25.3, 45], bulgaria: [25.3, 42.7], greece: [22.2, 39.4] },
+    labels: { germany: [10.5, 51.6], france: [2.4, 46.9], 'austria-hungary': [17.5, 47.2], 'united-kingdom': [-2.9, 54.4], russia: [28.5, 55.6], italy: [12, 43.6], 'ottoman-empire': [29, 42.6], spain: [-3.8, 42.8], sweden: [15.5, 59.6], norway: [8.6, 60], serbia: [20.9, 43.7], romania: [25.3, 45], bulgaria: [25.3, 42.7], greece: [22.2, 39.4] },
     hide: ['luxembourg', 'albania', 'montenegro', 'alsace-lorraine', 'denmark', 'netherlands', 'belgium', 'switzerland', 'portugal'],
   },
   'europe-1800': {
@@ -82,7 +82,7 @@ const BASES = {
       return null;
     },
     overlays: () => [],
-    labels: { france: [2.4, 46.9], 'united-kingdom': [-1.8, 53], russia: [32, 54.5], austria: [17.5, 47.3], prussia: [16.2, 52.9], spain: [-3.8, 40.2], 'ottoman-empire': [27, 41.2], 'german-states': [10, 50.4], 'italian-states': [12.3, 43], sweden: [15.5, 60.2], 'denmark-and-norway': [9, 60.6] },
+    labels: { france: [2.4, 46.9], 'united-kingdom': [-2.9, 54.4], russia: [32, 54.5], austria: [17.5, 47.3], prussia: [16.2, 52.9], spain: [-3.8, 40.2], 'ottoman-empire': [27, 41.2], 'german-states': [10, 50.4], 'italian-states': [12.3, 43], sweden: [15.5, 60.2], 'denmark-and-norway': [9, 60.6] },
     hide: ['holland', 'switzerland', 'portugal'],
   },
 };

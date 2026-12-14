@@ -452,3 +452,5 @@
 
 /* The hidden attribute does nothing to SVG on its own. */
 .chy svg [hidden]{display:none}
+.chy .sheet a.ink-button{display:inline-flex;align-items:center;color:var(--chy-paper);border-bottom:1px solid var(--chy-ink);text-decoration:none}
+.chy .sheet a.ink-button:hover{color:var(--chy-paper)}

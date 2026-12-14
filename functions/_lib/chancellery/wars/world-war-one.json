@@ -1,0 +1,651 @@
+{
+  "id": "world-war-one",
+  "order": 2,
+  "title": "The Great War",
+  "years": "1914 to 1918",
+  "role": "the Imperial Chancellor of Germany",
+  "power": "Germany",
+  "blurb": "As Germany's Chancellor, face the choices of 1914 to 1918: Belgium, the blockade, the U-boats and the peace.",
+  "briefing": "Berlin, July 1914. You are the Imperial Chancellor of Germany, the Kaiser's chief minister. In real life four men held this office during the war; here you are all of them. You do not command the army or the fleet, and the generals will remind you of it. You answer for everything else: the allies, the neutrals, the money and the bread. Be warned that Germany lost this war. Your objectives are the things its leaders failed to do, so repeating their choices will not be enough. Knowing what went wrong is how you do better.",
+  "map": {
+    "base": "europe-1914",
+    "player": "germany",
+    "tones": {
+      "france": "navy",
+      "united-kingdom": "navy",
+      "russia": "navy",
+      "austria-hungary": "ochre",
+      "ottoman-empire": "ochre",
+      "bulgaria": "ochre",
+      "belgium": "gray"
+    },
+    "labels": { "united-kingdom": "Britain" },
+    "key": [
+      ["player", "Germany (you)"],
+      ["navy", "France, Britain and Russia"],
+      ["ochre", "Germany's allies"],
+      ["gray", "Belgium, neutral by treaty"]
+    ],
+    "pins": {
+      "berlin": [52.52, 13.4, "Berlin"],
+      "vienna": [48.21, 16.37, "Vienna"],
+      "sarajevo": [43.86, 18.41, "Sarajevo", "w"],
+      "belgrade": [44.8, 20.47, "Belgrade"],
+      "petrograd": [59.94, 30.31, "St Petersburg", "w"],
+      "paris": [48.86, 2.35, "Paris", "w"],
+      "london": [51.51, -0.13, "London", "w"],
+      "brussels": [50.85, 4.35, "Brussels", "n"],
+      "marne": [48.95, 3.9, "The Marne", "s"],
+      "tannenberg": [53.5, 20.1, "Tannenberg"],
+      "lusitania": [51.4, -8.55, "Lusitania sunk", "s"],
+      "verdun": [49.16, 5.38, "Verdun", "s"],
+      "somme": [49.93, 2.93, "The Somme", "n"],
+      "bucharest": [44.43, 26.1, "Bucharest"],
+      "pless": [49.98, 18.95, "Pless"],
+      "brest": [52.1, 23.7, "Brest-Litovsk"],
+      "kiev": [50.45, 30.52, "Kiev"],
+      "amiens": [49.89, 2.3, "Amiens", "n"],
+      "kiel": [54.32, 10.14, "Kiel", "n"],
+      "compiegne": [49.42, 2.83, "Compiègne", "s"]
+    }
+  },
+  "meters": { "army": 70, "treasury": 60, "homeFront": 65, "diplomacy": 40 },
+  "standing": [
+    {
+      "name": "The blockade",
+      "from": 3,
+      "to": 7,
+      "effects": { "homeFront": -5 },
+      "text": "The British blockade tightens. Less food, fodder and fertilizer arrives every month."
+    },
+    {
+      "name": "The cost of war",
+      "from": 2,
+      "to": 7,
+      "effects": { "treasury": -5 },
+      "text": "The war is paid for with loans, and the loans pile up."
+    },
+    {
+      "name": "A falling mark",
+      "if": { "meter": "treasury", "max": 25 },
+      "effects": { "army": -4, "homeFront": -3 },
+      "text": "The government prints money to cover its debts. Prices run ahead of wages, and of soldiers' pay."
+    },
+    {
+      "name": "Hunger at home",
+      "if": { "meter": "homeFront", "max": 22 },
+      "effects": { "army": -4 },
+      "text": "Hungry workers strike for bread and peace, and soldiers on leave carry the mood back to the front."
+    }
+  ],
+  "turns": [
+    {
+      "date": "5 July 1914",
+      "place": "Berlin",
+      "title": "The Blank Check",
+      "dispatch": "A week ago a Bosnian Serb shot dead the heir to the Austrian throne in Sarajevo. Today an envoy from Vienna, Count Hoyos, brought the Kaiser a letter from Emperor Franz Joseph. Austria-Hungary means to settle accounts with Serbia and asks whether Germany will stand behind it, even if Russia comes to Serbia's defense. Austria is the only reliable ally Germany has. The Kaiser lunched with the ambassador and spoke warmly. He now expects his Chancellor to give Vienna its answer.",
+      "map": {
+        "focus": ["germany", "austria-hungary", "serbia", "russia"],
+        "pins": ["berlin", "vienna", "sarajevo", "belgrade", "petrograd"]
+      },
+      "choices": [
+        {
+          "label": "Back a limited strike and call a conference",
+          "text": "Support Austria against Serbia alone, warn it that Germany will not fight Russia over Belgrade, and ask London to host talks.",
+          "effects": { "diplomacy": 8, "homeFront": -3 },
+          "flags": { "limited_support": true },
+          "result": "Vienna gets its ally's backing with a leash attached. The generals grumble that you have tied the hands of Germany's only friend, and the nationalist press agrees with them."
+        },
+        {
+          "label": "Refuse, and tell Vienna to settle it alone",
+          "text": "Germany has no quarrel with Serbia. Let Austria take its case to the other powers.",
+          "effects": { "diplomacy": 4, "army": -6 },
+          "flags": { "austria_alone": true },
+          "result": "Vienna is stunned, and its ministers ask aloud what the German alliance is worth. Your one reliable ally starts to plan without you."
+        },
+        {
+          "label": "Promise Austria full support",
+          "text": "Tell Vienna it may deal with Serbia as it sees fit, and that Germany will stand by it whatever follows.",
+          "effects": { "diplomacy": -8, "army": 2 },
+          "flags": { "blank_check": true },
+          "result": "Count Hoyos carries the promise home. With Germany at its back, Vienna drafts an ultimatum that Serbia is meant to refuse.",
+          "historical": true
+        }
+      ],
+      "events": [
+        {
+          "name": "The July crisis",
+          "if": { "flag": "blank_check" },
+          "text": "Austria sends its ultimatum on 23 July and declares war on Serbia on 28 July. Russia mobilizes. On 1 August Germany declares war on Russia, and France will stand by its ally."
+        },
+        {
+          "name": "The July crisis",
+          "if": { "flag": "blank_check", "is": false },
+          "text": "Vienna moves against Serbia all the same, more slowly and with less confidence. Russia mobilizes to protect Serbia, the alliances pull tight, and by 1 August Germany is at war with Russia. The record does show that Berlin tried to hold its ally back."
+        }
+      ],
+      "history": "On 5 and 6 July 1914 Kaiser Wilhelm II and Chancellor Bethmann Hollweg promised Austria-Hungary Germany's support whatever it decided to do. This 'blank check' encouraged Vienna to send Serbia an ultimatum on 23 July and to declare war on 28 July. Within a week the alliance system had drawn in Russia, Germany and France."
+    },
+    {
+      "date": "2 August 1914",
+      "place": "Berlin",
+      "title": "The Road Through Belgium",
+      "dispatch": "Germany is at war with Russia, and France will fight beside its ally. The General Staff has one plan for a war on two fronts: crush France in six weeks by swinging through neutral Belgium, around the French fortresses, then turn east before Russia is ready. General von Moltke says the railway timetables cannot be changed. Belgium's neutrality has been guaranteed by the great powers, Britain among them, since 1839. Your ambassador in London reports that the British Cabinet is divided about going to war, but not about Belgium.",
+      "map": {
+        "focus": ["germany", "france", "belgium", "united-kingdom", "russia"],
+        "pins": ["berlin", "brussels", "paris", "london", "marne", "tannenberg"]
+      },
+      "choices": [
+        {
+          "label": "Send the army east and defend in the west",
+          "text": "Overrule the General Staff. Hold the short French frontier with its fortresses and strike Russia first.",
+          "effects": { "army": -6, "diplomacy": 6 },
+          "flags": { "east_first": true },
+          "result": "Moltke protests that a million men cannot be improvised. The railways are in confusion for a week, but the army goes east, and Belgium is left alone."
+        },
+        {
+          "label": "Demand passage through Belgium",
+          "text": "Follow the plan. Send Brussels an ultimatum, and march when it is refused.",
+          "effects": { "army": 6, "diplomacy": -15 },
+          "flags": { "belgium_invaded": true },
+          "result": "The ultimatum reaches Brussels on the evening of 2 August. King Albert refuses it, and on 4 August German troops cross the Belgian frontier.",
+          "historical": true
+        },
+        {
+          "label": "Attack France across the common frontier",
+          "text": "Leave Belgium alone and go straight at the French fortress line from Verdun to Belfort.",
+          "effects": { "army": -12, "diplomacy": 2 },
+          "flags": { "frontal_west": true },
+          "result": "The armies go straight at the strongest fortifications in Europe and are stopped in front of them with terrible losses."
+        }
+      ],
+      "events": [
+        {
+          "name": "London decides",
+          "if": { "flag": "belgium_invaded" },
+          "effects": { "diplomacy": -6 },
+          "text": "Britain demands that Germany leave Belgium by midnight on 4 August. No answer comes, and Britain declares war. Its navy closes the North Sea."
+        },
+        {
+          "name": "London decides",
+          "if": { "flag": "belgium_invaded", "is": false },
+          "effects": { "diplomacy": 4 },
+          "text": "With Belgium untouched, the British Cabinet stays divided and no declaration of war comes in August. Britain will not watch France be crushed, though. By winter it is in the war beside France, later and less united than it might have been, and its navy closes the North Sea."
+        },
+        {
+          "name": "The Marne",
+          "if": { "flag": "belgium_invaded" },
+          "check": {
+            "weights": { "army": 1 },
+            "target": 86
+          },
+          "success": {
+            "effects": { "army": 4, "homeFront": 4 },
+            "text": "The armies reach the Marne and hold a line within sight of Paris. It is not the six-week victory the plan promised, but the front settles deep inside France."
+          },
+          "failure": {
+            "effects": { "army": -8, "homeFront": -4 },
+            "text": "Between 6 and 12 September the French and British counterattack on the Marne. The German armies fall back and dig in. The plan for a short war is dead, and a line of trenches soon runs from the Channel to Switzerland."
+          }
+        },
+        {
+          "name": "The war in the west",
+          "if": { "flag": "east_first" },
+          "effects": { "homeFront": 2 },
+          "text": "France attacks into Lorraine, as its own war plan required, and is thrown back from the German defenses with heavy losses. Neither side can win quickly, and the west settles into trenches."
+        },
+        {
+          "name": "The war in the west",
+          "if": { "flag": "frontal_west" },
+          "effects": { "homeFront": -4 },
+          "text": "After a month of slaughter in front of the French forts, both armies dig in where they stand."
+        },
+        {
+          "name": "Tannenberg",
+          "effects": { "homeFront": 5 },
+          "text": "In East Prussia, Generals Hindenburg and Ludendorff destroy a Russian army at Tannenberg at the end of August. They become national heroes overnight."
+        },
+        {
+          "name": "The war in the east",
+          "if": { "flag": "east_first" },
+          "effects": { "army": 5 },
+          "text": "With the main army in the east, the Russians are driven out of much of Poland before winter."
+        }
+      ],
+      "history": "Germany invaded Belgium on 4 August 1914 and Britain declared war the same day. The advance was stopped at the First Battle of the Marne (6 to 12 September), and both sides dug in from the Channel to Switzerland. On 1 August the Kaiser had asked Moltke to send the whole army east instead. Moltke answered that the plan could not be changed."
+    },
+    {
+      "date": "November 1914",
+      "place": "Berlin",
+      "title": "Steel or Bread",
+      "dispatch": "The war of movement is over, and nobody planned for a long one. Britain has declared the whole North Sea a war zone and is stopping neutral ships, food included. Germany buys much of its grain, fodder and fertilizer abroad, and nearly all the nitrates its shell factories need. Walther Rathenau's new raw materials office wants the power to seize metals and chemicals for the army. The Interior Ministry warns that bread will run short by spring. General von Falkenhayn tells you privately that Germany cannot defeat all three of its enemies at once.",
+      "map": {
+        "focus": ["germany", "united-kingdom", "russia"],
+        "pins": ["berlin", "london", "petrograd"]
+      },
+      "choices": [
+        {
+          "label": "Put munitions first",
+          "text": "Give Rathenau's office full powers over raw materials. Leave food to the market for now.",
+          "effects": { "army": 6, "homeFront": -6 },
+          "result": "The factories get their metals, and German chemists make from the air the nitrates that no longer come from Chile. Food is left to price ceilings that farmers evade. Bread cards appear in 1915, and the queues grow longer every winter.",
+          "historical": true
+        },
+        {
+          "label": "Ration food at once",
+          "text": "Fix prices, ration bread across the whole Empire, and keep fertilizer and farm workers on the land.",
+          "effects": { "homeFront": 9, "army": -4, "treasury": -3 },
+          "flags": { "food_managed": true },
+          "result": "Everyone gets a bread card and nobody likes it. The army complains about the nitrates and the men kept on the farms. But the ration is fair, and it holds."
+        },
+        {
+          "label": "Seek a separate peace with Russia",
+          "text": "Take Falkenhayn's advice. Offer the Tsar generous terms and split the enemy alliance.",
+          "effects": { "diplomacy": -3, "homeFront": -4 },
+          "result": "Feelers go out through a Danish go-between. The Tsar refuses to hear them: in September the three Allies bound themselves by treaty never to make peace separately. Months have gone by, and nothing has been done about shells or bread."
+        }
+      ],
+      "history": "The War Raw Materials Department under Walther Rathenau, founded in August 1914, kept the munitions factories supplied. Food was handled late and badly: bread rationing began in 1915, and a War Food Office was created only in May 1916. Falkenhayn did urge a separate peace with Russia in November 1914, and the Tsar refused every approach."
+    },
+    {
+      "date": "Summer 1915",
+      "place": "Berlin",
+      "title": "The Lusitania",
+      "dispatch": "On 7 May the submarine U-20 sank the British liner Lusitania off the coast of Ireland. Nearly 1,200 people drowned, 128 of them Americans. President Wilson demands that Germany stop sinking passenger ships without warning. Admiral von Tirpitz answers that the U-boat is Germany's only reply to the British blockade, and that a submarine which surfaces to give warning is a dead submarine. Most of the public agrees with him. Your ambassador in Washington warns that one more sinking like this could mean war with the United States.",
+      "map": {
+        "focus": ["germany", "united-kingdom"],
+        "pins": ["lusitania", "london", "berlin", "kiel"]
+      },
+      "choices": [
+        {
+          "label": "Sink on sight",
+          "text": "Keep the war zone around Britain and sink every ship that enters it, without warning.",
+          "effects": { "army": 4, "diplomacy": -12, "homeFront": 3 },
+          "vars": { "us_anger": 2 },
+          "result": "More ships go down, and more Americans with them. Wilson's notes grow shorter each time, and Americans begin to talk of preparing for war."
+        },
+        {
+          "label": "Rein in the U-boats",
+          "text": "Order commanders to spare passenger liners and to warn merchant ships before sinking them.",
+          "effects": { "diplomacy": 8, "army": -3, "homeFront": -4 },
+          "result": "After a second liner, the Arabic, is sunk in August, the order is made public and the submarines are pulled out of British waters. Tirpitz offers his resignation. Washington is calmed, for now.",
+          "historical": true
+        },
+        {
+          "label": "End the submarine war on trade",
+          "text": "Apologize, pay compensation, and send the U-boats against warships only.",
+          "effects": { "diplomacy": 6, "homeFront": -9, "army": -6 },
+          "result": "Washington is satisfied. At home the navy, the press and half the Reichstag call it surrender, while German children go hungry under a British blockade that nobody has asked London to lift."
+        }
+      ],
+      "history": "Germany restricted the campaign. After the liner Arabic was sunk on 19 August 1915, Germany promised on 1 September not to sink liners without warning, and that month it pulled its submarines out of British waters. It repeated the promise after the Sussex was torpedoed in 1916."
+    },
+    {
+      "date": "29 August 1916",
+      "place": "Berlin",
+      "title": "The Turnip Winter",
+      "dispatch": "The battles of Verdun and the Somme have cost the army hundreds of thousands of men this year, and Romania has just joined the enemy. The Kaiser has dismissed Falkenhayn and given the Supreme Command to Hindenburg and Ludendorff. They demand that shell output be doubled and that every man from 17 to 60 be made liable for war work. The war is being paid for with loans, not taxes. In the cities the potato crop is failing, and people are starting to eat the turnips grown for cattle.",
+      "map": {
+        "focus": ["germany", "france", "romania"],
+        "pins": ["verdun", "somme", "bucharest", "berlin"]
+      },
+      "choices": [
+        {
+          "label": "Feed the cities first",
+          "text": "Send soldiers home for the harvest, and give food trains priority over munitions.",
+          "effects": { "homeFront": 9, "army": -5 },
+          "flags": { "food_managed": true },
+          "result": "Ludendorff says you are losing the war to save a potato crop. But the food trains run, and the cities get through the winter on short rations instead of none."
+        },
+        {
+          "label": "Pay for the war with taxes",
+          "text": "Stop borrowing. Put a heavy tax on war profits and high incomes.",
+          "effects": { "treasury": 12, "homeFront": 3, "army": -3 },
+          "result": "Industry and the parties of the right fight the tax line by line, and it passes anyway. The debt stops growing quite so fast, and workers see the profiteers pay something."
+        },
+        {
+          "label": "Adopt the Hindenburg Program",
+          "text": "Give the generals what they ask: double the shells, and put civilian labor under army direction.",
+          "effects": { "army": 8, "treasury": -10, "homeFront": -8 },
+          "result": "Shell output climbs, though never as high as the targets. In December a new law puts civilian men at the army's disposal. Coal and trains go to the factories first, and food waits in the sidings.",
+          "historical": true
+        }
+      ],
+      "events": [
+        {
+          "name": "The winter of 1916",
+          "check": {
+            "weights": { "homeFront": 1 },
+            "bonus": [
+              {
+                "if": { "flag": "food_managed" },
+                "add": 8
+              }
+            ],
+            "target": 58
+          },
+          "success": { "text": "The winter is hungry but orderly. The ration is thin, and it is honored." },
+          "failure": {
+            "effects": { "homeFront": -8 },
+            "text": "For months the city ration is mostly turnips. Food riots break out, and in the spring the munitions workers strike."
+          }
+        }
+      ],
+      "history": "Hindenburg and Ludendorff took over the Supreme Command on 29 August 1916 and launched the Hindenburg Program to double munitions output. The Auxiliary Service Law of 5 December 1916 made men from 17 to 60 liable for war work. Germany paid for the war mostly by borrowing, and the winter of 1916 to 1917 is remembered there as the Turnip Winter."
+    },
+    {
+      "date": "9 January 1917",
+      "place": "Pless, Silesia",
+      "title": "The Crown Council",
+      "dispatch": "The Kaiser has called his advisers to headquarters. Admiral von Holtzendorff has a memorandum full of shipping tables: if the U-boats sink every ship that approaches Britain, with no warnings, Britain will have to ask for peace within five months, before the next harvest. Hindenburg and Ludendorff back him. Everyone in the room knows this will bring the United States into the war. The admirals answer that no American army can cross the ocean in time to matter. The peace note you sent in December named no terms, and the Allies rejected it.",
+      "notes": [
+        {
+          "if": { "var": "us_anger", "min": 2 },
+          "text": "Washington's patience is already thin after the sinkings of 1915."
+        }
+      ],
+      "map": {
+        "focus": ["germany", "united-kingdom"],
+        "pins": ["pless", "london", "kiel", "lusitania"]
+      },
+      "choices": [
+        {
+          "label": "Agree to unrestricted submarine warfare",
+          "text": "From 1 February, sink every ship in the war zone on sight, neutrals included.",
+          "effects": { "army": 5, "diplomacy": -12 },
+          "flags": { "unrestricted": true },
+          "result": "In April the U-boats sink more shipping than in any month of the war, and London counts its weeks of food. Then Britain puts its ships into escorted convoys, and the losses fall.",
+          "historical": true
+        },
+        {
+          "label": "Refuse, and accept Wilson's mediation",
+          "text": "Keep the U-boats under the old rules, and ask the American President to bring both sides to the table.",
+          "effects": { "diplomacy": 10, "homeFront": -6, "army": -4 },
+          "flags": { "wilson_mediation": true },
+          "result": "You tell the Kaiser that you cannot answer for a war with America. The generals demand your dismissal and the nationalist press calls you a traitor, but the order is not given. In Washington, Wilson goes on speaking of a peace without victory."
+        },
+        {
+          "label": "Sink armed merchant ships only",
+          "text": "A middle course: attack without warning only those ships that carry guns.",
+          "effects": { "army": 2, "diplomacy": -6 },
+          "vars": { "us_anger": 2 },
+          "result": "From a periscope, an armed ship and an unarmed one look much the same. Mistakes are made, and each one is reported in the American newspapers."
+        }
+      ],
+      "events": [
+        {
+          "name": "Washington decides",
+          "if": { "flag": "unrestricted" },
+          "effects": { "diplomacy": -6 },
+          "flags": { "us_at_war": true },
+          "text": "The United States breaks off relations on 3 February. Then London publishes a telegram from your Foreign Secretary, Arthur Zimmermann, offering Mexico an alliance and the return of Texas, New Mexico and Arizona. On 6 April 1917 the United States declares war."
+        },
+        {
+          "name": "Washington decides",
+          "if": { "flag": "unrestricted", "is": false },
+          "check": {
+            "weights": { "diplomacy": 1 },
+            "vars": { "us_anger": -12 },
+            "target": 22
+          },
+          "success": {
+            "text": "The United States stays neutral. American loans and shells still reach the Allies, but no American army crosses the Atlantic."
+          },
+          "failure": {
+            "effects": { "diplomacy": -6 },
+            "flags": { "us_at_war": true },
+            "text": "One more ship goes down with Americans on board, and it is one too many. Wilson asks Congress for a declaration of war, and gets it."
+          }
+        }
+      ],
+      "history": "At Pless on 9 January 1917 the Kaiser ordered unrestricted submarine warfare from 1 February. Chancellor Bethmann Hollweg had opposed it for two years and gave way. The Zimmermann telegram was published on 1 March and the United States declared war on 6 April. The U-boats never starved Britain out, and about two million American soldiers reached France before the war ended."
+    },
+    {
+      "date": "3 March 1918",
+      "place": "Brest-Litovsk",
+      "title": "Peace in the East",
+      "dispatch": "Russia is beaten. Revolution has swept away the Tsar, and Lenin's Bolsheviks need peace at any price to keep their hold on power. When their delegate Trotsky tried to walk out of the talks, the army advanced almost unopposed toward Petrograd. Now the Russians will sign whatever is put in front of them. Ludendorff wants a belt of conquered land from the Baltic to the Black Sea. The Reichstag voted last July for a peace without forced annexations. Whatever terms you set here will be read in Paris, London and Washington.",
+      "notes": [
+        {
+          "if": { "flag": "us_at_war" },
+          "text": "American divisions are landing in France. Ludendorff wants every soldier he can find for one great attack in the west before they are ready."
+        }
+      ],
+      "map": {
+        "focus": ["germany", "russia"],
+        "pins": ["brest", "petrograd", "kiev", "berlin", "amiens"]
+      },
+      "choices": [
+        {
+          "label": "Offer peace without annexations",
+          "text": "Keep the Reichstag's promise: leave Russian soil in return for neutrality and grain.",
+          "effects": { "diplomacy": 10, "army": 6, "homeFront": 4 },
+          "flags": { "moderate_east": true },
+          "result": "The Bolsheviks sign at once. Divisions roll west by the trainload, and in neutral capitals Germany's talk of a moderate peace is taken seriously for the first time. Ludendorff is furious."
+        },
+        {
+          "label": "March on Petrograd",
+          "text": "Refuse to deal with revolutionaries. Overthrow the Bolsheviks and install a friendly government.",
+          "effects": { "army": -10, "treasury": -6, "diplomacy": -6 },
+          "result": "The army takes Petrograd and inherits a starving city and a civil war. The divisions meant for the west are policing Russia instead."
+        },
+        {
+          "label": "Dictate a conqueror's peace",
+          "text": "Strip Russia of Poland, the Baltic lands, Finland and Ukraine.",
+          "effects": { "treasury": 5, "army": -6, "diplomacy": -12 },
+          "flags": { "harsh_east": true },
+          "result": "Russia signs away about a third of its people and most of its coal. Around a million German soldiers stay in the east to hold the new lands and to collect grain that mostly never arrives. Allied newspapers print the terms as proof of what a German victory would mean.",
+          "historical": true
+        }
+      ],
+      "events": [
+        {
+          "name": "The spring offensive",
+          "check": {
+            "weights": { "army": 1 },
+            "bonus": [
+              {
+                "if": { "flag": "us_at_war" },
+                "add": -15
+              },
+              {
+                "if": { "flag": "moderate_east" },
+                "add": 6
+              }
+            ],
+            "target": 78
+          },
+          "success": {
+            "effects": { "army": -6, "homeFront": 4 },
+            "flags": { "west_holds": true },
+            "text": "On 21 March the army attacks in the west and breaks the British line. It cannot reach the Channel, but it ends the year on strong ground, and the Allies cannot break through either."
+          },
+          "failure": {
+            "effects": { "army": -22, "homeFront": -8 },
+            "flags": { "army_broken": true },
+            "text": "On 21 March the army attacks in the west. It gains more ground than any offensive since 1914 and loses the men it cannot replace. By summer the Allies are attacking, and Ludendorff calls 8 August, at Amiens, the black day of the German army."
+          }
+        }
+      ],
+      "history": "The Treaty of Brest-Litovsk (3 March 1918) took from Russia Poland, the Baltic provinces, Finland and Ukraine, with about a third of its population. Roughly a million German troops stayed in the east. The spring offensive in the west began on 21 March. It failed to win the war and left the army too weak to stop the Allied advance that followed."
+    },
+    {
+      "type": "treaty",
+      "date": "October 1918",
+      "place": "Berlin",
+      "title": "The Peace Note",
+      "dispatch": "The war has to end. Germany's allies are failing, and Bulgaria has already signed an armistice. Your note to President Wilson will propose the terms of an armistice and a peace. What you can ask for depends on what the army still holds, on how far the world trusts Germany's word, and on who is fighting you. Choose your terms, article by article.",
+      "notes": [
+        {
+          "if": { "flag": "army_broken" },
+          "text": "On 29 September Ludendorff told the Kaiser that the army needs an armistice at once."
+        },
+        {
+          "if": { "flag": "us_at_war" },
+          "text": "Wilson will talk only on the basis of his Fourteen Points, and he asks whether he is dealing with the German people or with their military masters."
+        },
+        {
+          "if": {
+            "all": [
+              { "flag": "west_holds" },
+              { "flag": "us_at_war", "is": false }
+            ]
+          },
+          "text": "The front in the west is holding, and no American army stands behind the Allies. They are as tired as you are."
+        }
+      ],
+      "map": {
+        "focus": ["germany", "france", "belgium", "alsace-lorraine", "russia"],
+        "pins": ["berlin", "kiel", "compiegne", "brest"]
+      },
+      "articles": [
+        {
+          "title": "Article I. The West",
+          "options": [
+            {
+              "label": "Leave Belgium and France, keep Alsace-Lorraine",
+              "text": "Return to the frontier of 1914.",
+              "vars": { "demand": 9 },
+              "result": "Germany offers to go back to the frontier of 1914 and no farther."
+            },
+            {
+              "label": "Leave Belgium and France, and return Alsace-Lorraine",
+              "text": "Give up everything taken in this war, and what was taken in 1871 as well.",
+              "vars": { "demand": 0 },
+              "effects": { "homeFront": -4 },
+              "result": "Belgium and northern France are to be evacuated, and Alsace-Lorraine goes back to France after 47 years.",
+              "historical": true
+            },
+            {
+              "label": "Keep Liège and the French ore fields",
+              "text": "Hold the Belgian fortress and the iron of Briey as security for the future.",
+              "vars": { "demand": 22 },
+              "effects": { "diplomacy": -6 },
+              "result": "Germany asks to keep a Belgian fortress and the richest iron field in France."
+            }
+          ]
+        },
+        {
+          "title": "Article II. The East",
+          "options": [
+            {
+              "label": "Let the border peoples vote",
+              "text": "Poles, Balts and Ukrainians choose their own governments, with neutral observers.",
+              "vars": { "demand": 7 },
+              "result": "The peoples between Germany and Russia are to choose their own governments."
+            },
+            {
+              "label": "Keep a German sphere in the east",
+              "text": "German princes and German garrisons from the Baltic to the Black Sea.",
+              "vars": { "demand": 16 },
+              "result": "Germany means to keep its hold on the east."
+            },
+            {
+              "label": "Withdraw from all Russian land",
+              "text": "Cancel the eastern treaties and bring the troops home.",
+              "vars": { "demand": 0 },
+              "result": "The eastern treaties are cancelled, and the troops are to come home.",
+              "historical": true
+            }
+          ]
+        },
+        {
+          "title": "Article III. Germany's Government",
+          "options": [
+            {
+              "label": "The Kaiser goes, and the Reichstag rules",
+              "text": "A Chancellor who answers to parliament, and the abdication of Wilhelm II.",
+              "vars": { "demand": 0 },
+              "effects": { "homeFront": 4 },
+              "result": "The Chancellor will answer to the Reichstag, and Wilhelm II will give up the throne.",
+              "historical": true
+            },
+            {
+              "label": "Reform, with the Kaiser kept as a figurehead",
+              "text": "Parliament governs, and the Emperor stays on as a constitutional monarch.",
+              "vars": { "demand": 6 },
+              "result": "Parliament is to govern, and the Kaiser remains as a monarch who reigns but does not rule."
+            },
+            {
+              "label": "No change at home",
+              "text": "How Germany is governed is no business of the American President.",
+              "vars": { "demand": 14 },
+              "effects": { "homeFront": -5 },
+              "result": "Germany tells Wilson that its constitution is not up for discussion."
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "name": "The Allies answer",
+          "check": {
+            "weights": { "army": 0.5, "diplomacy": 0.4 },
+            "vars": { "demand": -1 },
+            "bonus": [
+              {
+                "if": { "flag": "us_at_war" },
+                "add": -15
+              },
+              {
+                "if": { "flag": "army_broken" },
+                "add": -12
+              },
+              {
+                "if": { "flag": "harsh_east" },
+                "add": -6
+              },
+              {
+                "if": { "flag": "west_holds" },
+                "add": 6
+              }
+            ],
+            "target": 22
+          },
+          "success": {
+            "effects": { "homeFront": 8 },
+            "flags": { "treaty_signed": true },
+            "text": "The Allies agree to talk. An armistice is signed on the lines you proposed, and a peace conference follows with Germany at the table. It is not victory. It is a peace that Germany helped to write."
+          },
+          "failure": {
+            "effects": { "homeFront": -15, "army": -10 },
+            "text": "The Allies will not bargain. They set their own terms for an armistice, and on 11 November German delegates sign them in a railway carriage at Compiègne. The peace that follows is written without Germany in the room."
+          }
+        },
+        {
+          "name": "Revolution",
+          "if": { "meter": "homeFront", "max": 25 },
+          "flags": { "revolution": true },
+          "text": "Sailors at Kiel refuse orders in the first days of November, and their mutiny spreads from port to port and city to city. On 9 November a republic is proclaimed in Berlin."
+        }
+      ],
+      "history": "Prince Max of Baden asked President Wilson for an armistice on the night of 3 to 4 October 1918. Germany accepted the Fourteen Points, left the occupied west and gave up Brest-Litovsk, and the Kaiser's abdication was announced on 9 November. The armistice of 11 November was dictated. Germany had no part in writing the Treaty of Versailles (28 June 1919), which returned Alsace-Lorraine to France, limited the army to 100,000 men and demanded reparations."
+    }
+  ],
+  "objectives": [
+    {
+      "id": "britain",
+      "title": "Give Britain no cause for war in 1914",
+      "met": { "flag": "belgium_invaded", "is": false },
+      "note": "Germany invaded neutral Belgium on 4 August 1914, and Britain declared war that day. Historians still argue about whether Britain would have fought anyway."
+    },
+    {
+      "id": "america",
+      "title": "Keep the United States out of the war",
+      "met": { "flag": "us_at_war", "is": false },
+      "note": "Unrestricted submarine warfare from 1 February 1917 brought the United States into the war on 6 April."
+    },
+    {
+      "id": "home",
+      "title": "Keep the home front from breaking",
+      "met": { "flag": "revolution", "is": false },
+      "note": "The blockade and the neglect of food brought hunger, strikes and, in November 1918, revolution."
+    },
+    {
+      "id": "peace",
+      "title": "End the war with a negotiated peace",
+      "met": { "flag": "treaty_signed" },
+      "note": "Germany asked for an armistice only when its army was beaten, and the peace of 1919 was dictated to it."
+    }
+  ]
+}

@@ -1,0 +1,612 @@
+{
+  "id": "napoleonic",
+  "order": 3,
+  "title": "The Napoleonic Wars",
+  "years": "1793 to 1815",
+  "role": "the chief minister of France",
+  "power": "France",
+  "blurb": "As France's chief minister, carry the Republic and then Napoleon's Empire from the levée en masse to the Congress of Vienna.",
+  "briefing": "Paris, summer 1793. You are the chief minister of France, first to the Republic and then to the Emperor Napoleon. No one person held such a post for twenty-two years; you stand in for the ministers who did, Carnot and Talleyrand among them. You win no battles yourself. You decide who France fights, who it befriends and what it asks for. Be warned that France lost these wars in the end. Following Napoleon's every step will not be enough, so think about which of his decisions cost him his empire.",
+  "map": {
+    "base": "europe-1800",
+    "player": "france",
+    "tones": { "united-kingdom": "navy", "austria": "ochre", "russia": "gray" },
+    "key": [
+      ["player", "France (you)"],
+      ["navy", "Great Britain"],
+      ["ochre", "Austria"],
+      ["gray", "Russia"]
+    ],
+    "pins": {
+      "paris": [48.86, 2.35, "Paris", "w"],
+      "toulon": [43.12, 5.93, "Toulon", "s"],
+      "fleurus": [50.48, 4.55, "Fleurus", "n"],
+      "boulogne": [50.73, 1.61, "Boulogne", "w"],
+      "london": [51.51, -0.13, "London", "n"],
+      "trafalgar": [36.18, -6.03, "Trafalgar", "s"],
+      "ulm": [48.4, 9.99, "Ulm", "w"],
+      "austerlitz": [49.13, 16.76, "Austerlitz", "n"],
+      "vienna": [48.21, 16.37, "Vienna", "s"],
+      "berlin": [52.52, 13.4, "Berlin", "n"],
+      "jena": [50.93, 11.59, "Jena", "s"],
+      "tilsit": [55.08, 21.88, "Tilsit", "n"],
+      "petersburg": [59.94, 30.31, "St Petersburg", "w"],
+      "bayonne": [43.49, -1.47, "Bayonne", "n"],
+      "madrid": [40.42, -3.7, "Madrid"],
+      "lisbon": [38.72, -9.14, "Lisbon", "n"],
+      "bailen": [38.09, -3.78, "Bailén", "s"],
+      "kovno": [54.9, 23.9, "The Niemen", "s"],
+      "smolensk": [54.78, 32.05, "Smolensk", "s"],
+      "moscow": [55.75, 37.62, "Moscow", "n"],
+      "leipzig": [51.34, 12.37, "Leipzig", "s"],
+      "frankfurt": [50.11, 8.68, "Frankfurt", "s"]
+    }
+  },
+  "meters": { "army": 45, "treasury": 40, "homeFront": 50, "diplomacy": 30 },
+  "standing": [
+    {
+      "name": "The Continental System",
+      "if": { "flag": "continental_system" },
+      "from": 4,
+      "to": 7,
+      "effects": { "treasury": -3, "diplomacy": -3 },
+      "text": "Smugglers eat into the customs revenue, and merchants from Hamburg to Naples curse the blockade."
+    },
+    {
+      "name": "The Spanish ulcer",
+      "if": { "flag": "spanish_ulcer" },
+      "from": 6,
+      "to": 7,
+      "effects": { "army": -6, "treasury": -4 },
+      "text": "The war in Spain goes on. Guerrillas and Wellington's army swallow men and money, and nothing comes back."
+    },
+    {
+      "name": "An empty treasury",
+      "if": { "meter": "treasury", "max": 12 },
+      "effects": { "army": -4 },
+      "text": "The treasury is nearly empty. The armies go unpaid and live off the land they march through."
+    },
+    {
+      "name": "War weariness",
+      "if": { "meter": "homeFront", "max": 20 },
+      "effects": { "army": -4, "treasury": -3 },
+      "text": "Conscripts hide in the woods, and the prefects report that taxes cannot be collected."
+    }
+  ],
+  "turns": [
+    {
+      "date": "23 August 1793",
+      "place": "Paris",
+      "title": "The Fatherland in Danger",
+      "dispatch": "The Republic is at war with Austria, Prussia, Britain, Spain and the Dutch. Enemy armies have crossed the northern frontier, the Vendée is in revolt, and royalists are about to hand the naval base of Toulon to the British. The volunteers of 1792 are going home. Lazare Carnot, of the Committee of Public Safety, asks the Convention for something no state has tried before: to put the whole nation at the service of its armies until the enemy has been driven out.",
+      "map": {
+        "focus": ["france", "austria", "prussia", "united-kingdom", "spain"],
+        "pins": ["paris", "toulon", "fleurus", "london"]
+      },
+      "choices": [
+        {
+          "label": "Decree the levée en masse",
+          "text": "Conscript every unmarried man from 18 to 25, and requisition whatever the armies need.",
+          "effects": { "army": 20, "treasury": -8, "homeFront": -6 },
+          "flags": { "levee": true },
+          "result": "The decree passes. Young men shall go to battle, married men shall forge arms, and women shall make tents and serve in the hospitals. Within a year the Republic has about three quarters of a million men under arms, more than any king in Europe.",
+          "historical": true
+        },
+        {
+          "label": "Call for more volunteers",
+          "text": "Trust the patriotism of 1792 and appeal for new volunteer battalions.",
+          "effects": { "army": 1, "homeFront": 3 },
+          "result": "The clubs applaud and the recruiting tables stay half empty. The men who wanted to go went last year."
+        },
+        {
+          "label": "Ask the Coalition for terms",
+          "text": "Offer to give back the conquests of 1792 in return for peace.",
+          "effects": { "diplomacy": 4, "homeFront": -12, "army": -4 },
+          "result": "The kings ask for the frontier fortresses and a Bourbon on the throne. In Paris the crowds call it treason, and the generals wonder which side their government is on."
+        }
+      ],
+      "events": [
+        {
+          "name": "The campaigns of 1793 and 1794",
+          "check": {
+            "weights": { "army": 1 },
+            "target": 55
+          },
+          "success": {
+            "effects": { "homeFront": 8, "treasury": 5 },
+            "flags": { "republic_saved": true },
+            "text": "The new armies win at Wattignies in October and retake Toulon in December, where a young artillery officer named Bonaparte makes his name. In June 1794 the victory at Fleurus drives the Coalition out of Belgium. The Republic is saved."
+          },
+          "failure": {
+            "effects": { "army": -8, "homeFront": -10 },
+            "text": "The frontier fortresses fall one after another and the enemy winters on French soil. The Republic survives only because the allied kings are busy quarreling over Poland."
+          }
+        }
+      ],
+      "history": "The Convention decreed the levée en masse on 23 August 1793, and Carnot organized the armies it raised. By 1794 France had some 750,000 men under arms. Victories at Wattignies (October 1793) and Fleurus (June 1794) ended the danger of invasion."
+    },
+    {
+      "date": "August 1805",
+      "place": "Boulogne",
+      "title": "The Army of England",
+      "dispatch": "Twelve years on, General Bonaparte is Napoleon I, Emperor of the French, and you are his minister. Some 200,000 men, the finest army in Europe, are camped on the cliffs at Boulogne waiting to invade England. They need the fleet to hold the Channel for a few days, and Admiral Villeneuve has just taken it south to Cádiz instead. Meanwhile British gold has bought a new coalition. An Austrian army is marching into Bavaria, and the Russians are coming up behind it.",
+      "map": {
+        "focus": ["france", "united-kingdom", "austria", "russia"],
+        "pins": ["boulogne", "london", "trafalgar", "ulm", "austerlitz", "vienna"]
+      },
+      "choices": [
+        {
+          "label": "Wait for the fleet",
+          "text": "England is the real enemy. Keep the army on the coast until the ships come.",
+          "effects": { "army": -10, "homeFront": -6, "diplomacy": -4 },
+          "result": "The barges wait at their moorings while Austria and Russia overrun Bavaria, France's ally. The fleet never comes."
+        },
+        {
+          "label": "Divide the army",
+          "text": "Leave half on the Channel to keep England guessing, and send half to the Danube.",
+          "effects": { "army": -3, "treasury": -3 },
+          "result": "Half the army guards the coast for a crossing that cannot happen. The other half is too weak to finish the Austrians before winter."
+        },
+        {
+          "label": "March to the Danube",
+          "text": "Give up the invasion and turn the army against Austria before the Russians arrive.",
+          "effects": { "army": 8, "treasury": 6, "diplomacy": 6, "homeFront": 8 },
+          "result": "The army crosses Germany in weeks. An Austrian army surrenders at Ulm on 20 October, and on 2 December Napoleon destroys the Austrians and Russians together at Austerlitz. Austria makes peace and pays for the war.",
+          "historical": true
+        }
+      ],
+      "events": [
+        {
+          "name": "Trafalgar",
+          "effects": { "diplomacy": -4 },
+          "text": "On 21 October, off Cape Trafalgar, Admiral Nelson destroys the French and Spanish fleet. Britain cannot be invaded now. It will have to be fought some other way."
+        }
+      ],
+      "history": "Napoleon broke camp at the end of August 1805. He forced an Austrian army to surrender at Ulm (20 October) and won his greatest victory at Austerlitz (2 December). Nelson's victory at Trafalgar (21 October) ended any hope of invading Britain."
+    },
+    {
+      "date": "21 November 1806",
+      "place": "Berlin",
+      "title": "The Berlin Decree",
+      "dispatch": "Prussia chose this autumn to fight, and its army was destroyed in a single day at Jena and Auerstedt. The Emperor now sits in Berlin, master of Germany. Only Britain is out of reach, safe behind its navy and rich from its trade, and it has declared the coast from Brest to the Elbe under blockade. The Emperor wants to turn that weapon around and ruin the 'nation of shopkeepers' by shutting its goods out of every port in Europe. That will only work if every ruler on the continent obeys, willing or not.",
+      "map": {
+        "focus": ["france", "united-kingdom", "prussia", "german-states"],
+        "pins": ["berlin", "jena", "london", "lisbon"]
+      },
+      "choices": [
+        {
+          "label": "Offer Britain peace",
+          "text": "Propose that each side keep what it now holds.",
+          "effects": { "diplomacy": 2, "homeFront": -3 },
+          "result": "London answers that it will not leave Napoleon master of Europe from Holland to Naples. Talks earlier this year broke down the same way."
+        },
+        {
+          "label": "Close the continent to British trade",
+          "text": "Forbid all commerce with Britain in France and in every country France controls.",
+          "effects": { "treasury": -6, "diplomacy": -8 },
+          "flags": { "continental_system": true },
+          "result": "The decree forbids all trade with Britain. British exports to Europe fall, then find their way back in through Portugal, Sweden, Holland and a thousand smugglers' coves. Every gap in the wall means another country to coerce.",
+          "historical": true
+        },
+        {
+          "label": "Tax British goods instead of banning them",
+          "text": "Let neutral ships bring them in under license, at a heavy duty.",
+          "effects": { "treasury": 8, "diplomacy": 5 },
+          "flags": { "licensed_trade": true },
+          "result": "The customs houses fill, the allies are spared, and British merchants go on trading. The Emperor calls it a peace with shopkeepers. But there is no one he has to invade to make it work."
+        }
+      ],
+      "history": "The Berlin Decree of 21 November 1806 began the Continental System. It hurt British trade but never broke it, and from 1810 Napoleon himself sold licenses to trade with Britain. Enforcing the system drew France into Portugal and Spain in 1807 and 1808, and into Russia in 1812."
+    },
+    {
+      "date": "25 June 1807",
+      "place": "Tilsit, on the Niemen",
+      "title": "The Raft on the Niemen",
+      "dispatch": "After the victory at Friedland the Russian army is beaten, and Tsar Alexander asks to talk. The two emperors meet on a raft moored in the middle of the river Niemen, while the King of Prussia waits on the bank. Alexander's first words, it is said, are that he hates the English as much as Napoleon does. Russia can be made an ally. Prussia lost the war and has no cards to play. You must advise the Emperor on what to do with each of them.",
+      "map": {
+        "focus": ["france", "russia", "prussia"],
+        "pins": ["tilsit", "berlin", "petersburg"]
+      },
+      "choices": [
+        {
+          "label": "Ally with Russia and spare Prussia",
+          "text": "Take Prussia's Polish provinces and leave the rest of the kingdom whole.",
+          "effects": { "diplomacy": 10, "treasury": -2 },
+          "flags": { "russia_ally": true, "prussia_spared": true },
+          "result": "Prussia gives up its Polish lands and little else. The Emperor thinks it weakness. But a state that keeps its honor has less reason to wait for revenge."
+        },
+        {
+          "label": "Restore Poland and push Russia back",
+          "text": "Refuse the Tsar's hand, and rebuild a great Polish kingdom as a wall against Russia.",
+          "effects": { "army": -6, "diplomacy": -10 },
+          "result": "The Poles cheer. Alexander breaks off the talks, and the war in the east drags through another winter."
+        },
+        {
+          "label": "Ally with Russia and break Prussia",
+          "text": "Take half of Prussia's land, make it pay, and occupy it until it does.",
+          "effects": { "treasury": 8, "diplomacy": 5 },
+          "flags": { "russia_ally": true, "prussia_humbled": true },
+          "result": "Russia agrees to close its ports to Britain. Prussia loses half its land and people, owes a crushing indemnity and is occupied until it pays. In Berlin and Königsberg, officers and officials begin quietly to plan their revenge.",
+          "historical": true
+        }
+      ],
+      "history": "By the Treaties of Tilsit (7 and 9 July 1807) Russia became France's ally and agreed to close its ports to Britain. Prussia lost about half its territory and population and was occupied. Its humiliation produced the reforms of Stein, Scharnhorst and Hardenberg, and the army that fought France in 1813."
+    },
+    {
+      "date": "May 1808",
+      "place": "Bayonne",
+      "title": "The Spanish Crown",
+      "dispatch": "French troops crossed Spain last autumn to occupy Portugal, Britain's oldest ally, and more have followed them in. Spain is France's ally, but a weak one, and its royal family is at war with itself: King Charles IV has been forced to abdicate by his own son, Ferdinand. Father and son have both come to Bayonne to ask the Emperor to judge between them. In Madrid on 2 May the people rose against Marshal Murat's soldiers and were shot down. The Emperor sees a rotten dynasty and an empty throne.",
+      "map": {
+        "focus": ["france", "spain", "portugal"],
+        "pins": ["bayonne", "madrid", "bailen", "lisbon"]
+      },
+      "choices": [
+        {
+          "label": "Give the crown to Joseph Bonaparte",
+          "text": "Make both Bourbons abdicate, and put the Emperor's brother on the Spanish throne.",
+          "effects": { "army": -10, "treasury": -8, "diplomacy": -8 },
+          "flags": { "spanish_ulcer": true },
+          "result": "Charles and Ferdinand sign away the throne, and Joseph becomes King of Spain. The provinces rise at once. In July a whole French army corps surrenders to Spanish troops at Bailén, and a British army lands in Portugal.",
+          "historical": true
+        },
+        {
+          "label": "Recognize Ferdinand and bind him by marriage",
+          "text": "Send the son home as king, with a Bonaparte bride and a treaty of alliance.",
+          "effects": { "diplomacy": 6 },
+          "flags": { "spain_ally": true },
+          "result": "Ferdinand VII returns to Madrid with a Bonaparte princess promised to him and a treaty in his pocket. He is a poor ally. But Spaniards do not fight to the death against their own king."
+        },
+        {
+          "label": "Annex Spain north of the Ebro",
+          "text": "Leave the Bourbons their throne and take the northern provinces for France.",
+          "effects": { "army": -8, "treasury": 3, "diplomacy": -10 },
+          "flags": { "spanish_ulcer": true },
+          "result": "Spain is told to hand over a fifth of itself. It rises just the same, with its king at its head and British muskets in its hands."
+        }
+      ],
+      "history": "At Bayonne in May 1808 Napoleon made both Bourbons abdicate and gave Spain to his brother Joseph. The Peninsular War that followed lasted until 1814, tied down hundreds of thousands of French troops and gave Britain a foothold on the continent. Napoleon later called it his 'Spanish ulcer.'"
+    },
+    {
+      "date": "23 June 1812",
+      "place": "The Niemen",
+      "title": "The Road to Moscow",
+      "dispatch": "The alliance made at Tilsit is dead. The Tsar no longer trusts French power on his border, and he has broken with the Emperor over trade with Britain and over Poland. The Emperor has gathered the largest army Europe has ever seen, more than 600,000 men, half of them Germans, Poles, Italians and other allies. It stands on the Russian frontier. The plan is to beat the Russian army in one great battle near the border within three weeks. Your agents report that the Russians mean to retreat and let distance and winter do their fighting.",
+      "notes": [
+        {
+          "if": { "flag": "spanish_ulcer" },
+          "text": "Some of France's best troops are still tied down in Spain."
+        }
+      ],
+      "map": {
+        "focus": ["france", "russia", "prussia", "austria"],
+        "pins": ["kovno", "smolensk", "moscow", "leipzig", "paris"]
+      },
+      "choices": [
+        {
+          "label": "Halt at Smolensk and winter in Poland",
+          "text": "Advance no farther than Smolensk, and make the Tsar come to you. It asks a great deal of the supply wagons.",
+          "effects": { "diplomacy": -4 },
+          "flags": { "smolensk_halt": true },
+          "result": "The army stops at Smolensk in August, fortifies the line of the Dnieper and goes into winter quarters in Lithuania and Poland.",
+          "events": [
+            {
+              "name": "The winter on the Dnieper",
+              "check": {
+                "weights": { "army": 1 },
+                "target": 68
+              },
+              "success": {
+                "effects": { "army": -8 },
+                "text": "Disease and short rations cost tens of thousands of men, but the army is still an army in the spring, and the Tsar has a war on his own soil."
+              },
+              "failure": {
+                "effects": { "army": -28, "homeFront": -10, "diplomacy": -8 },
+                "flags": { "grande_armee_lost": true },
+                "text": "The wagons cannot feed so many men so far from home. Typhus, hunger and desertion empty the camps through a hard winter, and in the spring the Russians attack what is left. The army is destroyed without ever seeing Moscow."
+              }
+            }
+          ]
+        },
+        {
+          "label": "March on Moscow",
+          "text": "Follow the Russian army as far as it runs, and dictate peace in the old capital.",
+          "effects": { "army": -5 },
+          "flags": { "moscow": true },
+          "result": "The Russians give battle only at Borodino on 7 September, a slaughter that decides nothing. Moscow is taken a week later, and it burns. The Tsar does not answer a single letter.",
+          "events": [
+            {
+              "name": "The retreat",
+              "effects": { "army": -35, "homeFront": -12, "diplomacy": -10 },
+              "flags": { "grande_armee_lost": true },
+              "text": "The retreat begins on 19 October. Cold, hunger and Cossacks do the rest. Of more than 600,000 men who entered Russia, fewer than 100,000 march out."
+            }
+          ],
+          "historical": true
+        },
+        {
+          "label": "Make terms with the Tsar",
+          "text": "Let Russia trade as it likes, and keep the peace.",
+          "effects": { "diplomacy": 8, "homeFront": 4, "treasury": -4 },
+          "flags": { "russia_peace": true },
+          "result": "The Emperor rages that he is being asked to admit defeat to the English. But the army stays on the Niemen, and it stays alive."
+        }
+      ],
+      "events": [
+        {
+          "name": "The campaign of 1813",
+          "if": { "flag": "grande_armee_lost" },
+          "check": {
+            "weights": { "army": 1 },
+            "bonus": [
+              {
+                "if": { "flag": "prussia_spared" },
+                "add": 12
+              },
+              {
+                "if": { "flag": "spanish_ulcer" },
+                "add": -6
+              }
+            ],
+            "target": 58
+          },
+          "success": {
+            "effects": { "army": -5 },
+            "text": "Russia carries the war into Germany, and Austria joins it. A new French army of young conscripts holds the line of the Elbe through the autumn of 1813."
+          },
+          "failure": {
+            "effects": { "army": -12, "diplomacy": -8 },
+            "flags": { "leipzig_lost": true },
+            "text": "Prussia changes sides in March 1813, and Austria joins the Coalition in August. In October a new French army of young conscripts is beaten at Leipzig, the Battle of the Nations. Germany is lost."
+          }
+        },
+        {
+          "name": "The powers rearm",
+          "if": { "flag": "grande_armee_lost", "is": false },
+          "effects": { "diplomacy": -4 },
+          "text": "Europe does not stay quiet. Through 1813 British money knits Russia, Austria and Prussia into a new coalition. It is a cautious one, because the Grande Armée still exists."
+        }
+      ],
+      "history": "Napoleon crossed the Niemen on 24 June 1812 with more than 600,000 men. He fought at Borodino (7 September), entered Moscow a week later and began the retreat on 19 October. Fewer than 100,000 men came back. Prussia and Austria then joined Russia, and Napoleon lost Germany at Leipzig (16 to 19 October 1813)."
+    },
+    {
+      "date": "9 November 1813",
+      "place": "Frankfurt",
+      "title": "The Frankfurt Proposals",
+      "dispatch": "The allied sovereigns have reached Frankfurt and paused. Through a captured French diplomat, the Austrian minister Metternich sends an offer: peace, with France keeping its 'natural frontiers' of the Rhine, the Alps and the Pyrenees. Belgium and the left bank of the Rhine would stay French, a bigger France than any Bourbon king ever ruled. Germany, Italy, Holland and Spain would have to be given up. Metternich hints that the offer will not wait, because his allies would rather march on Paris.",
+      "notes": [
+        {
+          "if": { "flag": "leipzig_lost" },
+          "text": "What is left of the army that fought at Leipzig is back across the Rhine, exhausted and sick with typhus."
+        },
+        {
+          "if": { "flag": "grande_armee_lost", "is": false },
+          "text": "The Grande Armée is intact, and the allies know it. That is why they are offering terms instead of marching."
+        }
+      ],
+      "map": {
+        "focus": ["france", "austria", "prussia", "russia", "german-states"],
+        "pins": ["frankfurt", "leipzig", "paris", "vienna"]
+      },
+      "choices": [
+        {
+          "label": "Accept at once",
+          "text": "Send an envoy to Frankfurt with full powers and the answer yes.",
+          "effects": { "diplomacy": 14, "homeFront": 8 },
+          "flags": { "natural_frontiers": true },
+          "result": "The answer is yes, without conditions. Britain grumbles about Antwerp in French hands, but Metternich has the peace he wanted and holds the Coalition to it. The Emperor keeps his throne, and France keeps the Rhine."
+        },
+        {
+          "label": "Play for time",
+          "text": "Answer politely, agree to nothing, and raise a new army over the winter.",
+          "effects": { "army": 4, "homeFront": -8 },
+          "flags": { "frankfurt_refused": true },
+          "result": "The reply names a place for talks and says nothing about the terms. By the time the Emperor accepts them, in December, the allies have withdrawn the offer and are crossing the Rhine.",
+          "historical": true
+        },
+        {
+          "label": "Refuse, and call up the next class of conscripts",
+          "text": "An emperor does not bargain on his own frontier. Summon the boys of 1815 a year early.",
+          "effects": { "army": 8, "homeFront": -14, "treasury": -8, "diplomacy": -6 },
+          "flags": { "frankfurt_refused": true },
+          "result": "The conscripts are so young that the army calls them the Marie-Louises, after the Empress. Half of them never report. The allies read the refusal as proof that only Napoleon's fall will bring peace."
+        }
+      ],
+      "events": [
+        {
+          "name": "The campaign of France",
+          "if": { "flag": "frankfurt_refused" },
+          "check": {
+            "weights": { "army": 1 },
+            "bonus": [
+              {
+                "if": { "flag": "spanish_ulcer" },
+                "add": -5
+              }
+            ],
+            "target": 68
+          },
+          "success": {
+            "effects": { "army": -8, "homeFront": -6 },
+            "text": "The allies cross the Rhine at the new year and are checked in Champagne by an army that still outmatches any one of theirs. They fall back toward the frontier and agree to talk again."
+          },
+          "failure": {
+            "effects": { "army": -15, "homeFront": -12 },
+            "flags": { "paris_fallen": true },
+            "text": "The allies cross the Rhine at the new year. The Emperor fights a brilliant campaign with a handful of men, and he cannot be everywhere. Paris surrenders on 31 March 1814, the marshals refuse to fight on, and on 6 April Napoleon abdicates. He is sent to the island of Elba."
+          }
+        }
+      ],
+      "history": "Napoleon answered the Frankfurt proposals evasively in November 1813 and accepted them only in December, after the allies had withdrawn them. They invaded France in January 1814 and took Paris on 31 March. Napoleon abdicated on 6 April."
+    },
+    {
+      "type": "treaty",
+      "date": "May 1814",
+      "place": "Paris and Vienna",
+      "title": "The Peace",
+      "dispatch": "The fighting is over, and the map of Europe is to be redrawn at a congress in Vienna. Four great powers, Britain, Russia, Austria and Prussia, mean to settle everything among themselves. France's one advantage is that they already distrust each other: Russia wants all of Poland, Prussia wants all of Saxony, and Austria and Britain fear them both. You must decide what France asks for. Ask too much, and the four will close ranks against you.",
+      "notes": [
+        {
+          "if": { "flag": "paris_fallen" },
+          "text": "Allied troops are camped in Paris. Prince Talleyrand has persuaded the Tsar that only the old royal family can give France a government the powers will trust."
+        },
+        {
+          "if": { "flag": "natural_frontiers" },
+          "text": "France already holds the Rhine by the agreement made at Frankfurt, and the allies have put their names to it."
+        }
+      ],
+      "map": {
+        "focus": ["france", "united-kingdom", "russia", "austria", "prussia"],
+        "pins": ["paris", "vienna", "london", "berlin", "petersburg"]
+      },
+      "articles": [
+        {
+          "title": "Article I. Frontiers",
+          "options": [
+            {
+              "label": "The Rhine, the Alps and the Pyrenees",
+              "text": "Keep Belgium and the left bank of the Rhine.",
+              "vars": { "demand": 26 },
+              "result": "France claims its natural frontiers, Belgium and the Rhineland included."
+            },
+            {
+              "label": "Keep Belgium, give up the Rhineland",
+              "text": "Trade the German lands for the ones that speak French.",
+              "vars": { "demand": 16 },
+              "result": "France offers to leave the Rhineland and asks to keep Belgium."
+            },
+            {
+              "label": "The frontiers of 1792",
+              "text": "Give up the conquests. Keep old France, and a little more.",
+              "vars": { "demand": 4 },
+              "result": "France returns to the borders it had on 1 January 1792, with small gains in Savoy and along the northern frontier.",
+              "historical": true
+            }
+          ]
+        },
+        {
+          "title": "Article II. The Throne",
+          "options": [
+            {
+              "label": "A regency for Napoleon's son",
+              "text": "The Emperor steps down in favor of his three-year-old son, with the Empress as regent.",
+              "vars": { "demand": 12 },
+              "effects": { "homeFront": 2 },
+              "result": "France proposes the infant Napoleon II, with his Austrian mother as regent."
+            },
+            {
+              "label": "Restore the Bourbons",
+              "text": "Louis XVIII, brother of the guillotined king, reigns under a written charter.",
+              "vars": { "demand": -14 },
+              "effects": { "homeFront": -6 },
+              "result": "Louis XVIII takes the throne and grants a constitutional charter. France tells the kings of Europe that it stands for legitimate monarchy, as they do.",
+              "historical": true
+            },
+            {
+              "label": "Napoleon keeps the throne",
+              "text": "The Emperor made this France, and he stays.",
+              "vars": { "demand": 24 },
+              "effects": { "homeFront": 4, "army": 3 },
+              "result": "France insists that the Emperor Napoleon remains its sovereign."
+            }
+          ]
+        },
+        {
+          "title": "Article III. What France Owes",
+          "options": [
+            {
+              "label": "No indemnity and no occupation",
+              "text": "France pays nothing, the allied armies go home, and the Louvre keeps its treasures.",
+              "vars": { "demand": 6 },
+              "effects": { "treasury": 4 },
+              "result": "France asks to pay nothing, to be evacuated at once and to keep the art its armies carried home.",
+              "historical": true
+            },
+            {
+              "label": "Offer an indemnity",
+              "text": "Pay the allies' costs to speed them on their way.",
+              "vars": { "demand": 0 },
+              "effects": { "treasury": -10 },
+              "result": "France offers to pay the allies' costs if their armies leave quickly."
+            },
+            {
+              "label": "Pay nothing, and ask for every lost colony",
+              "text": "Britain must hand back all the islands it took, from the Caribbean to the Indian Ocean.",
+              "vars": { "demand": 20 },
+              "result": "France asks to pay nothing and to have back every colony Britain took."
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "name": "The four powers answer",
+          "check": {
+            "base": 34,
+            "weights": { "army": 0.3, "diplomacy": 0.5 },
+            "vars": { "demand": -1 },
+            "bonus": [
+              {
+                "if": { "flag": "natural_frontiers" },
+                "add": 14
+              },
+              {
+                "if": { "flag": "paris_fallen" },
+                "add": -8
+              },
+              {
+                "if": { "flag": "grande_armee_lost" },
+                "add": -4
+              },
+              {
+                "if": { "flag": "spanish_ulcer" },
+                "add": -3
+              },
+              {
+                "if": { "flag": "prussia_spared" },
+                "add": 4
+              }
+            ],
+            "target": 20
+          },
+          "success": {
+            "effects": { "diplomacy": 8 },
+            "flags": { "treaty_signed": true },
+            "text": "The powers accept. At Vienna, France's envoy turns their quarrel over Poland and Saxony to account, and in January 1815 Britain and Austria sign a secret alliance with France against Russia and Prussia. France is once again one of the five great powers of Europe."
+          },
+          "failure": {
+            "effects": { "diplomacy": -10, "homeFront": -8, "treasury": -10 },
+            "text": "The four powers close ranks. France is told its terms: the frontiers of 1790, an indemnity of 700 million francs and an allied army of occupation in its fortresses. Its envoys are left to wait in the corridors of the congress."
+          }
+        }
+      ],
+      "history": "The first Treaty of Paris (30 May 1814) left France its frontiers of 1792 and asked for no indemnity, and Louis XVIII took the throne. At Vienna, Talleyrand used the quarrel over Poland and Saxony to make a secret alliance with Britain and Austria on 3 January 1815. After Napoleon's return and Waterloo (18 June 1815), a second treaty cut France back to its frontiers of 1790, with an indemnity of 700 million francs and an army of occupation."
+    }
+  ],
+  "objectives": [
+    {
+      "id": "republic",
+      "title": "Save the Republic from invasion",
+      "met": { "flag": "republic_saved" },
+      "note": "The levée en masse of 1793 gave France the largest army in Europe, and the victory at Fleurus in June 1794 ended the danger."
+    },
+    {
+      "id": "spain",
+      "title": "Keep Spain an ally instead of an enemy",
+      "met": { "flag": "spanish_ulcer", "is": false },
+      "note": "Napoleon put his brother on the Spanish throne in 1808. The war that followed drained France until 1814."
+    },
+    {
+      "id": "russia",
+      "title": "Keep the Grande Armée out of the Russian winter",
+      "met": { "flag": "grande_armee_lost", "is": false },
+      "note": "Napoleon marched on Moscow in 1812 and lost about five men in every six."
+    },
+    {
+      "id": "vienna",
+      "title": "Keep France a great power at the peace",
+      "met": { "flag": "treaty_signed" },
+      "note": "By the first Treaty of Paris (30 May 1814) and at the Congress of Vienna, Talleyrand won France lenient terms and a place among the great powers."
+    }
+  ]
+}
