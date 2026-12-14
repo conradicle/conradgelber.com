@@ -438,9 +438,15 @@
 @media (max-width:900px){
   .board-main{grid-template-columns:1fr}
   .map{position:static}
-  .meters{grid-template-columns:repeat(2,1fr)}
+  .meters{grid-template-columns:repeat(2,minmax(0,1fr))}
   .meter:nth-child(3){border-left:0}
   .meter:nth-child(n+3){border-top:1px solid var(--chy-ink)}
+}
+@media (max-width:480px){
+  .meter{grid-template-columns:auto 1fr;min-width:0}
+  .meter-name{grid-column:1 / -1}
+  .meter-value{text-align:left}
+  .meter-delta{min-width:0}
 }
 @media (prefers-reduced-motion:reduce){
   .seal{transition:none}

@@ -377,7 +377,7 @@ function renderVerdict() {
     check(v.words >= d.minWords, v.words ? `Closing answer: ${v.words} words. A pass needs ${d.minWords}.` : `No closing answer. A pass needs ${d.minWords} words.`));
   fill($('verdict-objectives'), v.objectives.map((o) => h('li.objective' + (o.met ? '.is-met' : '.is-unmet'), null,
     h('p.objective-head', null, h('span.tag' + (o.met ? '.tag-match' : '.tag-differ'), null, o.met ? '◆ Met' : '◇ Not met'), ' ', h('span.objective-title', null, o.title)),
-    h('p.objective-note', null, o.note))));
+    h('p.objective-note', null, h('span.record-key', null, 'What really happened'), ' ', o.note))));
   go('verdict', 'verdict-title');
 }
 
