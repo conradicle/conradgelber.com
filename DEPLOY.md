@@ -1042,7 +1042,9 @@ Everything that decides a result runs in Pages Functions, so none of it is in
 the browser's code:
 
 - `functions/_lib/chancellery/wars/*.json`: one scenario file per war. A new
-  file here is a new war; nothing else needs to know about it.
+  file here is a new war, once `npm --prefix play-src run chancellery:data`
+  has copied it into the generated `wars/index.js` beside it (the Pages
+  build cannot import JSON directly).
 - `functions/_lib/chancellery/engine.js`: the one engine that reads them
   (meters, events, the dice, objectives, the pass rule).
 - `functions/_lib/chancellery/server.js` and `teacher.js`: storage, practice
