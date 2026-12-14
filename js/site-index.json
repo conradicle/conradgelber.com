@@ -114,6 +114,11 @@
     },
     {
       "group": "Games",
+      "title": "Chancellery",
+      "url": "/chancellery/"
+    },
+    {
+      "group": "Games",
       "title": "Tidewright",
       "url": "/tidewright/"
     },

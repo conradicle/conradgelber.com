@@ -1026,3 +1026,84 @@ passport (purity, fill, strength, edge, fit), and `&blend=tough`, `even` or
 hold the models to the triangle budget and cover the smelting, pouring,
 hammering, grinding, rigging and storm rules, and the forecast, captains,
 pay, upgrades and save.
+
+## The /chancellery/ game
+
+A classroom history game: the student is the chief minister of one great
+power through one war, in eight dispatches, and a teacher grades it pass or
+fail from a dashboard at `/chancellery/teacher/`.
+
+What Pages serves is in `chancellery/`: `index.html`, `chancellery.css`, the
+bundled `chancellery.js`, the teacher page in `teacher/` and one map per war
+in `maps/`. Both pages also load `/play/play.css`. Bump `?v=` on a `.js` or
+`.css` link whenever that file changes.
+
+Everything that decides a result runs in Pages Functions, so none of it is in
+the browser's code:
+
+- `functions/_lib/chancellery/wars/*.json`: one scenario file per war. A new
+  file here is a new war; nothing else needs to know about it.
+- `functions/_lib/chancellery/engine.js`: the one engine that reads them
+  (meters, events, the dice, objectives, the pass rule).
+- `functions/_lib/chancellery/server.js` and `teacher.js`: storage, practice
+  runs and the dashboard's tables and CSV.
+- `functions/chancellery/api/`: the endpoints the two pages call.
+
+The browser is sent a dispatch and the labels of its choices. Effects, which
+choice is the historical one, the objectives and the history text stay on the
+server until a turn has been played. `test/chancellery-wars.test.mjs` fails
+if any of that text turns up in the bundles.
+
+A scenario file has the war's title and briefing, its map (`base`, `player`,
+`tones`, `pins`), four starting meters, eight `turns` and four `objectives`.
+A turn has a dated `dispatch`, three `choices` (exactly one marked
+`historical`), optional `events`, and one or two sentences of `history` for
+the end screen. The last turn is `"type": "treaty"` with three `articles` of
+three options each. Run `validateScenario` (the tests do) after editing one.
+No long dashes anywhere in game text; the tests check that too.
+
+Source for the pages is in `play-src/src/chancellery/`. After changing it:
+
+```
+npm --prefix play-src run build:chancellery
+```
+
+After adding or editing a war, rebuild the war list and the maps (the maps
+need the border files in `play-src/data/borderline/raw/`, the same ones
+Borderline uses):
+
+```
+npm --prefix play-src run chancellery:data
+```
+
+Map licenses: the files in `chancellery/maps/` are made from CShapes-Europe
+(CC BY-NC-SA 4.0) and, for the Napoleonic Wars, historical-basemaps
+(GPL-3.0). The page's footer credits both.
+
+Storage is its own D1 database, `conradgelber-chancellery`, bound as
+`CHANCELLERY_DB` in `wrangler.jsonc`, with migrations in `db/chancellery/`.
+It holds class codes and graded attempts. Practice runs are never stored.
+It shares nothing with the private hub.
+
+One-time setup (already done for the live site):
+
+```
+npx wrangler@4.150.0 d1 migrations apply conradgelber-chancellery --remote
+npx wrangler@4.150.0 pages secret put TEACHER_PASSWORD --project-name conradgelber-com
+npx wrangler@4.150.0 pages secret put CHANCELLERY_SECRET --project-name conradgelber-com
+```
+
+`TEACHER_PASSWORD` is what the teacher types at `/chancellery/teacher/`
+(eight characters or more). Setting it again changes the password and signs
+every teacher out. `CHANCELLERY_SECRET` is any long random string. Without
+both, the game answers that it is not set up yet instead of running.
+
+To run it locally, put test values for both in `.dev.vars` (git-ignored),
+then:
+
+```
+npx wrangler@4.150.0 d1 migrations apply conradgelber-chancellery --local
+npx wrangler@4.150.0 pages dev . --port 8815
+```
+
+Tests: `node --test test/chancellery-api.test.mjs test/chancellery-wars.test.mjs`.

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.30.0",
+    "date": "2026-12-14",
+    "title": "Chancellery",
+    "bullets": [
+      "Added Chancellery, a history game made for classes: play the chief minister of a great power through one war in eight dispatches, then compare each choice with what really happened.",
+      "Three wars to choose from, each with a map of Europe at the time: the Franco-Prussian War, the Great War and the Napoleonic Wars.",
+      "Students join with a class code from their teacher, and teachers can see their class's results."
+    ]
+  },
+  {
     "version": "1.29.0",
     "date": "2026-12-11",
     "title": "Tidewright",
