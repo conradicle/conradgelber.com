@@ -1,0 +1,553 @@
+{
+  "id": "franco-prussian",
+  "title": "The Franco-Prussian War",
+  "years": "1866 to 1871",
+  "role": "Otto von Bismarck, Minister-President of Prussia",
+  "power": "Prussia",
+  "blurb": "As Bismarck, steer Prussia from victory over Austria to a war with France and a German Empire.",
+  "briefing": "Berlin, summer 1866. You are Otto von Bismarck, Minister-President of Prussia. You command no armies. You advise the King, steer the diplomats and hold the purse. Your aim is a Germany united under Prussia. Austria stood in the way yesterday, and France will tomorrow. Wars are won before they begin: by choosing who fights, who stays home, and who appears to have started it.",
+  "map": {
+    "base": "europe-1870",
+    "player": "ngc",
+    "tones": {
+      "france": "navy",
+      "austria-hungary": "ochre",
+      "bavaria": "gray",
+      "wurttemberg": "gray",
+      "baden": "gray",
+      "hesse": "gray"
+    },
+    "pins": {
+      "berlin": [52.52, 13.4, "Berlin"],
+      "vienna": [48.21, 16.37, "Vienna"],
+      "nikolsburg": [48.81, 16.64, "Nikolsburg"],
+      "koniggratz": [50.21, 15.83, "Königgrätz"],
+      "munich": [48.14, 11.58, "Munich"],
+      "stuttgart": [48.78, 9.18, "Stuttgart"],
+      "essen": [51.46, 7.01, "Essen"],
+      "ems": [50.33, 7.72, "Bad Ems"],
+      "paris": [48.86, 2.35, "Paris"],
+      "london": [51.51, -0.13, "London"],
+      "brussels": [50.85, 4.35, "Brussels"],
+      "sedan": [49.7, 4.94, "Sedan"],
+      "metz": [49.12, 6.18, "Metz"],
+      "strasbourg": [48.58, 7.75, "Strasbourg"],
+      "versailles": [48.8, 2.13, "Versailles"]
+    }
+  },
+  "meters": { "army": 55, "treasury": 55, "homeFront": 55, "diplomacy": 50 },
+  "standing": [
+    {
+      "name": "The cost of war",
+      "from": 5,
+      "to": 7,
+      "effects": { "treasury": -6 },
+      "text": "War loans and requisitions drain the treasury."
+    },
+    {
+      "name": "An empty treasury",
+      "if": { "meter": "treasury", "max": 15 },
+      "effects": { "army": -5 },
+      "text": "The treasury is nearly empty. Pay and supplies for the army fall behind."
+    },
+    {
+      "name": "Unrest at home",
+      "if": { "meter": "homeFront", "max": 20 },
+      "effects": { "army": -4, "diplomacy": -3 },
+      "text": "Protests spread at home. Foreign envoys take note, and so do the recruits."
+    }
+  ],
+  "turns": [
+    {
+      "date": "23 July 1866",
+      "place": "Nikolsburg, Moravia",
+      "title": "The Road to Vienna",
+      "dispatch": "Three weeks ago the army broke the Austrians at Königgrätz. The road to Vienna lies open. The King and his generals want a victory march through the Austrian capital and a slice of Bohemia. Cholera is spreading in the camps. In Paris, Napoleon III has offered to mediate and is asking what France will receive for standing aside. You must advise the King on terms for Austria.",
+      "map": { "focus": ["ngc", "austria-hungary"], "pins": ["koniggratz", "nikolsburg", "vienna", "paris"] },
+      "choices": [
+        {
+          "label": "Offer Austria a lenient peace",
+          "text": "Take no Austrian land and hold no parade in Vienna. Ask only that Austria leave German affairs to Prussia.",
+          "effects": { "diplomacy": 10, "homeFront": -5 },
+          "flags": { "austria_reconciled": true },
+          "result": "The King is bitter and the generals call you faint-hearted, but he signs. Austria keeps its lands and its pride, and has no defeat to avenge.",
+          "historical": true
+        },
+        {
+          "label": "March on Vienna",
+          "text": "Let the army take the capital and dictate terms from the Emperor's own palace.",
+          "effects": { "army": -8, "diplomacy": -12, "homeFront": 6 },
+          "flags": { "austria_bitter": true },
+          "result": "The regiments parade through Vienna while cholera thins their ranks. France moves troops toward the Rhine, and the Austrians swear to repay the insult."
+        },
+        {
+          "label": "Annex Austrian territory",
+          "text": "Take Austrian Silesia and part of Bohemia as the price of defeat.",
+          "effects": { "treasury": 5, "homeFront": 4, "diplomacy": -9 },
+          "flags": { "austria_bitter": true },
+          "result": "Prussia gains land and a permanent enemy. In Vienna, the war party now has a cause."
+        }
+      ],
+      "history": "Bismarck threatened to resign to get his way. Under the preliminary peace of Nikolsburg (26 July 1866) and the Peace of Prague (23 August), Austria lost no land to Prussia, paid a modest indemnity and withdrew from German affairs. Prussia annexed Hanover, Hesse-Kassel, Nassau and Frankfurt instead."
+    },
+    {
+      "date": "August 1866",
+      "place": "Berlin",
+      "title": "South of the Main",
+      "dispatch": "The old German Confederation is dissolved. North of the River Main, Prussia is building a North German Confederation. South of it, Bavaria, Württemberg and Baden fought as Austria's allies and now wait for their peace terms. Napoleon III insists the south must stay independent, and his ambassador hints that France wants land on the Rhine as compensation. The southern ministers fear Paris more than Berlin.",
+      "map": { "focus": ["ngc", "bavaria", "wurttemberg", "baden", "hesse", "france"], "pins": ["berlin", "munich", "stuttgart", "paris"] },
+      "choices": [
+        {
+          "label": "Sign secret defensive alliances",
+          "text": "Give the southern states mild peace terms. In return they sign secret treaties placing their armies under Prussian command if Germany is attacked.",
+          "effects": { "diplomacy": 5 },
+          "flags": { "south_treaties": true },
+          "result": "Bavaria, Württemberg and Baden sign. On paper the south stays independent, as France demanded. In a war of defense, their armies are yours.",
+          "historical": true
+        },
+        {
+          "label": "Force the south into the Confederation",
+          "text": "Absorb the southern states now, while their armies are beaten.",
+          "effects": { "diplomacy": -14, "homeFront": -4, "army": -3 },
+          "flags": { "south_resentful": true },
+          "result": "Napoleon III moves troops to the Rhine. Prussia is not ready for a second war this summer, and you must back down. The south stays outside, and now fears Berlin as well as Paris."
+        },
+        {
+          "label": "Leave the south alone",
+          "text": "Take a cash indemnity and let the southern states go their own way.",
+          "effects": { "treasury": 6, "homeFront": -3 },
+          "result": "The southern courts pay and breathe out. Their armies remain their own, and their envoys are soon welcome guests in Paris and Vienna."
+        }
+      ],
+      "history": "In August 1866 Bismarck gave Württemberg, Baden and Bavaria easy peace terms together with secret offensive and defensive alliances that put their armies under the King of Prussia in wartime. He made the treaties public in March 1867, during the Luxembourg crisis, as a warning to France."
+    },
+    {
+      "date": "Spring 1868",
+      "place": "Berlin",
+      "title": "Steel and Timetables",
+      "dispatch": "The war of 1866 taught two lessons. Railways carried our corps to the frontier faster than the Austrians could march, and the Austrian artillery outshot ours. General von Moltke asks for money to plan mobilization by rail, line by line and hour by hour. Alfred Krupp of Essen offers steel cannon that load at the breech. The French are rearming with a fine new rifle, the Chassepot. The budget will stretch to one priority.",
+      "map": { "focus": ["ngc", "france"], "pins": ["berlin", "essen", "paris"] },
+      "choices": [
+        {
+          "label": "Fund Krupp guns and railway plans",
+          "text": "Buy steel breech-loading artillery and pay for the General Staff's railway mobilization plans.",
+          "effects": { "army": 15, "treasury": -12 },
+          "result": "Krupp's steel guns reach the batteries, and the General Staff drafts a railway timetable for every corps. The treasury feels it.",
+          "historical": true
+        },
+        {
+          "label": "Cut taxes and keep the old guns",
+          "text": "Ease the burden on taxpayers. The army that beat Austria is good enough.",
+          "effects": { "treasury": 8, "homeFront": 6, "army": -4 },
+          "result": "Parliament cheers the lighter budget. The gunners keep their old cannon, and Moltke keeps his plans in a drawer."
+        },
+        {
+          "label": "Build a battle fleet",
+          "text": "Spend the money on ironclad warships to challenge France at sea.",
+          "effects": { "treasury": -10, "army": 1, "diplomacy": -4 },
+          "result": "Keels are laid on the Baltic and the North Sea. The fleet will not be ready for years, and the French navy remains many times larger."
+        }
+      ],
+      "history": "After 1866 Prussia re-equipped its field artillery with Krupp steel breech-loaders, which outranged the French bronze muzzle-loaders in 1870. Moltke's General Staff planned mobilization by rail in detail, and in 1870 the German states put far more men on the frontier in the first weeks than France did."
+    },
+    {
+      "date": "13 July 1870",
+      "place": "Berlin",
+      "title": "The Ems Telegram",
+      "dispatch": "Spain offered its empty throne to Prince Leopold of Hohenzollern, a relative of the King. France raged at the thought of Hohenzollerns on two of its borders, and yesterday the prince withdrew. Paris wants more. This morning at Bad Ems the French ambassador, Count Benedetti, stopped the King on the promenade and asked him to promise that the candidacy would never be renewed. The King politely declined. His account has just reached you by telegraph, with leave to inform the press. Generals von Roon and von Moltke are dining at your table.",
+      "map": { "focus": ["ngc", "france"], "pins": ["ems", "berlin", "paris"] },
+      "choices": [
+        {
+          "label": "Edit the telegram and publish it",
+          "text": "Cut the King's courteous phrases so the text reads as a curt dismissal of the ambassador, then release it to the newspapers and the embassies tonight.",
+          "effects": { "homeFront": 10, "diplomacy": 8 },
+          "flags": { "france_declared_first": true },
+          "result": "Berlin reads that the King has snubbed France. Paris reads that France has been insulted, and crowds shout for war. On 19 July France declares war. To all Europe, and to south Germany, France is the aggressor.",
+          "historical": true
+        },
+        {
+          "label": "Publish the telegram as written",
+          "text": "Give the press the King's full account, courtesies and all.",
+          "effects": { "homeFront": -4, "diplomacy": 2 },
+          "flags": { "prussia_struck_first": true },
+          "result": "The full text shows a polite King and a pushy ambassador. Tempers cool. But the quarrel over who leads Europe remains, and when war comes weeks later it is Prussia that must find the pretext. Abroad, you look like the aggressor."
+        },
+        {
+          "label": "Give France its guarantee",
+          "text": "Advise the King to promise that no Hohenzollern will ever sit on the Spanish throne.",
+          "effects": { "homeFront": -12, "diplomacy": -6 },
+          "flags": { "prussia_struck_first": true },
+          "result": "Paris celebrates a diplomatic triumph, and the German press speaks of humiliation. To recover, Prussia later picks the quarrel itself and marches without the sympathy of Europe."
+        }
+      ],
+      "history": "Bismarck shortened the King's telegram so that it read like a blunt rebuff and released it on the evening of 13 July 1870. French opinion took it as an insult, and France declared war on 19 July. Because France declared first, the south German treaties applied and no great power came to its aid."
+    },
+    {
+      "date": "25 July 1870",
+      "place": "Berlin",
+      "title": "The Neutrals",
+      "dispatch": "It is war. Everything now turns on who else joins. Vienna has not forgotten 1866 and is weighing its choices. London fears above all for Belgium, whose neutrality the powers guaranteed in 1839. In your files lies a draft treaty in Count Benedetti's own handwriting, from 1866, in which France sought Prussian help in taking Belgium. The southern kings must decide whether their treaties bind them.",
+      "notes": [
+        {
+          "if": { "all": [{ "flag": "south_treaties" }, { "flag": "france_declared_first", "is": false }] },
+          "text": "Because Prussia opened hostilities, the southern courts argue that a defensive treaty does not apply."
+        }
+      ],
+      "map": { "focus": ["ngc", "france", "austria-hungary", "united-kingdom", "belgium", "bavaria", "wurttemberg", "baden"], "pins": ["berlin", "vienna", "london", "brussels", "metz"] },
+      "choices": [
+        {
+          "label": "Send Benedetti's draft to The Times",
+          "text": "Let London read, in the ambassador's own hand, that France wanted Belgium.",
+          "effects": { "diplomacy": 10 },
+          "flags": { "britain_reassured": true },
+          "result": "The Times of London prints the draft. British opinion turns sharply against Napoleon III, and London obtains fresh pledges from both sides to respect Belgium. Britain will stay out.",
+          "historical": true
+        },
+        {
+          "label": "Offer Vienna a prize for its friendship",
+          "text": "Promise Austria support in the Balkans if it stays out of the war.",
+          "effects": { "diplomacy": -2 },
+          "result": "Vienna listens politely and commits to nothing. An offer made in wartime looks like fear."
+        },
+        {
+          "label": "Leave diplomacy and trust the army",
+          "text": "Say nothing abroad. The troop trains are the only argument that matters.",
+          "effects": { "army": 3, "diplomacy": -5 },
+          "result": "The Foreign Office goes quiet while the troop trains roll. Abroad, the silence is read as arrogance."
+        }
+      ],
+      "events": [
+        {
+          "name": "The southern armies",
+          "if": { "all": [{ "flag": "south_treaties" }, { "flag": "france_declared_first" }] },
+          "effects": { "army": 10, "homeFront": 5 },
+          "flags": { "south_fighting": true },
+          "text": "Bavaria, Württemberg and Baden honor their treaties and mobilize under Prussian command. For the first time, all Germany marches together."
+        },
+        {
+          "name": "The southern armies",
+          "if": { "all": [{ "flag": "south_treaties" }, { "flag": "france_declared_first", "is": false }] },
+          "check": { "weights": { "diplomacy": 1 }, "target": 60 },
+          "success": {
+            "effects": { "army": 8 },
+            "flags": { "south_fighting": true },
+            "text": "After days of argument, the southern kings decide that the treaties bind them and mobilize under Prussian command."
+          },
+          "failure": {
+            "effects": { "army": -4 },
+            "text": "Bavaria declares that a defensive treaty does not cover a war Prussia began. The southern armies stay home."
+          }
+        },
+        {
+          "name": "The southern armies",
+          "if": { "flag": "south_treaties", "is": false },
+          "effects": { "army": -6 },
+          "text": "The southern states declare neutrality. Their armies stay in barracks, and the upper Rhine lies open to France."
+        },
+        {
+          "name": "Vienna decides",
+          "if": { "flag": "austria_reconciled" },
+          "text": "Austria stays neutral. With no lost provinces to avenge, and with Russia watching its border, Vienna finds no reason to fight."
+        },
+        {
+          "name": "Vienna decides",
+          "if": { "flag": "austria_bitter" },
+          "check": { "weights": { "diplomacy": 1 }, "bonus": [{ "if": { "flag": "france_declared_first" }, "add": 10 }], "target": 62 },
+          "success": {
+            "text": "Austria arms but does not move. Your diplomacy has left it without a pretext."
+          },
+          "failure": {
+            "effects": { "army": -12 },
+            "flags": { "austria_hostile": true },
+            "text": "Austria mobilizes in Bohemia to take revenge for 1866. Whole corps must stay behind to watch the frontier."
+          }
+        },
+        {
+          "name": "The frontier battles",
+          "check": { "weights": { "army": 1 }, "target": 62 },
+          "success": {
+            "effects": { "army": -5, "homeFront": 5 },
+            "flags": { "frontier_won": true },
+            "text": "The German armies win bloody victories at Wörth, Spicheren and Gravelotte. Marshal Bazaine's army is shut up in the fortress of Metz."
+          },
+          "failure": {
+            "effects": { "army": -12, "homeFront": -8 },
+            "text": "The French Chassepot rifle cuts down the attacking columns. The invasion stalls near the frontier with heavy losses."
+          }
+        }
+      ],
+      "history": "On 25 July 1870 The Times published the draft treaty Benedetti had given Bismarck in 1866. Britain stayed neutral and signed treaties with both sides to protect Belgium. Austria, treated leniently in 1866 and warned off by Russia, also stayed out, while the south German states fought beside Prussia."
+    },
+    {
+      "date": "2 September 1870",
+      "place": "Sedan",
+      "title": "The Emperor's Sword",
+      "dispatch": "Napoleon III has surrendered at Sedan with an army of more than 100,000 men. You met him this morning in a weaver's cottage on the road to Donchery. He says he is a prisoner and cannot make peace for France. Reports from Paris speak of crowds in the streets and talk of a republic. The German press and the generals demand Alsace and Lorraine. The road to Paris is open.",
+      "notes": [
+        {
+          "if": { "flag": "frontier_won", "is": false },
+          "text": "The victory came later and cost more than Moltke promised. The army is tired."
+        }
+      ],
+      "map": { "focus": ["ngc", "france", "alsace-lorraine"], "pins": ["sedan", "metz", "strasbourg", "paris"] },
+      "choices": [
+        {
+          "label": "Demand Alsace and Lorraine",
+          "text": "Make the cession of Strasbourg and Metz the price of any peace, and besiege Paris until France agrees.",
+          "effects": { "homeFront": 8, "diplomacy": -6, "army": -4 },
+          "result": "On 4 September Paris proclaims a republic. Its foreign minister, Jules Favre, answers that France will give up not an inch of its territory nor a stone of its fortresses. The war goes on.",
+          "historical": true
+        },
+        {
+          "label": "Offer a quick peace for money alone",
+          "text": "Ask for an indemnity and no territory, and end the war this autumn.",
+          "effects": { "diplomacy": 8, "homeFront": -10, "treasury": 5 },
+          "result": "The new republic hesitates, tempted. In Germany the newspapers rage that the blood of Wörth and Gravelotte is being sold for gold. The talks drag on while both sides arm."
+        },
+        {
+          "label": "Bargain with the captive Emperor",
+          "text": "Offer to restore Napoleon III to his throne in exchange for a quick treaty.",
+          "effects": { "diplomacy": -5, "army": -5, "homeFront": -3 },
+          "result": "Weeks pass in secret talks with the Empress and with Bazaine in Metz. Nothing comes of them, and meanwhile the republic raises new armies in the provinces."
+        }
+      ],
+      "events": [
+        {
+          "name": "The siege of Paris",
+          "check": { "weights": { "army": 1 }, "bonus": [{ "if": { "flag": "frontier_won" }, "add": 5 }], "target": 62 },
+          "success": {
+            "effects": { "army": -3 },
+            "flags": { "siege_holding": true },
+            "text": "German troops ring Paris by 19 September, and Metz surrenders in October with its whole army. Léon Gambetta escapes the capital by balloon and raises new armies on the Loire, but they cannot break the siege."
+          },
+          "failure": {
+            "effects": { "army": -9, "homeFront": -6 },
+            "text": "Léon Gambetta escapes Paris by balloon and raises new armies on the Loire. They maul the thin German lines, and French irregulars cut the railways behind them."
+          }
+        }
+      ],
+      "history": "Bismarck demanded Alsace and part of Lorraine. The new Government of National Defense refused, the Germans besieged Paris from 19 September 1870, and the war lasted five more months."
+    },
+    {
+      "date": "November 1870",
+      "place": "Versailles",
+      "title": "An Emperor for Germany",
+      "dispatch": "Headquarters is in the town of Louis XIV's palace while Paris starves inside the siege lines. Victory has stirred all Germany, and now is the moment to bring the southern states into one empire. But King Ludwig II of Bavaria guards his independence, and Württemberg watches what Bavaria does. Your own King dislikes the very title of Emperor. The southern envoys are waiting in the next room.",
+      "notes": [
+        {
+          "if": { "flag": "south_fighting", "is": false },
+          "text": "The southern states stayed out of the fighting. Their envoys have come to listen, but they owe you nothing."
+        }
+      ],
+      "map": { "focus": ["ngc", "bavaria", "wurttemberg", "baden", "hesse"], "pins": ["versailles", "paris", "munich", "stuttgart", "berlin"] },
+      "choices": [
+        {
+          "label": "Grant Bavaria special rights",
+          "text": "Let Bavaria and Württemberg keep their own armies in peacetime, their postal services and their railways. Quietly pay King Ludwig to invite your King to take the crown.",
+          "effects": { "treasury": -5, "diplomacy": 4 },
+          "result": "You draft a letter for King Ludwig to sign, offering the imperial crown to the King of Prussia.",
+          "events": [
+            {
+              "name": "The southern crowns",
+              "if": { "flag": "south_fighting" },
+              "effects": { "homeFront": 10 },
+              "flags": { "germany_unified": true },
+              "text": "Ludwig II signs. On 18 January 1871, in the Hall of Mirrors at Versailles, the German princes proclaim King Wilhelm as German Emperor."
+            },
+            {
+              "name": "The southern crowns",
+              "if": { "flag": "south_fighting", "is": false },
+              "check": { "weights": { "diplomacy": 1 }, "target": 78 },
+              "success": {
+                "effects": { "homeFront": 8 },
+                "flags": { "germany_unified": true },
+                "text": "Even without a shared war, your terms are generous enough. Ludwig II signs, and in January 1871 the German princes proclaim King Wilhelm as German Emperor."
+              },
+              "failure": {
+                "text": "Bavaria takes your offer under advisement and stays outside. Without the comradeship of a shared war, Munich sees no reason to hurry."
+              }
+            }
+          ],
+          "historical": true
+        },
+        {
+          "label": "Demand one centralized state",
+          "text": "No special rights. One army and one government, ruled from Berlin.",
+          "effects": { "homeFront": 3, "diplomacy": -8 },
+          "result": "You tell the envoys that Germany will have one army and one government.",
+          "events": [
+            {
+              "name": "The southern crowns",
+              "check": { "weights": { "diplomacy": 1 }, "bonus": [{ "if": { "flag": "south_fighting" }, "add": 8 }], "target": 96 },
+              "success": {
+                "effects": { "homeFront": 8 },
+                "flags": { "germany_unified": true },
+                "text": "Against all expectation the southern kings give way, and a single German state is proclaimed at Versailles."
+              },
+              "failure": {
+                "text": "Bavaria refuses outright and Württemberg follows. An empire is proclaimed without the south: a larger Prussia and nothing more."
+              }
+            }
+          ]
+        },
+        {
+          "label": "Wait until the war is over",
+          "text": "Finish with France first. Unity can be settled calmly in peacetime.",
+          "effects": { "diplomacy": 2, "homeFront": -5 },
+          "result": "The moment passes. When peace returns, so do the old jealousies, and the southern courts rediscover their friends in Vienna and Paris."
+        }
+      ],
+      "history": "Bismarck won over Bavaria and Württemberg with reserved rights, such as their own peacetime armies and postal services, and secretly paid Ludwig II from the confiscated fortune of the House of Hanover. The German Empire was proclaimed in the Hall of Mirrors on 18 January 1871."
+    },
+    {
+      "type": "treaty",
+      "date": "26 February 1871",
+      "place": "Versailles",
+      "title": "The Peace",
+      "dispatch": "Paris has capitulated and an armistice holds. France has elected a National Assembly, which has sent the old statesman Adolphe Thiers to make peace. He will sign what he must, but the Assembly has to ratify it. Terms that are too harsh may be refused outright. Choose yours, article by article.",
+      "notes": [
+        {
+          "if": { "flag": "austria_hostile" },
+          "text": "Austria's army still stands on the Bohemian frontier, and Thiers knows it."
+        },
+        {
+          "if": { "flag": "siege_holding", "is": false },
+          "text": "The siege cost more than expected. The army wants to go home, and Thiers knows that too."
+        }
+      ],
+      "map": { "focus": ["ngc", "france", "alsace-lorraine"], "pins": ["versailles", "paris", "metz", "strasbourg"] },
+      "articles": [
+        {
+          "title": "Article I. Territory",
+          "options": [
+            {
+              "label": "Alsace and part of Lorraine, with Metz",
+              "text": "Annex Alsace, except the fortress of Belfort, and the part of Lorraine around Metz.",
+              "vars": { "demand": 18 },
+              "effects": { "homeFront": 6 },
+              "result": "The new frontier runs along the crest of the Vosges and west of Metz.",
+              "historical": true
+            },
+            {
+              "label": "Alsace only",
+              "text": "Take Strasbourg and Alsace. Leave Metz and French-speaking Lorraine to France.",
+              "vars": { "demand": 10 },
+              "effects": { "homeFront": 2 },
+              "result": "Strasbourg becomes German. Metz stays French, to the disgust of the generals."
+            },
+            {
+              "label": "No annexations",
+              "text": "Take no land. Require France to demolish its eastern fortresses.",
+              "vars": { "demand": 2 },
+              "effects": { "homeFront": -8, "diplomacy": 6 },
+              "result": "France keeps its provinces. The German press is furious."
+            }
+          ]
+        },
+        {
+          "title": "Article II. Indemnity",
+          "options": [
+            {
+              "label": "Six billion francs",
+              "text": "Demand the largest war indemnity in history.",
+              "vars": { "demand": 20 },
+              "effects": { "treasury": 14 },
+              "result": "Six billion francs: more than any nation has ever paid."
+            },
+            {
+              "label": "Five billion francs",
+              "text": "A vast sum, to be paid within three years.",
+              "vars": { "demand": 14 },
+              "effects": { "treasury": 12 },
+              "result": "Five billion francs, due within three years.",
+              "historical": true
+            },
+            {
+              "label": "Two billion francs",
+              "text": "Enough to cover the cost of the war, and no more.",
+              "vars": { "demand": 6 },
+              "effects": { "treasury": 5 },
+              "result": "Two billion francs, enough to cover what the war cost."
+            }
+          ]
+        },
+        {
+          "title": "Article III. Guarantees",
+          "options": [
+            {
+              "label": "Occupation until the indemnity is paid",
+              "text": "German troops hold northern and eastern France until the last franc arrives, and parade once through Paris.",
+              "vars": { "demand": 8 },
+              "result": "German troops will hold the eastern departments as security, and will march once down the Champs-Élysées.",
+              "historical": true
+            },
+            {
+              "label": "Withdraw at once",
+              "text": "Bring the army home as soon as the treaty is signed.",
+              "vars": { "demand": 0 },
+              "effects": { "diplomacy": 5 },
+              "result": "The army will go home as soon as the ink is dry."
+            },
+            {
+              "label": "A permanent garrison and a limit on the French army",
+              "text": "Keep German troops in the forts of Paris and cap the size of the French army by treaty.",
+              "vars": { "demand": 22 },
+              "effects": { "diplomacy": -10 },
+              "result": "You demand German garrisons in the forts of Paris and a French army capped by treaty."
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "name": "Thiers and the Assembly",
+          "check": {
+            "weights": { "army": 0.5, "diplomacy": 0.3 },
+            "vars": { "demand": -1 },
+            "bonus": [
+              { "if": { "flag": "siege_holding" }, "add": 8 },
+              { "if": { "flag": "frontier_won" }, "add": 4 },
+              { "if": { "flag": "austria_hostile" }, "add": -12 }
+            ],
+            "target": 20
+          },
+          "success": {
+            "flags": { "treaty_signed": true },
+            "text": "Thiers signs, and the National Assembly at Bordeaux ratifies by a wide margin. The war is over."
+          },
+          "failure": {
+            "effects": { "army": -8, "homeFront": -10, "treasury": -8 },
+            "text": "Thiers lays down his pen. The Assembly will not ratify such terms, and Gambetta calls for war to the bitter end. The fighting resumes with no end in sight."
+          }
+        }
+      ],
+      "history": "By the Treaty of Frankfurt (10 May 1871) France ceded Alsace and part of Lorraine, including Metz, paid five billion francs and was occupied until it paid, which it did by 1873. The loss of Alsace-Lorraine poisoned relations between France and Germany until 1914."
+    }
+  ],
+  "objectives": [
+    {
+      "id": "france_first",
+      "title": "Get France to declare war first",
+      "met": { "flag": "france_declared_first" },
+      "note": "France declared war on 19 July 1870 after the Ems telegram, so Prussia looked like the injured party."
+    },
+    {
+      "id": "austria_neutral",
+      "title": "Keep Austria neutral",
+      "met": { "flag": "austria_hostile", "is": false },
+      "note": "The lenient peace of 1866 left Austria with nothing to avenge in 1870."
+    },
+    {
+      "id": "unify_south",
+      "title": "Unite the south German states with the north",
+      "met": { "flag": "germany_unified" },
+      "note": "The secret treaties of 1866, a shared war and special rights for Bavaria brought the south into the German Empire in January 1871."
+    },
+    {
+      "id": "treaty",
+      "title": "Sign a treaty that ends the war",
+      "met": { "flag": "treaty_signed" },
+      "note": "The Treaty of Frankfurt was signed on 10 May 1871."
+    }
+  ]
+}

@@ -1,8 +1,10 @@
 // Pages Functions config for the site (the static files need none).
-// Only the private hub uses it: /login, /logout and /hub/* (see ADDING_TOOLS.md).
+// The private hub uses it: /login, /logout and /hub/* (see ADDING_TOOLS.md).
+// So does Chancellery (/chancellery/api/*), with a database of its own.
 // Pages serves this file publicly, like the rest of the repo: never put a
-// secret here. PIN_SALT_B64, PIN_HASH_B64 and SESSION_SECRET are Pages
-// secrets, set with `wrangler pages secret put`.
+// secret here. PIN_SALT_B64, PIN_HASH_B64 and SESSION_SECRET (the hub), and
+// TEACHER_PASSWORD and CHANCELLERY_SECRET (Chancellery), are Pages secrets,
+// set with `wrangler pages secret put`.
 {
   "name": "conradgelber-com",
   "pages_build_output_dir": ".",
@@ -13,6 +15,12 @@
       "database_name": "conradgelber-hub",
       "database_id": "f40b0995-51ed-4704-a02c-f4e626896a87",
       "migrations_dir": "db/migrations"
+    },
+    {
+      "binding": "CHANCELLERY_DB",
+      "database_name": "conradgelber-chancellery",
+      "database_id": "3e9562e9-7889-4c7c-bc27-4266335a1b75",
+      "migrations_dir": "db/chancellery"
     }
   ]
 }
