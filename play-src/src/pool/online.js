@@ -68,7 +68,7 @@ export class Online {
     this.acks = new Map();
     this.session = null;
     page.addEventListener('visibilitychange', () => this.visible());
-    for (const type of ['pointerdown', 'keydown']) page.addEventListener(type, () => this.active(), { passive: true });
+    for (const type of ['pointerdown', 'keydown']) page.addEventListener(type, () => this.tapped(), { passive: true });
   }
 
   // ─── Rooms ──────────────────────────────────────────────────────────────
@@ -117,6 +117,7 @@ export class Online {
   }
 
   shoot(seq, input) {
+    this.tapped(); // a shot can come without a touch or key, as from a screen reader
     return this.request('game:shot', { seq, input });
   }
 
@@ -294,7 +295,9 @@ export class Online {
   // ─── Through the relay ──────────────────────────────────────────────────
 
   viaRelay(times) {
+    const first = !this.relay;
     this.relay = times;
+    if (first) this.awake();
     this.askedForId = false;
     this.after('renew', times.renewMs, () => this.renew());
     if (!this.timers.idle) this.active();
@@ -355,6 +358,16 @@ export class Online {
     ws.close(1000);
   }
 
+  tapped() {
+    this.awake();
+    this.active();
+  }
+
+  /** This player is here: they tapped, or came back. However busy the game, it pauses a while after the last time. */
+  awake() {
+    if (this.relay?.tapMs && this.wanted) this.after('tap', this.relay.tapMs, () => this.pause());
+  }
+
   /** Someone is playing: a tap, a key, a frame sent, or a shot arriving. */
   active() {
     if (!this.relay || !this.wanted) return;
@@ -374,13 +387,14 @@ export class Online {
     if (this.paused || !this.wanted) return;
     this.paused = true;
     clearTimeout(this.retryTimer);
-    this.drop(['renew', 'stuck', 'idle']);
+    this.drop(['renew', 'stuck', 'idle', 'tap']);
     this.failAcks('Disconnected.');
     this.h.onPaused?.(true);
   }
 
   resume() {
     this.paused = false;
+    this.awake();
     this.retry = 0;
     this.h.onPaused?.(false);
     this.connect(false).catch(() => {});

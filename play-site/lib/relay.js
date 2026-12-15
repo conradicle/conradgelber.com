@@ -30,6 +30,7 @@ const TIMINGS = {
   renewMs: 270_000, // the page opens its next socket
   hiddenMs: 60_000, // the page closes its socket when its tab is hidden this long
   idleMs: 600_000, // and when nothing has happened for this long
+  tapMs: 1_200_000, // or this long without a tap or key here, even if bots or the others play on
   maxMs: 290_000, // the relay ends a socket itself, before Vercel's 300 s limit ends the function
   pingMs: 25_000,
 };
@@ -183,7 +184,7 @@ export function createRelay({ env = process.env, timings = {}, hosts = {}, log =
     let gone = false;
     worker.on('error', (e) => (gone = Boolean(own.seat) && e.message.endsWith(' 403'))); // always followed by close
     worker.on('open', () => {
-      browser.send(JSON.stringify({ t: 'relay', d: { renewMs: t.renewMs, hiddenMs: timings.hiddenMs ?? own.hiddenMs ?? t.hiddenMs, idleMs: t.idleMs } }));
+      browser.send(JSON.stringify({ t: 'relay', d: { renewMs: t.renewMs, hiddenMs: timings.hiddenMs ?? own.hiddenMs ?? t.hiddenMs, idleMs: t.idleMs, tapMs: t.tapMs } }));
       for (const data of waiting) worker.send(data);
       waiting = [];
     });

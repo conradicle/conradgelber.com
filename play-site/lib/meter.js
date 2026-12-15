@@ -8,7 +8,6 @@ export const LIMIT_REACHED = 'Online play has reached its limit for now. Games o
 export const SWITCHED_OFF = 'Online play is switched off right now. Games on one device still work.';
 
 export const PLAYER_LIMIT = 'You have used your two hours of online play for today. Games on one device still work.';
-export const ADDRESS_LIMIT = 'Online play from this network has reached its limit for today. Games on one device still work.';
 
 const ANSWER_MS = 3_000;
 /** After a no, stay off this long before asking again. */
@@ -66,7 +65,7 @@ export function createPlayerCheck({ url, secret, fetch = globalThis.fetch, log =
       if (known) return known;
       const said = await ask({ url, secret, fetch }, { player, ip }).catch((e) => void log(`player refused: time played unavailable (${e.message})`));
       if (said?.allowed === true) return null;
-      const reason = said ? (said.why === 'address' ? ADDRESS_LIMIT : PLAYER_LIMIT) : SWITCHED_OFF;
+      const reason = said ? PLAYER_LIMIT : SWITCHED_OFF;
       if (said) {
         if (refused.size >= 1_000) refused.clear();
         refused.set(player, { reason, until: Date.now() + REST_MS });

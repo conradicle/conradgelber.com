@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Online } from '../wire/online.js';
 
-const TIMES = { renewMs: 270_000, hiddenMs: 60_000, idleMs: 600_000 };
+const TIMES = { renewMs: 270_000, hiddenMs: 60_000, idleMs: 600_000, tapMs: 1_200_000 };
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
 
 /** A page, a token store and a room server that keeps one seat per token. */
@@ -272,6 +272,32 @@ test('with nobody playing for ten minutes it pauses until a tap', async (t) => {
   assert.equal(w.sockets.length, opened);
   await tap();
   assert.equal(status(), 'live');
+});
+
+test('moves by others keep it open only until 20 minutes without a tap here', async (t) => {
+  const { w, transport, pass, tap, status } = setup(t, { token: 'tok' });
+  await transport.ready;
+  let move = 100;
+  const watch = async (minutes) => {
+    for (let i = 0; i < minutes; i++) {
+      w.last = move++;
+      w.sockets.filter((s) => s.readyState === 1).at(-1)?.say({ t: 'state', d: w.view() });
+      await pass(60_000);
+    }
+  };
+  await watch(19);
+  assert.equal(status(), 'live');
+  await tap();
+  await watch(19);
+  assert.equal(status(), 'live', 'a tap starts the 20 minutes again');
+  await watch(1);
+  assert.equal(status(), 'paused');
+  await tap();
+  assert.equal(status(), 'live');
+  await watch(19);
+  assert.equal(status(), 'live');
+  await watch(1);
+  assert.equal(status(), 'paused');
 });
 
 test("a renewal does not count as play", async (t) => {

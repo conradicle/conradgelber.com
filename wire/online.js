@@ -7,8 +7,9 @@
  * relay says so in its first frame ({ t: 'relay' }), and then this also
  *   renews   opens the next socket and takes the seat on it before closing
  *            the last one, so the room never sees the player leave
- *   pauses   closes the socket when the tab is hidden or nobody is playing,
- *            and comes back when the tab is shown or tapped
+ *   pauses   closes the socket when the tab is hidden, nobody is playing, or
+ *            this player has not tapped for a long while, and comes back when
+ *            the tab is shown or tapped
  * Without that frame, as on conradgelber.com, neither happens.
  */
 import { WS_PATH } from './protocol.js';
@@ -39,7 +40,10 @@ export class Online {
     this.timers = {};
     this.ready = new Promise((resolve) => (this.settle = resolve));
     this.onVisible = () => this.visible();
-    this.onTap = () => this.active();
+    this.onTap = () => {
+      this.awake();
+      this.active();
+    };
     page.addEventListener('visibilitychange', this.onVisible);
     for (const type of ['pointerdown', 'keydown']) page.addEventListener(type, this.onTap, { passive: true });
     this.connect();
@@ -93,7 +97,7 @@ export class Online {
   }
 
   send(t, d) {
-    this.active();
+    this.onTap(); // a move can come without a touch or key, as from a screen reader
     return this.ask(this.link, t, d);
   }
 
@@ -179,7 +183,9 @@ export class Online {
   // ─── Through the relay ──────────────────────────────────────────────────
 
   viaRelay(times) {
+    const first = !this.relay;
     this.relay = times;
+    if (first) this.awake();
     this.after('renew', times.renewMs, () => this.renew());
     if (!this.timers.idle) this.active();
     if (this.page.hidden) this.visible();
@@ -216,6 +222,11 @@ export class Online {
     link.ws.close(1000);
   }
 
+  /** This player is here: they tapped, or came back. However busy the game, it pauses a while after the last time. */
+  awake() {
+    if (this.relay?.tapMs && !this.done) this.after('tap', this.relay.tapMs, () => this.pause());
+  }
+
   /** Someone is playing: a tap, a key, a move sent, or news in the game. */
   active() {
     if (!this.relay || this.done) return;
@@ -235,7 +246,7 @@ export class Online {
   pause() {
     if (this.paused || this.done) return;
     this.paused = true;
-    for (const name of ['renew', 'retry', 'idle']) clearTimeout(this.timers[name]);
+    for (const name of ['renew', 'retry', 'idle', 'tap']) clearTimeout(this.timers[name]);
     const links = [this.link, this.next];
     this.next = null;
     for (const l of links) l?.ws.close(1000);
@@ -244,6 +255,7 @@ export class Online {
 
   resume() {
     this.paused = false;
+    this.awake();
     this.tries = 0;
     this.connect();
   }

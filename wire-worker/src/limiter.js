@@ -6,7 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
  * named by a SHA-256 of the IP, so the address itself is never a name or a
  * stored value, and the counts live only in memory. A relayed player's object
  * also stores, for an hour, the codes of the rooms that player was let into.
- * Separate objects hold a relayed player's or address's time played today.
+ * Separate objects hold a relayed player's time played today.
  */
 
 export const WINDOW_MS = 60_000;
@@ -26,13 +26,12 @@ export const LIMITS = {
 const KNOWN_MS = 3_600_000;
 
 /**
- * Time connected through the relay, per day. Vercel charges for a running
- * instance, so one person connected alone costs as much as a full room, and
- * the whole relay has five instance-hours a day (meter.js). An address has its
- * own limit because clearing cookies gets a player a new ID; everyone on it at
- * once counts as one stretch of time.
+ * Time connected through the relay, per player per day. There is no limit per
+ * address: a whole school shares one. Clearing cookies does get a player a new
+ * ID and a new two hours, and then only the relay's own five hours a day
+ * (meter.js) stand in the way.
  */
-export const DAY_MINUTES = { player: 120, address: 240 };
+export const PLAYER_DAY_MIN = 120;
 /** A socket through the relay lasts at most this long, so each one opened counts up to this much. */
 const SOCKET_MS = 300_000;
 /** Midnight in Miami, where the players are. */
@@ -109,13 +108,10 @@ async function counter(env, key) {
 }
 
 /** May this player open another socket today? Counts it if so; a refusal costs nothing. */
-export async function playTime(env, { player, ip }) {
-  const [own, address] = await Promise.all([counter(env, `relay-time-player:${player}`), counter(env, `relay-time-address:${ip}`)]);
-  const [ownLeft, addressLeft] = await Promise.all([own.minutesLeft(DAY_MINUTES.player), address.minutesLeft(DAY_MINUTES.address)]);
-  if (ownLeft <= 0) return { allowed: false, why: 'player' };
-  if (addressLeft <= 0) return { allowed: false, why: 'address' };
-  const [left] = await Promise.all([own.minutesLeft(DAY_MINUTES.player, true), address.minutesLeft(DAY_MINUTES.address, true)]);
-  return { allowed: true, leftMin: Math.max(0, Math.round(left)) };
+export async function playTime(env, player) {
+  const own = await counter(env, `relay-time-player:${player}`);
+  if ((await own.minutesLeft(PLAYER_DAY_MIN)) <= 0) return { allowed: false, why: 'player' };
+  return { allowed: true, leftMin: Math.max(0, Math.round(await own.minutesLeft(PLAYER_DAY_MIN, true))) };
 }
 
 /**

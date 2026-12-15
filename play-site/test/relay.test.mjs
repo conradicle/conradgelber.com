@@ -7,7 +7,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import WebSocket, { WebSocketServer } from 'ws';
 import { createRelay } from '../lib/relay.js';
 import { newPlayerCookie, readPlayer } from '../lib/player.js';
-import { ADDRESS_LIMIT, LIMIT_REACHED, PLAYER_LIMIT, SWITCHED_OFF } from '../lib/meter.js';
+import { LIMIT_REACHED, PLAYER_LIMIT, SWITCHED_OFF } from '../lib/meter.js';
 
 const ENV = { RELAY_SECRET: 'relay-secret', PLAYER_SECRET: 'player-secret' };
 
@@ -66,7 +66,7 @@ test('frames pass both ways, after a first frame with the renewal times', async 
   await once(ws, 'open');
   ws.send('echo');
   await until(() => ws.frames.includes('echoed'));
-  assert.deepEqual(JSON.parse(ws.frames[0]), { t: 'relay', d: { renewMs: 270000, hiddenMs: 60000, idleMs: 600000 } });
+  assert.deepEqual(JSON.parse(ws.frames[0]), { t: 'relay', d: { renewMs: 270000, hiddenMs: 60000, idleMs: 600000, tapMs: 1200000 } });
   assert.equal(up.requests[0].url, '/play/ws?room=K7Q2');
   ws.close();
   await until(() => up.sockets[0].closedWith);
@@ -85,7 +85,7 @@ test('Pool goes to its own Worker path, and its tab may stay hidden for two minu
   for (const path of ['/pool/ws?room=KSJGZZ', '/api/relay?up=pool&create=1']) {
     const ws = open(path);
     await until(() => ws.frames.length === 1);
-    assert.deepEqual(JSON.parse(ws.frames[0]).d, { renewMs: 270000, hiddenMs: 120000, idleMs: 600000 });
+    assert.deepEqual(JSON.parse(ws.frames[0]).d, { renewMs: 270000, hiddenMs: 120000, idleMs: 600000, tapMs: 1200000 });
   }
   assert.deepEqual(up.requests.map((r) => r.url), ['/pool/ws?room=KSJGZZ', '/pool/ws?create=1']);
   assert.equal(up.players.length, 2, 'the same daily limit counts');
@@ -328,11 +328,6 @@ test('a player past their day is told so, and pays for no memory', async (t) => 
   assert.equal(up.players.length, 1);
 });
 
-test('an address past its day is told so', async (t) => {
-  const { open } = await setup(t, { player: () => ({ allowed: false, why: 'address' }) });
-  assert.deepEqual(await open().ended, { code: 4429, reason: ADDRESS_LIMIT });
-});
-
 test('one player past their day does not stop another', async (t) => {
   const { up, open } = await setup(t, { player: (n) => (n === 1 ? { allowed: false, why: 'player' } : { allowed: true }) });
   await open().ended;
@@ -352,5 +347,5 @@ test('no clear answer about a player keeps them out', async (t) => {
 });
 
 test('close reasons fit in a close frame', () => {
-  for (const reason of [LIMIT_REACHED, SWITCHED_OFF, PLAYER_LIMIT, ADDRESS_LIMIT]) assert.ok(Buffer.byteLength(reason) <= 123, reason);
+  for (const reason of [LIMIT_REACHED, SWITCHED_OFF, PLAYER_LIMIT]) assert.ok(Buffer.byteLength(reason) <= 123, reason);
 });

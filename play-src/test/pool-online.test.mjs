@@ -5,7 +5,7 @@ const stores = [new Map(), new Map()];
 [globalThis.sessionStorage, globalThis.localStorage] = stores.map((m) => ({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }));
 const { Online } = await import('../src/pool/online.js');
 
-const TIMES = { renewMs: 270_000, hiddenMs: 120_000, idleMs: 600_000 };
+const TIMES = { renewMs: 270_000, hiddenMs: 120_000, idleMs: 600_000, tapMs: 1_200_000 };
 const flush = async () => { for (let i = 0; i < 6; i++) await new Promise(setImmediate); };
 
 /** A page and a room server with one seat. */
@@ -157,6 +157,27 @@ test('with nobody playing for ten minutes it pauses until a tap', async (t) => {
   assert.deepEqual(of('paused'), [true]);
   await tap();
   assert.equal(w.seated.size, 1);
+  assert.deepEqual(of('paused'), [true, false]);
+});
+
+test('shots by the other player keep it open only until 20 minutes without a tap here', async (t) => {
+  const { w, online, pass, tap, of } = setup(t);
+  await online.create(host);
+  const watch = async (minutes) => {
+    for (let i = 0; i < minutes; i++) {
+      w.sockets.filter((s) => s.readyState === 1).at(-1)?.say({ t: 'game:aim', d: {} });
+      await pass(60_000);
+    }
+  };
+  await watch(19);
+  await tap();
+  await watch(19);
+  assert.deepEqual(of('paused'), [], 'a tap starts the 20 minutes again');
+  await watch(1);
+  assert.deepEqual(of('paused'), [true]);
+  assert.equal(w.seated.size, 0);
+  await tap();
+  await watch(19);
   assert.deepEqual(of('paused'), [true, false]);
 });
 

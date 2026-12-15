@@ -63,35 +63,14 @@ test('the day starts again at midnight in Miami', async (t) => {
   assert.equal((await m.ask()).allowed, true);
 });
 
-test('new IDs from one address still stop after four hours, and other addresses carry on', async (t) => {
-  const m = setup(t, Date.UTC(2026, 11, 15, 12));
-  let i = 0;
-  let said;
-  for (; i < 100; i++) {
-    said = await m.ask(String(i).padStart(22, 'x'));
-    if (!said.allowed) break;
+test('a whole school on one address is never cut off together', async (t) => {
+  const m = setup(t, Date.UTC(2026, 11, 15, 12)); // 7 am
+  for (let round = 0; round < 120; round++) {
+    // Nine hours, with a new group of players every 90 minutes.
+    const group = Math.floor(round / 20);
+    for (let i = 0; i < 5; i++) assert.equal((await m.ask(`${group}-${i}`.padStart(22, 'x'))).allowed, true, `round ${round}`);
     m.go(4.5 * MIN);
   }
-  assert.ok(i * 4.5 >= 235 && i * 4.5 <= 245, `stopped after ${i * 4.5} minutes`);
-  assert.equal(said.why, 'address');
-  assert.equal((await m.ask(P('z'), '198.51.100.7')).allowed, true);
-});
-
-test('a class on one address at once counts as one stretch of time', async (t) => {
-  const m = setup(t);
-  for (let round = 0; round < 6; round++) {
-    for (let i = 0; i < 30; i++) assert.equal((await m.ask(String(i).padStart(22, 'x'))).allowed, true);
-    m.go(4.5 * MIN);
-  }
-});
-
-test('a refused try costs nothing, for the player or the address', async (t) => {
-  const m = setup(t);
-  await play(m, 300);
-  for (let i = 0; i < 50; i++) { await m.ask(); m.go(MIN); }
-  let left = 0;
-  while ((await m.ask(P('b'))).allowed) { left += 4.5; m.go(4.5 * MIN); if (left > 200) break; }
-  assert.ok(left >= 110, `the address had ${left} minutes left`);
 });
 
 test('only the relay may ask, and a damaged count is never a yes', async (t) => {
@@ -108,7 +87,7 @@ test('only the relay may ask, and a damaged count is never a yes', async (t) => 
 test('the record deletes itself, and holds no ID or address', async (t) => {
   const m = setup(t);
   await m.ask();
-  assert.equal(m.stores.length, 2);
+  assert.equal(m.stores.length, 1);
   for (const s of m.stores) {
     assert.ok(s.alarm > NOON);
     assert.doesNotMatch(JSON.stringify([...s.data]), /aaaa|203\.0/);

@@ -111,7 +111,7 @@ export async function usageRoute(request, env, path) {
     const { player, ip } = JSON.parse(body);
     if (typeof player !== 'string' || typeof ip !== 'string' || !isPlayer(player, ip)) return Response.json({ error: 'Bad request' }, { status: 400, headers });
     try {
-      return Response.json(await playTime(env, { player, ip }), { headers });
+      return Response.json(await playTime(env, player), { headers });
     } catch {
       return Response.json({ error: 'The time played cannot be read' }, { status: 503, headers });
     }
