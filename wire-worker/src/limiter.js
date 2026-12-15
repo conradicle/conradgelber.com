@@ -8,12 +8,16 @@ import { DurableObject } from 'cloudflare:workers';
  */
 
 export const WINDOW_MS = 60_000;
-/** Per IP, per minute. */
+/** Per minute: per IP on the main site, per player through the relay. */
 export const LIMITS = {
   /** Sockets opened with a room code that has no room: a wrong code or a guess. */
   miss: 10,
   /** New rooms (?create=1). */
   create: 10,
+  // Through the relay, per IP, behind the per-player limits. A whole school
+  // can share one IP, and clearing cookies gets a player a new ID.
+  missNet: 40,
+  createNet: 40,
 };
 
 export class Limiter extends DurableObject {
@@ -32,18 +36,25 @@ export class Limiter extends DurableObject {
   }
 }
 
-/** The limiter for this request's IP. Local dev has no CF-Connecting-IP, so it shares one. */
-export async function limiterFor(request, env) {
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`wire-limit:${ip}`));
+async function counter(env, key) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
   const name = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
   const stub = env.LIMITER.get(env.LIMITER.idFromName(name));
   return {
-    async ok(kind) {
-      return (await stub.fetch(`https://limit/check?kind=${kind}`)).status === 200;
-    },
-    async hit(kind) {
-      await stub.fetch(`https://limit/hit?kind=${kind}`, { method: 'POST' });
-    },
+    ok: async (kind) => (await stub.fetch(`https://limit/check?kind=${kind}`)).status === 200,
+    hit: (kind) => stub.fetch(`https://limit/hit?kind=${kind}`, { method: 'POST' }),
+  };
+}
+
+/**
+ * The limiter for this request's IP, or for the player and IP the relay gave.
+ * Local dev has no CF-Connecting-IP, so it shares one.
+ */
+export async function limiterFor(request, env, relay = null) {
+  if (!relay) return counter(env, `wire-limit:${request.headers.get('CF-Connecting-IP') ?? 'local'}`);
+  const [player, net] = await Promise.all([counter(env, `wire-limit-player:${relay.player}`), counter(env, `wire-limit-net:${relay.ip}`)]);
+  return {
+    ok: async (kind) => (await Promise.all([player.ok(kind), net.ok(`${kind}Net`)])).every(Boolean),
+    hit: (kind) => Promise.all([player.hit(kind), net.hit(`${kind}Net`)]),
   };
 }
