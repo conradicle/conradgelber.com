@@ -18,8 +18,8 @@ export const LIMITS = {
   create: 10,
   // Through the relay, per IP, behind the per-player limits. A whole school
   // can share one IP, and clearing cookies gets a player a new ID.
-  missNet: 40,
-  createNet: 40,
+  missNet: 200,
+  createNet: 200,
 };
 
 /** How long a relayed player can return to a room they were in, whatever others on their address do. */

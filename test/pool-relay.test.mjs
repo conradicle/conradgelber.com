@@ -63,15 +63,15 @@ test('the main site keeps its limits: 10 wrong codes and 5 new rooms a minute', 
   assert.equal(await tryIt(env, `room=${ROOM}`, direct), 'limited');
 });
 
-test('through the relay each player has those limits, and the address has 40 and 20', async () => {
+test('through the relay each player has those limits, and the address has 200 of each', async () => {
   const env = makeEnv();
   await times(10, () => tryIt(env, 'room=ZZZZZZ', relayHeaders(1)));
   await times(5, () => tryIt(env, 'create=1', relayHeaders(1)));
   assert.equal(await tryIt(env, `room=${ROOM}`, relayHeaders(1)), 'limited');
   assert.equal(await tryIt(env, 'create=1', relayHeaders(1)), 'limited');
   assert.equal(await tryIt(env, `room=${ROOM}`, relayHeaders(2)), 'in');
-  await times(30, (i) => tryIt(env, 'room=ZZZZZZ', relayHeaders(100 + i)));
-  await times(15, async (i) => assert.equal(await tryIt(env, 'create=1', relayHeaders(200 + i)), 'in'));
+  await times(190, (i) => tryIt(env, 'room=ZZZZZZ', relayHeaders(1000 + i)));
+  await times(195, async (i) => assert.equal(await tryIt(env, 'create=1', relayHeaders(2000 + i)), 'in'));
   assert.equal(await tryIt(env, `room=${ROOM}`, relayHeaders(3)), 'limited');
   assert.equal(await tryIt(env, 'create=1', relayHeaders(3)), 'limited');
   assert.equal(await tryIt(env, `room=${ROOM}`, relayHeaders(3, '198.51.100.9')), 'in');

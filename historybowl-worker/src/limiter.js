@@ -13,7 +13,7 @@ export const LIMITS = {
   /** Batches of questions and answer checks. A fast player uses about 10 a minute. */
   api: 120,
   /** The same from play.conradgelber.com, where a whole class can share one IP. */
-  apiPlay: 600,
+  apiPlay: 1500,
   /** Error reports. */
   report: 10,
   /** Wrong team passcodes. */

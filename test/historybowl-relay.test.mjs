@@ -37,9 +37,9 @@ test('the secret does not let any other site in, or a request with no visitor ad
   assert.equal(await check(makeEnv(), { ...relayed, 'x-vercel-forwarded-for': 'not an address' }), 403);
 });
 
-test('a class on one address gets 600 requests a minute there, and 120 here', async () => {
+test('a class on one address gets 1,500 requests a minute there, and 120 here', async () => {
   const env = makeEnv();
-  await times(600, async () => assert.equal(await check(env, relayed), 200));
+  await times(1500, async () => assert.equal(await check(env, relayed), 200));
   assert.equal(await check(env, relayed), 429);
   assert.equal(await check(env, { ...relayed, 'x-vercel-forwarded-for': '203.0.113.8' }), 200, 'counted by visitor');
   const direct = makeEnv();

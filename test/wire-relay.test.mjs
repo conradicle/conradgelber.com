@@ -114,10 +114,10 @@ test("one player's wrong codes do not lock out another on the same address", asy
 
 test('a new player ID each time does not get around the limits', async () => {
   const env = makeEnv();
-  for (let i = 0; i < 40; i++) assert.equal(await tryIt(env, 'room=ACDE', relayHeaders(i)), 'in', `guess ${i}`);
+  for (let i = 0; i < 200; i++) assert.equal(await tryIt(env, 'room=ACDE', relayHeaders(1000 + i)), 'in', `guess ${i}`);
   assert.equal(await tryIt(env, 'room=K7Q2', relayHeaders(99)), 'limited');
   assert.equal(await tryIt(env, 'room=K7Q2', relayHeaders(99, '198.51.100.9')), 'in');
-  for (let i = 0; i < 40; i++) assert.equal(await tryIt(env, 'create=1', relayHeaders(100 + i)), 'in', `room ${i}`);
+  for (let i = 0; i < 200; i++) assert.equal(await tryIt(env, 'create=1', relayHeaders(2000 + i)), 'in', `room ${i}`);
   assert.equal(await tryIt(env, 'create=1', relayHeaders(999)), 'limited');
 });
 
@@ -127,7 +127,7 @@ test('wrong codes from someone else at school do not stop a player returning to 
     assert.equal(await tryIt(env, first, relayHeaders(1)), 'in');
     const room = first === 'create=1' ? `room=${new URL(env.seen[0].url).searchParams.get('room')}` : first;
     if (first === 'create=1') env.ROOMS.all.set(room.slice(5), { fetch: async () => new Response(null, { status: 200 }) });
-    for (let i = 0; i < 40; i++) await open(env, 'room=ACDE', relayHeaders(100 + i));
+    for (let i = 0; i < 200; i++) await open(env, 'room=ACDE', relayHeaders(1000 + i));
     assert.notEqual(await tryIt(env, room, relayHeaders(1)), 'limited', first);
     // That is for the room they were in, and nobody else.
     assert.equal(await tryIt(env, 'room=WXYT', relayHeaders(1)), 'limited');
