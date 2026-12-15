@@ -102,6 +102,7 @@ test('the security headers match the main site, with sharing allowed', () => {
     assert.ok(main.includes(`  ${key}: ${all[key]}\n`), key);
   }
   const play = main.slice(main.indexOf('\n/play/*'));
-  assert.ok(play.includes(`  Permissions-Policy: ${all['Permissions-Policy']}\n`));
+  // The school test keeps the screen on.
+  assert.ok(play.includes(`  Permissions-Policy: ${all['Permissions-Policy'].replace('screen-wake-lock=(self)', 'screen-wake-lock=()')}\n`));
   assert.match(all['X-Robots-Tag'], /noindex/);
 });

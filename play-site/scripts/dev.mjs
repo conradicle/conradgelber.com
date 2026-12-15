@@ -1,0 +1,76 @@
+// The whole thing on this computer, nothing online:
+//   node scripts/dev.mjs            http://localhost:8799
+// Builds the pages, runs the wire Worker (wrangler dev, port 8798) and stands
+// in for Vercel: vercel.json's rewrites and headers, api/player.js and the
+// relay itself. Secrets are made up for each run and the usage count starts
+// at zero. PLAY_TIMINGS='{"renewMs":10000,"maxMs":13000}' shortens the waits.
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+import { handlePlayer } from '../api/player.js';
+import { build } from '../build.mjs';
+import { createRelay } from '../lib/relay.js';
+
+const HERE = resolve(import.meta.dirname, '..');
+const DIST = join(HERE, 'dist');
+const WORKER = resolve(HERE, '../wire-worker');
+const SECRETS = join(HERE, '.dev-secrets.json');
+const config = JSON.parse(readFileSync(join(HERE, 'vercel.json'), 'utf8'));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+
+build();
+const secrets = Object.fromEntries(['RELAY_SECRET', 'PLAYER_SECRET', 'DRILL_SECRET'].map((k) => [k, randomBytes(32).toString('base64url')]));
+writeFileSync(SECRETS, JSON.stringify(secrets), { mode: 0o600 });
+const state = mkdtempSync(join(tmpdir(), 'wire-dev-'));
+const worker = spawn(join(WORKER, 'node_modules/.bin/wrangler'), ['dev', '-c', 'wrangler.dev.jsonc', '--port', '8798', '--persist-to', state, '--var', `RELAY_SECRET:${secrets.RELAY_SECRET}`, '--var', `DRILL_SECRET:${secrets.DRILL_SECRET}`], {
+  cwd: WORKER,
+  stdio: ['ignore', 'ignore', 'inherit'],
+  env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
+});
+
+const pattern = (source) => new RegExp(`^${source.replace(/:(\w+)\(([^)]*)\)/g, '(?<$1>$2)')}$`);
+/** vercel.json's rewrites, as Vercel applies them: only when no file matches. */
+function rewrite(url) {
+  const [path, query = ''] = url.split('?');
+  for (const r of config.rewrites) {
+    const m = path.match(pattern(r.source));
+    if (!m) continue;
+    const to = r.destination.replace(/:(\w+)/g, (_, name) => m.groups[name]);
+    return query ? `${to}${to.includes('?') ? '&' : '?'}${query}` : to;
+  }
+  return url;
+}
+
+const relay = createRelay({ env: { ...secrets, RELAY_UPSTREAM: 'http://localhost:8798' }, timings: JSON.parse(process.env.PLAY_TIMINGS || '{}') });
+const server = http.createServer((req, res) => {
+  res.setHeader('x-vercel-id', 'local::dev');
+  for (const h of config.headers) if (pattern(h.source).test(req.url.split('?')[0])) for (const { key, value } of h.headers) res.setHeader(key, value);
+  const path = rewrite(req.url).split('?')[0];
+  if (path === '/api/player') return handlePlayer(req, res, secrets);
+  if (path === '/api/relay') return relay.emit('request', req, res);
+  let file = resolve(DIST, `.${decodeURIComponent(path)}`);
+  if (!file.startsWith(DIST)) file = DIST;
+  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+  if (!existsSync(file)) {
+    res.statusCode = 404;
+    file = join(DIST, '404.html');
+  }
+  res.setHeader('content-type', TYPES[extname(file)] ?? 'application/octet-stream');
+  createReadStream(file).pipe(res);
+});
+server.on('upgrade', (req, socket, head) => {
+  req.url = rewrite(req.url);
+  relay.emit('upgrade', req, socket, head);
+});
+server.listen(8799, () => console.log('http://localhost:8799'));
+
+function stop() {
+  worker.kill();
+  for (const f of [SECRETS, state]) rmSync(f, { recursive: true, force: true });
+  process.exit();
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, stop);
+worker.on('exit', stop);

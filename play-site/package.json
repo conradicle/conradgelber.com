@@ -6,6 +6,8 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "build": "node build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "cap-drill": "node scripts/cap-drill.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {

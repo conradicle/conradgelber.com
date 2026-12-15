@@ -30,3 +30,4 @@ play-src/data/historybowl/iac/
 # play.conradgelber.com build output and local settings
 play-site/dist/
 play-site/.vercel/
+play-site/.dev-secrets.json
