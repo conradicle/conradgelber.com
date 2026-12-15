@@ -200,6 +200,19 @@ test('a hidden tab lets go after a minute and returns when shown', async (t) => 
   assert.equal(status(), 'live');
 });
 
+test('a tab that stays hidden is not given more time by a repeat event or a renewal', async (t) => {
+  const { w, transport, pass, hide, status } = setup(t, { token: 'tok' });
+  await transport.ready;
+  await pass(230_000);
+  await hide(true);
+  await pass(20_000);
+  await hide(true);
+  await pass(20_000); // renews here
+  assert.equal(w.sockets.length, 2);
+  await pass(20_000);
+  assert.equal(status(), 'paused');
+});
+
 test('with nobody playing for ten minutes it pauses until a tap', async (t) => {
   const { w, transport, pass, tap, status } = setup(t, { token: 'tok' });
   await transport.ready;

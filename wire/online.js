@@ -218,9 +218,11 @@ export class Online {
 
   visible() {
     if (!this.relay || this.done) return;
-    clearTimeout(this.timers.hidden);
-    if (this.page.hidden) this.after('hidden', this.relay.hiddenMs, () => this.pause());
-    else this.active();
+    if (!this.page.hidden) {
+      clearTimeout(this.timers.hidden);
+      this.timers.hidden = null;
+      this.active();
+    } else if (!this.timers.hidden) this.after('hidden', this.relay.hiddenMs, () => this.pause());
   }
 
   pause() {
