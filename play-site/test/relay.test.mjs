@@ -1,0 +1,210 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { once } from 'node:events';
+import { setTimeout as pause } from 'node:timers/promises';
+import WebSocket, { WebSocketServer } from 'ws';
+import { createRelay } from '../lib/relay.js';
+import { newPlayerCookie, readPlayer } from '../lib/player.js';
+import { LIMIT_REACHED, SWITCHED_OFF } from '../lib/meter.js';
+
+const ENV = { RELAY_SECRET: 'relay-secret', PLAYER_SECRET: 'player-secret' };
+
+/** A stand-in for the Worker, and the relay in front of it. */
+async function setup(t, { env = {}, timings, allowed = () => true, hold = null } = {}) {
+  const up = { sockets: [], requests: [], got: [], usage: 0 };
+  const upstream = http.createServer((req, res) => {
+    up.usage++;
+    const say = allowed(up.usage);
+    if (say === 'hang') return;
+    res.writeHead(typeof say === 'number' ? say : 200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ allowed: say }));
+  });
+  const wss = new WebSocketServer({ noServer: true });
+  upstream.on('upgrade', async (req, socket, head) => {
+    up.requests.push(req);
+    if (hold) await hold;
+    if (up.refuse) return socket.end(`HTTP/1.1 ${up.refuse} No\r\nConnection: close\r\n\r\n`);
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      up.sockets.push(ws);
+      ws.on('message', (d) => { up.got.push(String(d)); if (String(d) === 'echo') ws.send('echoed'); });
+      ws.on('close', (code) => (ws.closedWith = code));
+    });
+  });
+  await once(upstream.listen(0, '127.0.0.1'), 'listening');
+  const relay = createRelay({ env: { ...ENV, RELAY_UPSTREAM: `http://127.0.0.1:${upstream.address().port}`, ...env }, timings, log: () => {} });
+  await once(relay.listen(0, '127.0.0.1'), 'listening');
+  const host = `127.0.0.1:${relay.address().port}`;
+  t.after(() => { for (const s of [relay, upstream]) { s.closeAllConnections(); s.close(); } for (const ws of wss.clients) ws.terminate(); });
+  const cookie = newPlayerCookie(ENV.PLAYER_SECRET).split(';')[0];
+  const open = (path = '/play/ws?room=K7Q2', { origin = `http://${host}`, headers = {} } = {}) => {
+    const ws = new WebSocket(`ws://${host}${path}`, { origin, headers: { cookie, ...headers } });
+    ws.frames = [];
+    ws.on('message', (d) => ws.frames.push(String(d)));
+    ws.on('error', () => {});
+    ws.refused = new Promise((r) => ws.on('unexpected-response', (_, res) => r(res.statusCode)));
+    ws.ended = new Promise((r) => ws.on('close', (code, reason) => r({ code, reason: String(reason) })));
+    return ws;
+  };
+  return { up, host, cookie, open, relay };
+}
+const until = async (check, ms = 2000) => { const end = Date.now() + ms; while (!check()) { if (Date.now() > end) throw new Error('timed out waiting'); await pause(5); } };
+
+test('frames pass both ways, after a first frame with the renewal times', async (t) => {
+  const { up, open } = await setup(t);
+  const ws = open();
+  await once(ws, 'open');
+  ws.send('echo');
+  await until(() => ws.frames.includes('echoed'));
+  assert.deepEqual(JSON.parse(ws.frames[0]), { t: 'relay', d: { renewMs: 270000, hiddenMs: 60000, idleMs: 600000 } });
+  assert.equal(up.requests[0].url, '/play/ws?room=K7Q2');
+  ws.close();
+  await until(() => up.sockets[0].closedWith);
+});
+
+test('only the known query is passed on, whichever form Vercel gives the path in', async (t) => {
+  const { up, open } = await setup(t);
+  await once(open('/api/relay?up=wire&room=K7Q2&evil=1'), 'open');
+  await once(open('/play/ws?create=1&up=wire'), 'open');
+  await until(() => up.requests.length === 2);
+  assert.deepEqual(up.requests.map((r) => r.url).sort(), ['/play/ws?create=1', '/play/ws?room=K7Q2']);
+});
+
+test('frames sent before the Worker answers arrive in order', async (t) => {
+  let release;
+  const { up, open } = await setup(t, { hold: new Promise((r) => (release = r)) });
+  const ws = open();
+  await once(ws, 'open');
+  for (let i = 0; i < 8; i++) ws.send(`f${i}`);
+  await pause(50);
+  release();
+  await until(() => up.got.length === 8);
+  assert.deepEqual(up.got, ['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7']);
+});
+
+test('too many waiting frames, or one too large, closes the socket', async (t) => {
+  const { open } = await setup(t, { hold: new Promise(() => {}) });
+  const many = open();
+  await once(many, 'open');
+  for (let i = 0; i < 9; i++) many.send('x');
+  assert.equal((await many.ended).code, 1008);
+  const big = open();
+  await once(big, 'open');
+  big.send('x'.repeat(4097));
+  assert.equal((await big.ended).code, 1009);
+});
+
+test('the Worker hears who the player is from the relay alone', async (t) => {
+  const { up, open, cookie } = await setup(t);
+  await once(open('/play/ws?room=K7Q2', { headers: { 'x-relay-secret': 'mine', 'x-relay-player': 'mine', 'x-relay-ip': 'mine', 'x-vercel-forwarded-for': '203.0.113.7' } }), 'open');
+  await until(() => up.requests.length === 1);
+  const h = up.requests[0].headers;
+  assert.equal(h['x-relay-secret'], 'relay-secret');
+  assert.equal(h['x-relay-player'], readPlayer(cookie, ENV.PLAYER_SECRET));
+  assert.equal(h['x-relay-ip'], '203.0.113.7');
+  assert.equal(h.cookie, undefined);
+});
+
+test('another site, or an unknown path, is refused before anything opens', async (t) => {
+  const { up, open, host } = await setup(t);
+  for (const origin of ['https://example.com', undefined, 'null', `http://${host}.evil.test`]) {
+    const ws = new WebSocket(`ws://${host}/play/ws?room=K7Q2`, origin === undefined ? {} : { origin });
+    ws.on('error', () => {});
+    const [, res] = await once(ws, 'unexpected-response');
+    assert.equal(res.statusCode, 403, String(origin));
+  }
+  assert.equal(await open('/api/relay?up=other').refused, 404);
+  assert.equal(await open('/api/relay?up=constructor').refused, 404);
+  assert.equal(up.requests.length, 0);
+  assert.equal(up.usage, 0);
+  assert.equal((await fetch(`http://${host}/play/ws`)).status, 426);
+});
+
+test('no valid player cookie closes with 4401', async (t) => {
+  const { up, open, cookie } = await setup(t);
+  for (const bad of ['', `${cookie}x`]) assert.equal((await open(undefined, { headers: { cookie: bad } }).ended).code, 4401);
+  assert.equal(up.requests.length, 0);
+  await pause(50);
+  assert.equal(up.usage, 0, 'and uses nothing up');
+});
+
+test("the Worker's close codes and reasons reach the browser", async (t) => {
+  const { up, open } = await setup(t);
+  for (const [code, reason] of [[4000, 'This room has closed.'], [4408, 'No room joined.'], [4429, 'Too many tries.']]) {
+    const ws = open();
+    await once(ws, 'open');
+    await until(() => up.sockets.length === 1);
+    up.sockets.pop().close(code, reason);
+    assert.deepEqual(await ws.ended, { code, reason });
+  }
+});
+
+test('losing the Worker, or being refused by it, closes with 1011', async (t) => {
+  const { up, open } = await setup(t);
+  const ws = open();
+  await once(ws, 'open');
+  await until(() => up.sockets.length === 1);
+  up.sockets[0].terminate();
+  assert.equal((await ws.ended).code, 1011);
+  up.refuse = 403;
+  assert.equal((await open().ended).code, 1011);
+});
+
+test('the relay ends a socket itself before Vercel would', async (t) => {
+  const { up, open } = await setup(t, { timings: { maxMs: 80 } });
+  const ws = open();
+  assert.equal((await ws.ended).code, 1012);
+  await until(() => up.sockets[0].closedWith);
+});
+
+test('a browser that has gone silent is dropped', async (t) => {
+  const { up, open } = await setup(t, { timings: { pingMs: 40 } });
+  const ws = open();
+  await once(ws, 'open');
+  await until(() => up.sockets.length === 1);
+  await pause(150);
+  assert.equal(ws.readyState, 1, 'a live browser answers and stays');
+  ws._socket.pause();
+  await until(() => up.sockets[0].closedWith);
+});
+
+test('at the cap, new sockets close with the limit message', async (t) => {
+  const { up, open } = await setup(t, { allowed: () => false });
+  assert.deepEqual(await open().ended, { code: 4429, reason: LIMIT_REACHED });
+  assert.equal(up.requests.length, 0);
+});
+
+test('with no readable count, or a missing secret, nothing gets through', async (t) => {
+  for (const options of [{ allowed: () => 503 }, { allowed: () => 'yes' }, { env: { RELAY_SECRET: '' } }, { env: { PLAYER_SECRET: undefined } }, { env: { RELAY_UPSTREAM: 'http://127.0.0.1:1' } }]) {
+    await t.test(JSON.stringify(options) + (options.allowed ?? ''), async (t) => {
+      const { up, open } = await setup(t, options);
+      assert.deepEqual(await open().ended, { code: 4429, reason: SWITCHED_OFF });
+      assert.equal(up.requests.length, 0);
+    });
+  }
+});
+
+test('reaching the cap closes every open socket', async (t) => {
+  const { up, open } = await setup(t, { allowed: (n) => n === 1, timings: { minuteMs: 300, leadMs: 100 } });
+  const all = [open(), open(), open()];
+  await Promise.all(all.map((ws) => once(ws, 'open')));
+  for (const ws of all) assert.deepEqual(await ws.ended, { code: 4429, reason: LIMIT_REACHED });
+  await until(() => up.sockets.every((s) => s.closedWith));
+});
+
+test('a browser that ignores the shutoff is cut off', async (t) => {
+  const { up, open, relay } = await setup(t, { allowed: (n) => n === 1, timings: { minuteMs: 300, leadMs: 100 } });
+  const ws = open();
+  await once(ws, 'open');
+  await until(() => up.sockets.length === 1);
+  ws._socket.pause(); // never sees the close frame, so never answers it
+  await until(() => up.sockets[0].closedWith, 3000);
+  const left = await new Promise((r) => relay.getConnections((_, n) => r(n)));
+  assert.ok(left <= 1, `${left} connections left`);
+});
+
+test('the close messages fit in a close frame', () => {
+  for (const reason of [LIMIT_REACHED, SWITCHED_OFF]) assert.ok(Buffer.byteLength(reason) <= 123);
+  assert.equal(LIMIT_REACHED, 'Online play has reached its limit for now. Games on one device still work.');
+  assert.equal(SWITCHED_OFF, 'Online play is switched off right now. Games on one device still work.');
+});

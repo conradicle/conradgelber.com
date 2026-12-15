@@ -4,7 +4,19 @@
   "buildCommand": "node build.mjs",
   "outputDirectory": "dist",
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../wire ../play ../js ../fonts ../style.css ../theme.css ../404.html",
+  "functions": {
+    "api/relay.js": {
+      "maxDuration": 300
+    },
+    "api/player.js": {
+      "maxDuration": 10
+    }
+  },
   "rewrites": [
+    {
+      "source": "/play/ws",
+      "destination": "/api/relay?up=wire"
+    },
     {
       "source": "/play/:game(fronts|stack|sea|dots|mancala|hunt|reversi)/:code([ACDEFGHJKMNPQRTWXY234679]{4})",
       "destination": "/play/:game/index.html"
