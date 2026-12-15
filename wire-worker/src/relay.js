@@ -7,6 +7,8 @@ const PLAYER = /^[A-Za-z0-9_-]{22}$/;
 const ADDRESS = /^[0-9a-fA-F.:]{2,45}$/;
 export const RELAY_HEADERS = ['x-relay-secret', 'x-relay-player', 'x-relay-ip'];
 
+export const isPlayer = (player, ip) => PLAYER.test(player ?? '') && ADDRESS.test(ip ?? '');
+
 const digest = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 
 /** Compared as SHA-256 digests, in constant time, so length and timing give nothing away. */
@@ -26,6 +28,6 @@ export async function readRelay(request, env) {
   const known = (await secretMatches(given, env.RELAY_SECRET)) || (await secretMatches(given, env.RELAY_SECRET_PREVIOUS));
   const player = request.headers.get('x-relay-player') ?? '';
   const ip = request.headers.get('x-relay-ip') ?? '';
-  if (!known || !PLAYER.test(player) || !ADDRESS.test(ip)) return 'bad';
+  if (!known || !isPlayer(player, ip)) return 'bad';
   return { player, ip };
 }

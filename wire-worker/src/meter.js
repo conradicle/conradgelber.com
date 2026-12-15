@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
-import { secretMatches } from './relay.js';
+import { playTime } from './limiter.js';
+import { isPlayer, secretMatches } from './relay.js';
 
 /**
  * Counts the Vercel memory the relay uses and says when it must stop. The
@@ -87,10 +88,11 @@ export class RelayMeter extends DurableObject {
 
 class BadRequest extends Error {}
 
-/** /play/ws/usage (the relay reports here) and /play/ws/usage/drill. null for any other path. */
+/** /play/ws/usage (the relay reports here), /usage/player (may this player go on today?) and /usage/drill. null for any other path. */
 export async function usageRoute(request, env, path) {
   const drill = path === '/play/ws/usage/drill';
-  if (!drill && path !== '/play/ws/usage') return null;
+  const onePlayer = path === '/play/ws/usage/player';
+  if (!drill && !onePlayer && path !== '/play/ws/usage') return null;
   const headers = { 'cache-control': 'no-store' };
   const given = request.headers.get(drill ? 'x-drill-secret' : 'x-relay-secret');
   const known = drill ? await secretMatches(given, env.DRILL_SECRET) : (await secretMatches(given, env.RELAY_SECRET)) || (await secretMatches(given, env.RELAY_SECRET_PREVIOUS));
@@ -103,6 +105,15 @@ export async function usageRoute(request, env, path) {
       if (body.length > 500 || !isObject(JSON.parse(body))) throw new Error();
     } catch {
       return Response.json({ error: 'Bad request' }, { status: 400, headers });
+    }
+  }
+  if (onePlayer) {
+    const { player, ip } = JSON.parse(body);
+    if (typeof player !== 'string' || typeof ip !== 'string' || !isPlayer(player, ip)) return Response.json({ error: 'Bad request' }, { status: 400, headers });
+    try {
+      return Response.json(await playTime(env, { player, ip }), { headers });
+    } catch {
+      return Response.json({ error: 'The time played cannot be read' }, { status: 503, headers });
     }
   }
   const meter = env.METER.get(env.METER.idFromName('relay'));

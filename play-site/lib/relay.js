@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
-import { createMeter, SWITCHED_OFF } from './meter.js';
+import { createMeter, createPlayerCheck, SWITCHED_OFF } from './meter.js';
 import { readPlayer } from './player.js';
 
 /** The socket paths served here, all on the same Worker host. */
@@ -74,6 +74,8 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
     onStop: (reason) => wss.clients.forEach((browser) => end(browser, 4429, reason)),
   });
 
+  const players = createPlayerCheck({ url: `${base}/play/ws/usage/player`, secret: env.RELAY_SECRET, log });
+
   let refusals = [];
   function refuse(browser, code, reason) {
     refusals.push(Date.now());
@@ -101,7 +103,7 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
     // From here refusals open and then close, because a browser shows a page
     // the close code and reason but hides the status of a failed upgrade.
     const player = ready ? readPlayer(req.headers.cookie, env.PLAYER_SECRET) : null;
-    const off = ready ? meter.resting() : SWITCHED_OFF;
+    const off = ready ? (meter.resting() ?? (player && players.refused(player))) : SWITCHED_OFF;
     if (off || !player) {
       if (flooded()) return deny(429, 'Too Many Requests');
       return wss.handleUpgrade(req, socket, head, (browser) => {
@@ -142,6 +144,10 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
       else worker?.close(closeCode(code, 1001));
     });
 
+    // First, because a yes from the meter pays for a minute.
+    const spent = await players.check(player, address(req));
+    if (spent) return refuse(browser, 4429, spent);
+    if (browser.readyState !== WebSocket.OPEN) return;
     const { ok, reason } = await meter.allow();
     if (!ok) return refuse(browser, 4429, reason);
     if (browser.readyState !== WebSocket.OPEN) return;

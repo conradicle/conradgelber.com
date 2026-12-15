@@ -7,9 +7,74 @@
 export const LIMIT_REACHED = 'Online play has reached its limit for now. Games on one device still work.';
 export const SWITCHED_OFF = 'Online play is switched off right now. Games on one device still work.';
 
+export const PLAYER_LIMIT = 'You have used your two hours of online play for today. Games on one device still work.';
+export const ADDRESS_LIMIT = 'Online play from this network has reached its limit for today. Games on one device still work.';
+
 const ANSWER_MS = 3_000;
 /** After a no, stay off this long before asking again. */
 const REST_MS = 60_000;
+
+/** One question to the count, with an answer in time or an error. */
+async function askOnce({ url, secret, fetch }, body) {
+  const abort = new AbortController();
+  let late;
+  const tooLate = new Promise((_, reject) => {
+    late = setTimeout(() => {
+      reject(new Error('no answer'));
+      abort.abort();
+    }, ANSWER_MS);
+  });
+  const answer = (async () => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-relay-secret': secret, 'user-agent': 'play-relay' },
+      body: JSON.stringify(body),
+      signal: abort.signal,
+      redirect: 'error',
+    });
+    if (res.status !== 200) throw new Error(`status ${res.status}`);
+    return res.json();
+  })();
+  try {
+    const said = await Promise.race([answer, tooLate]);
+    if (typeof said?.allowed !== 'boolean') throw new Error('unclear answer');
+    return said;
+  } finally {
+    clearTimeout(late);
+    answer.catch(() => {});
+  }
+}
+const ask = (count, body) => askOnce(count, body).catch(() => askOnce(count, body));
+
+/**
+ * Each player's time for the day, asked about before each socket. `check()` is
+ * null for yes, else why not. A no is remembered for a minute, so knocking
+ * again costs nothing.
+ */
+export function createPlayerCheck({ url, secret, fetch = globalThis.fetch, log = () => {} }) {
+  const refused = new Map();
+  const why = (player) => {
+    const r = refused.get(player);
+    if (r && Date.now() < r.until) return r.reason;
+    refused.delete(player);
+    return null;
+  };
+  return {
+    refused: why,
+    async check(player, ip) {
+      const known = why(player);
+      if (known) return known;
+      const said = await ask({ url, secret, fetch }, { player, ip }).catch((e) => void log(`player refused: time played unavailable (${e.message})`));
+      if (said?.allowed === true) return null;
+      const reason = said ? (said.why === 'address' ? ADDRESS_LIMIT : PLAYER_LIMIT) : SWITCHED_OFF;
+      if (said) {
+        if (refused.size >= 1_000) refused.clear();
+        refused.set(player, { reason, until: Date.now() + REST_MS });
+      }
+      return reason;
+    },
+  };
+}
 
 /**
  * `allow()` before taking a socket; `opened()` and `closed()` as they come and
@@ -23,39 +88,9 @@ export function createMeter({ url, secret, instance, fetch = globalThis.fetch, o
   let open = 0;
   let timer = null;
 
-  async function askOnce() {
-    const abort = new AbortController();
-    let late;
-    const tooLate = new Promise((_, reject) => {
-      late = setTimeout(() => {
-        reject(new Error('no answer'));
-        abort.abort();
-      }, ANSWER_MS);
-    });
-    const answer = (async () => {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-relay-secret': secret, 'user-agent': 'play-relay' },
-        body: JSON.stringify({ instance, minutes: 1 }),
-        signal: abort.signal,
-        redirect: 'error',
-      });
-      if (res.status !== 200) throw new Error(`status ${res.status}`);
-      return res.json();
-    })();
-    try {
-      const said = await Promise.race([answer, tooLate]);
-      if (typeof said?.allowed !== 'boolean') throw new Error('unclear answer');
-      return said;
-    } finally {
-      clearTimeout(late);
-      answer.catch(() => {});
-    }
-  }
-
   async function pay() {
     let said = null;
-    if (secret) said = await askOnce().catch(() => askOnce()).catch((e) => void log(`relay off: usage count unavailable (${e.message})`));
+    if (secret) said = await ask({ url, secret, fetch }, { instance, minutes: 1 }).catch((e) => void log(`relay off: usage count unavailable (${e.message})`));
     if (said?.allowed === true) {
       paidUntil = Math.max(Date.now(), paidUntil) + minuteMs;
       log(`relay instance=${instance.slice(0, 8)} sockets=${open} day=${said.dayGbh} month=${said.monthGbh}`);

@@ -7,14 +7,23 @@ import { setTimeout as pause } from 'node:timers/promises';
 import WebSocket, { WebSocketServer } from 'ws';
 import { createRelay } from '../lib/relay.js';
 import { newPlayerCookie, readPlayer } from '../lib/player.js';
-import { LIMIT_REACHED, SWITCHED_OFF } from '../lib/meter.js';
+import { ADDRESS_LIMIT, LIMIT_REACHED, PLAYER_LIMIT, SWITCHED_OFF } from '../lib/meter.js';
 
 const ENV = { RELAY_SECRET: 'relay-secret', PLAYER_SECRET: 'player-secret' };
 
 /** A stand-in for the Worker, and the relay in front of it. */
-async function setup(t, { env = {}, timings, allowed = () => true, hold = null } = {}) {
-  const up = { sockets: [], requests: [], got: [], usage: 0 };
-  const upstream = http.createServer((req, res) => {
+async function setup(t, { env = {}, timings, allowed = () => true, player = () => ({ allowed: true, leftMin: 100 }), hold = null } = {}) {
+  const up = { sockets: [], requests: [], got: [], usage: 0, players: [] };
+  const upstream = http.createServer(async (req, res) => {
+    if (req.url === '/play/ws/usage/player') {
+      let body = '';
+      for await (const part of req) body += part;
+      up.players.push(JSON.parse(body));
+      const say = player(up.players.length);
+      if (say === 'hang') return;
+      res.writeHead(typeof say === 'number' ? say : 200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify(say));
+    }
     up.usage++;
     const say = allowed(up.usage);
     if (say === 'hang') return;
@@ -257,4 +266,48 @@ test('the close messages fit in a close frame', () => {
   for (const reason of [LIMIT_REACHED, SWITCHED_OFF]) assert.ok(Buffer.byteLength(reason) <= 123);
   assert.equal(LIMIT_REACHED, 'Online play has reached its limit for now. Games on one device still work.');
   assert.equal(SWITCHED_OFF, 'Online play is switched off right now. Games on one device still work.');
+});
+
+test('each socket asks about its own player first, and says who they are', async (t) => {
+  const { up, open, cookie } = await setup(t);
+  await once(open(), 'open');
+  await until(() => up.requests.length === 1);
+  assert.deepEqual(up.players, [{ player: readPlayer(cookie, ENV.PLAYER_SECRET), ip: '127.0.0.1' }]);
+});
+
+test('a player past their day is told so, and pays for no memory', async (t) => {
+  const { up, open } = await setup(t, { player: () => ({ allowed: false, why: 'player' }) });
+  assert.deepEqual(await open().ended, { code: 4429, reason: PLAYER_LIMIT });
+  assert.equal(up.usage, 0);
+  assert.equal(up.requests.length, 0);
+  // Knocking again is refused without asking.
+  assert.deepEqual(await open().ended, { code: 4429, reason: PLAYER_LIMIT });
+  assert.equal(up.players.length, 1);
+});
+
+test('an address past its day is told so', async (t) => {
+  const { open } = await setup(t, { player: () => ({ allowed: false, why: 'address' }) });
+  assert.deepEqual(await open().ended, { code: 4429, reason: ADDRESS_LIMIT });
+});
+
+test('one player past their day does not stop another', async (t) => {
+  const { up, open } = await setup(t, { player: (n) => (n === 1 ? { allowed: false, why: 'player' } : { allowed: true }) });
+  await open().ended;
+  const other = newPlayerCookie(ENV.PLAYER_SECRET).split(';')[0];
+  const ws = open(undefined, { headers: { cookie: other } });
+  await once(ws, 'open');
+  await until(() => up.sockets.length === 1);
+});
+
+test('no clear answer about a player keeps them out', async (t) => {
+  for (const say of [500, 403, {}, { allowed: 'yes' }, null]) {
+    const { up, open } = await setup(t, { player: () => say });
+    assert.deepEqual(await open().ended, { code: 4429, reason: SWITCHED_OFF });
+    assert.equal(up.requests.length, 0);
+    assert.equal(up.players.length, 2, 'an error gets one more try');
+  }
+});
+
+test('close reasons fit in a close frame', () => {
+  for (const reason of [LIMIT_REACHED, SWITCHED_OFF, PLAYER_LIMIT, ADDRESS_LIMIT]) assert.ok(Buffer.byteLength(reason) <= 123, reason);
 });

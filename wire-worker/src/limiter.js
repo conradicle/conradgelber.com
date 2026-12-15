@@ -6,6 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
  * named by a SHA-256 of the IP, so the address itself is never a name or a
  * stored value, and the counts live only in memory. A relayed player's object
  * also stores, for an hour, the codes of the rooms that player was let into.
+ * Separate objects hold a relayed player's or address's time played today.
  */
 
 export const WINDOW_MS = 60_000;
@@ -24,12 +25,26 @@ export const LIMITS = {
 /** How long a relayed player can return to a room they were in, whatever others on their address do. */
 const KNOWN_MS = 3_600_000;
 
+/**
+ * Time connected through the relay, per day. Vercel charges for a running
+ * instance, so one person connected alone costs as much as a full room, and
+ * the whole relay has five instance-hours a day (meter.js). An address has its
+ * own limit because clearing cookies gets a player a new ID; everyone on it at
+ * once counts as one stretch of time.
+ */
+export const DAY_MINUTES = { player: 120, address: 240 };
+/** A socket through the relay lasts at most this long, so each one opened counts up to this much. */
+const SOCKET_MS = 300_000;
+/** Midnight in Miami, where the players are. */
+const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+
 export class Limiter extends DurableObject {
   hits = new Map();
 
   /** GET /check?kind=K: 429 once the window is full. POST /hit?kind=K: count one. */
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === '/time') return this.time(request.method === 'POST');
     if (url.pathname === '/room') return this.room(url.searchParams.get('code'), request.method === 'POST');
     const kind = url.searchParams.get('kind');
     if (!(kind in LIMITS)) return new Response(null, { status: 400 });
@@ -51,6 +66,25 @@ export class Limiter extends DurableObject {
     return new Response(null, { status: 200 });
   }
 
+  /**
+   * GET /time: the ms counted today. POST: a socket is opening, count it.
+   * Only time not already counted is added, so reloading a page costs nothing.
+   */
+  async time(opening) {
+    const now = Date.now();
+    const day = DAY.format(now);
+    let t = await this.ctx.storage.get('time');
+    if (t !== undefined && (typeof t?.day !== 'string' || !(t.spent >= 0) || !(t.until >= 0))) return new Response(null, { status: 503 });
+    if (t?.day !== day) t = { day, spent: 0, until: t?.until ?? 0 };
+    if (opening) {
+      t.spent += Math.max(0, now + SOCKET_MS - Math.max(now, t.until));
+      t.until = Math.max(t.until, now + SOCKET_MS);
+      await this.ctx.storage.put('time', t);
+      await this.ctx.storage.setAlarm(now + 86_400_000);
+    }
+    return Response.json({ spent: t.spent });
+  }
+
   async alarm() {
     await this.ctx.storage.deleteAll();
   }
@@ -65,7 +99,23 @@ async function counter(env, key) {
     hit: (kind) => stub.fetch(`https://limit/hit?kind=${kind}`, { method: 'POST' }),
     knows: async (code) => (await stub.fetch(`https://limit/room?code=${code}`)).status === 200,
     enter: (code) => stub.fetch(`https://limit/room?code=${code}`, { method: 'POST' }),
+    /** Minutes left of a day's limit. With `opening`, a socket's time is counted first. */
+    minutesLeft: async (limit, opening = false) => {
+      const res = await stub.fetch('https://limit/time', { method: opening ? 'POST' : 'GET' });
+      if (res.status !== 200) throw new Error('The time played cannot be read');
+      return limit - (await res.json()).spent / 60_000;
+    },
   };
+}
+
+/** May this player open another socket today? Counts it if so; a refusal costs nothing. */
+export async function playTime(env, { player, ip }) {
+  const [own, address] = await Promise.all([counter(env, `relay-time-player:${player}`), counter(env, `relay-time-address:${ip}`)]);
+  const [ownLeft, addressLeft] = await Promise.all([own.minutesLeft(DAY_MINUTES.player), address.minutesLeft(DAY_MINUTES.address)]);
+  if (ownLeft <= 0) return { allowed: false, why: 'player' };
+  if (addressLeft <= 0) return { allowed: false, why: 'address' };
+  const [left] = await Promise.all([own.minutesLeft(DAY_MINUTES.player, true), address.minutesLeft(DAY_MINUTES.address, true)]);
+  return { allowed: true, leftMin: Math.max(0, Math.round(left)) };
 }
 
 /**
