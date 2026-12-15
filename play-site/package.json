@@ -1,0 +1,14 @@
+{
+  "name": "conradgelber-play",
+  "private": true,
+  "type": "module",
+  "description": "play.conradgelber.com: the site's games on Vercel, with a WebSocket relay to their Cloudflare Workers.",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "ws": "8.21.3"
+  }
+}

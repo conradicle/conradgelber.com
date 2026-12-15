@@ -18,6 +18,7 @@ test("repo docs and config are blocked, however they are spelled", () => {
     "/scripts/build-connect.mjs", "/test/hub-flow.sh", "/docs/", "/docs/notes.md", "/db/migrations/0001_hub.sql",
     "/functions/_middleware.js", "/play-src/package.json", "/floorplan/index.html",
     "/pool-worker/wrangler.jsonc", "/wire-worker/wrangler.jsonc", "/wire-worker/src/room.js", "/historybowl-worker/package.json",
+    "/play-site/vercel.json", "/play-site/api/relay.js", "/play-site",
     "/deploy.md", "//DEPLOY.md", "/%44EPLOY.md", "/%2FDEPLOY.md", "/x/../DEPLOY.md",
     "/DEPLOY.md/", "/DEPLOY.md;x", "/WRANGLER.JSONC", "/scripts", "/scripts/",
   ]) {
@@ -41,7 +42,7 @@ test("every tracked page, script, stylesheet and asset a visitor needs stays pub
     .split("\0")
     .filter(Boolean)
     .filter((f) => /\.(html|css|js|json|geojson|csv|woff2|jpg|jpeg|png|svg|ico|webmanifest|xml|txt)$/.test(f))
-    .filter((f) => !/^(play-src|pool-worker|wire-worker|historybowl-worker|functions|scripts|test|db)\//.test(f) && f !== "_routes.json");
+    .filter((f) => !/^(play-src|play-site|pool-worker|wire-worker|historybowl-worker|functions|scripts|test|db)\//.test(f) && f !== "_routes.json");
   assert.ok(files.length > 100);
   for (const f of files) assert.equal(blocked(`/${f}`), false, f);
 });
