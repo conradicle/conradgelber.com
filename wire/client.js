@@ -16,7 +16,8 @@
  * player's "Send your move" button carries a key for the seat it was sent to
  * (/play/<game>/<CODE>#k=...), so the seat opens on any device from it.
  */
-import { WS_PATH, cleanCode, cleanName, roomPath, NAME_MAX } from './protocol.js';
+import { cleanCode, cleanName, roomPath, NAME_MAX } from './protocol.js';
+import { Online } from './online.js';
 import { RoomEngine, emptyRoom, SEAT_LABELS } from './engine.js';
 import { GAMES } from './games/index.js';
 import { h, s, seatIcon, modeIcon, envelope, ensureDefs, setPieces } from './dom.js';
@@ -59,105 +60,12 @@ function saveToken(code, token) {
 
 // ─── Transports ─────────────────────────────────────────────────────────
 
-/** A room on the Worker. Reconnects by itself and resumes the seat by token. */
-class Online {
-  constructor({ code, create, key, onState, onStatus, onFatal }) {
-    this.kind = 'online';
-    this.code = code;
-    this.create = create;
-    this.key = key || null;
-    this.onState = onState;
-    this.onStatus = onStatus;
-    this.onFatal = onFatal;
-    this.acks = new Map();
-    this.nextAck = 1;
-    this.tries = 0;
-    this.closedOnPurpose = false;
-    this.ready = null;
-    this.connect();
-  }
-
-  connect() {
-    const q = this.code ? `room=${this.code}` : 'create=1';
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}?${q}`);
-    this.ws = ws;
-    this.onStatus('connecting');
-    let opened = false;
-    this.ready = new Promise((resolve) => {
-      ws.addEventListener('open', async () => {
-        opened = true;
-        this.tries = 0;
-        // This tab's own seat first (it survives a refresh); then a seat this
-        // browser held in a tab since closed, unless that tab is still open;
-        // then the key from a link the other player sent.
-        const own = this.code && store.get(tokenKey(this.code), sessionStorage);
-        const shared = !own && this.code && store.get(tokenKey(this.code));
-        let r = null;
-        let inUse = false;
-        if (own || shared) {
-          r = await this.send('session:resume', own ? { token: own } : { token: shared, onlyIfAway: true });
-          if (!r.ok && r.error === 'in use') inUse = true;
-          else if (!r.ok) saveToken(this.code, null);
-        }
-        if (!r?.ok && this.key) {
-          const byKey = await this.send('session:resume', { key: this.key });
-          if (byKey.ok || !r) r = byKey;
-          this.key = null;
-        }
-        if (!r && this.create) r = await this.send('room:create', { name: myName(), ...this.createExtra });
-        if (!r) r = { ok: true, seated: false };
-        if (r.ok && r.token) {
-          this.code = r.code;
-          this.create = false;
-          saveToken(r.code, r.token);
-        }
-        if (!r.ok && inUse) r = { ok: true, seated: false };
-        this.onStatus('live');
-        resolve(r);
-      });
-    });
-    ws.addEventListener('message', (ev) => {
-      let f;
-      try {
-        f = JSON.parse(ev.data);
-      } catch {
-        return;
-      }
-      if (f.t === 'ack' && this.acks.has(f.a)) {
-        this.acks.get(f.a)(f.d);
-        this.acks.delete(f.a);
-      } else if (f.t === 'state') this.onState(f.d);
-    });
-    ws.addEventListener('close', (ev) => {
-      for (const done of this.acks.values()) done({ ok: false, error: 'Connection lost.' });
-      this.acks.clear();
-      if (this.closedOnPurpose) return;
-      if (ev.code === 4429 || (ev.code === 4000 && ev.reason)) return this.onFatal(ev.reason || 'This room has closed.');
-      if (!opened && !this.code) return this.onFatal('Could not reach the game server. Try again in a moment.');
-      this.onStatus('offline');
-      const wait = Math.min(15000, 1000 * 2 ** this.tries++);
-      setTimeout(() => this.connect(), wait);
-    });
-  }
-
-  send(t, d = {}) {
-    return new Promise((resolve) => {
-      if (this.ws.readyState !== 1) return resolve({ ok: false, error: 'Not connected. Reconnecting.' });
-      const a = this.nextAck++;
-      this.acks.set(a, resolve);
-      this.ws.send(JSON.stringify({ t, a, d: { game: GAME, ...d } }));
-    });
-  }
-
-  close() {
-    this.closedOnPurpose = true;
-    try {
-      this.ws.close(1000);
-    } catch {
-      /* gone */
-    }
-  }
-}
+/** Where this browser keeps its seats (see wire/online.js). */
+const tokens = {
+  own: (code) => store.get(tokenKey(code), sessionStorage),
+  shared: (code) => store.get(tokenKey(code)),
+  save: saveToken,
+};
 
 /** Same device, or the house in this browser: the room engine runs here. */
 class Local {
@@ -417,6 +325,9 @@ async function openRoom(code, create, houseLevel, key = null) {
   ui.transport?.close();
   frame('wait', plate(code ? `Joining room ${code}` : 'Opening a room'), h('div.wpanel', null, h('p.wwait', null, 'Connecting…')));
   const t = new Online({
+    game: GAME,
+    myName,
+    tokens,
     code,
     create,
     key,
@@ -467,6 +378,7 @@ const CONN = {
   live: ['Live', '●'],
   connecting: ['Connecting', '○'],
   offline: ['Offline, retrying', '×'],
+  paused: ['Paused. Tap to continue.', 'II'],
 };
 
 function connBadge() {

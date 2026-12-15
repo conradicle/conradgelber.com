@@ -1,0 +1,158 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node build.mjs",
+  "outputDirectory": "dist",
+  "ignoreCommand": "node ignore.mjs",
+  "functions": {
+    "api/relay.js": {
+      "maxDuration": 300
+    },
+    "api/player.js": {
+      "maxDuration": 10
+    }
+  },
+  "routes": [
+    {
+      "src": "^/historybowl/api/((?:iac/)?[a-z]+)$",
+      "dest": "https://conradgelber.com/historybowl/api/$1",
+      "headers": {
+        "x-vercel-enable-rewrite-caching": "0"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-relay-secret"
+          },
+          "args": "$RELAY_SECRET",
+          "env": [
+            "RELAY_SECRET"
+          ]
+        }
+      ]
+    },
+    {
+      "src": "^/chancellery/api/(wars|start|join|turn|reflect|teacher/(?:login|logout|session|classes|class|attempt|csv|reset))$",
+      "dest": "https://conradgelber.com/chancellery/api/$1",
+      "headers": {
+        "x-vercel-enable-rewrite-caching": "0"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-relay-secret"
+          },
+          "args": "$RELAY_SECRET",
+          "env": [
+            "RELAY_SECRET"
+          ]
+        }
+      ]
+    },
+    {
+      "src": "^/(cambio|poker)/seat$",
+      "dest": "https://conradgelber.com/$1/seat",
+      "headers": {
+        "x-vercel-enable-rewrite-caching": "0"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-relay-secret"
+          },
+          "args": "$RELAY_SECRET",
+          "env": [
+            "RELAY_SECRET"
+          ]
+        }
+      ]
+    },
+    {
+      "src": "^/(?:chancellery|historybowl)/api(?:/.*)?$",
+      "status": 404
+    },
+    {
+      "src": "^/(cambio|poker)(/(?:assets/[\\w-]+\\.(?:js|css)|sounds/[\\w-]+\\.mp3)?)?$",
+      "dest": "https://conradgelber.com/$1$2"
+    },
+    {
+      "src": "^/games/?$",
+      "status": 308,
+      "headers": {
+        "Location": "/"
+      }
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/play/ws",
+      "destination": "/api/relay?up=wire"
+    },
+    {
+      "source": "/pool/ws",
+      "destination": "/api/relay?up=pool"
+    },
+    {
+      "source": "/cambio/ws",
+      "destination": "/api/relay?up=cambio"
+    },
+    {
+      "source": "/poker/ws",
+      "destination": "/api/relay?up=poker"
+    },
+    {
+      "source": "/play/:game(fronts|stack|sea|dots|mancala|hunt|reversi)/:code([ACDEFGHJKMNPQRTWXY234679]{4})",
+      "destination": "/play/:game/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "accelerometer=(), autoplay=(), bluetooth=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(self), serial=(), usb=(), web-share=(self), xr-spatial-tracking=()"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(fonts/.*|play/land.json|flight-path/countries-50m.json)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
+}

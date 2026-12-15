@@ -9,10 +9,15 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "WireRoom" },
-      { "name": "LIMITER", "class_name": "Limiter" }
+      { "name": "LIMITER", "class_name": "Limiter" },
+      // What the play.conradgelber.com relay has used (see src/meter.js).
+      { "name": "METER", "class_name": "RelayMeter" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WireRoom", "Limiter"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["WireRoom", "Limiter"] },
+    { "tag": "v2", "new_sqlite_classes": ["RelayMeter"] }
+  ],
   "workers_dev": false,
   "observability": { "enabled": false }
 }

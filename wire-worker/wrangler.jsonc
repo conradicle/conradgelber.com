@@ -16,11 +16,16 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "WireRoom" },
-      // Per-IP counters in memory only (see src/limiter.js).
-      { "name": "LIMITER", "class_name": "Limiter" }
+      // Per-IP and per-player counters (see src/limiter.js).
+      { "name": "LIMITER", "class_name": "Limiter" },
+      // What the play.conradgelber.com relay has used (see src/meter.js).
+      { "name": "METER", "class_name": "RelayMeter" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WireRoom", "Limiter"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["WireRoom", "Limiter"] },
+    { "tag": "v2", "new_sqlite_classes": ["RelayMeter"] }
+  ],
   // Only reachable at conradgelber.com/play/ws: no separate workers.dev address.
   "workers_dev": false,
   // No Workers Logs: nothing about players (names, room codes, IPs) is kept beyond Cloudflare defaults.

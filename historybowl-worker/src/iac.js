@@ -28,14 +28,14 @@ async function packet(env, id) {
  * Handle /historybowl/api/iac/*. `json` and `fail` build responses.
  * Returns a Response.
  */
-export async function handleIac(route, request, env, url, { json, fail }) {
+export async function handleIac(route, request, env, url, { json, fail, visitor = null }) {
   if (!env.IAC || !env.TEAM_PASSCODE) return fail(503, 'IAC packets are not set up yet.');
   // Wrong passcodes are limited hard, and the limit is checked before the
   // passcode, so a guess made during a lockout reveals nothing.
-  if (!(await hasRoom(request, env, 'unlock'))) return fail(429, 'Too many tries. Wait a minute.');
+  if (!(await hasRoom(request, env, 'unlock', visitor))) return fail(429, 'Too many tries. Wait a minute.');
   const ok = await passcodeMatches(request.headers.get('X-Team-Passcode'), env.TEAM_PASSCODE);
   if (!ok) {
-    await allow(request, env, 'unlock');
+    await allow(request, env, 'unlock', visitor);
     return fail(401, 'That passcode is not right.');
   }
 

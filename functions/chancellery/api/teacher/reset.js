@@ -4,7 +4,7 @@
 import { json, fail, readBody, loadAttempt } from "../../../_lib/chancellery/server.js";
 
 export async function onRequestPost({ request, env }) {
-  const body = await readBody(request);
+  const body = await readBody(request, env);
   if (!body) return fail("Bad request.");
   const attempt = await loadAttempt(env, body.id);
   if (!attempt) return fail("Attempt not found.", 404);

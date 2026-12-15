@@ -105,10 +105,18 @@ export class RoomCore {
     return seat ? { seat } : 'That game is over or the seat has gone.';
   }
 
-  /** A seat's socket is now open. */
-  connected(id) {
+  /**
+   * A seat's socket is now open. again: it has another one open already (a
+   * renewal through the relay, or a second tab), so nothing changed for anyone
+   * else. Sending the other player the whole game would reset their aim.
+   */
+  connected(id, again = false) {
     const i = this.seatOf(id);
     if (i < 0) return;
+    if (again) {
+      this.d.send(id, 'room:state', this.roomView(i));
+      return this.sendGame(i);
+    }
     this.s.seats[i].graceUntil = null;
     const g = this.s.game;
     if (g && g.waiting && g.waiting.player === i) {

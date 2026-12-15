@@ -5,13 +5,14 @@
 // touches the private hub, its PIN or its database.
 
 import { json, sameOrigin, clientKey } from "../auth.js";
+import { readVisitor } from "../../../wire-worker/src/relay.js";
 import {
   newState, play, isOver, turnView, comparison, reflectionPrompt, verdict, publicInfo,
   countWords, ROLL_MAX, REFLECTION_MIN_WORDS,
 } from "./engine.js";
 import { WARS, WAR_BY_ID } from "./wars/index.js";
 
-export { json, sameOrigin, WARS, WAR_BY_ID };
+export { json, WARS, WAR_BY_ID };
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -28,9 +29,23 @@ export function ready(env) {
 export const fail = (message, status = 400, extra = {}) => json({ error: message, ...extra }, status);
 export const notReady = () => fail("Chancellery is not set up on this deployment.", 503);
 
-// A JSON POST from one of the site's own pages, or null.
-export async function readBody(request) {
-  if (!sameOrigin(request)) return null;
+// play.conradgelber.com serves the same pages from Vercel, which passes their
+// requests on here with a secret and the visitor's address. { ip } for one of
+// those, or null: without the right secret the address is only a claim.
+const PLAY = "https://play.conradgelber.com";
+async function viaPlay(request, env) {
+  const visitor = await readVisitor(request, env);
+  return visitor === "bad" ? null : visitor;
+}
+
+// From one of the game's own pages, on either address.
+export async function gameOrigin(request, env) {
+  return sameOrigin(request) || (request.headers.get("Origin") === PLAY && Boolean(await viaPlay(request, env)));
+}
+
+// A JSON POST from one of the game's own pages, or null.
+export async function readBody(request, env) {
+  if (!(await gameOrigin(request, env))) return null;
   const text = await request.text();
   if (text.length > MAX_BODY) return null;
   try {
@@ -293,37 +308,68 @@ export async function newTeacherCookie(env) {
 
 export const clearTeacherCookie = `${TEACHER_COOKIE}=; Path=/chancellery; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
 
+// A cookie made as `expiry.id.signature`: its id, or null.
+async function signedCookie(request, env, name, purpose) {
+  const raw = (request.headers.get("Cookie") || "").split(/;\s*/).find((c) => c.startsWith(name + "="));
+  if (!raw) return null;
+  const parts = raw.slice(name.length + 1).split(".");
+  if (parts.length !== 3 || !/^\d{13}$/.test(parts[0]) || Number(parts[0]) < Date.now()) return null;
+  return (await verify(env, purpose, `${parts[0]}.${parts[1]}`, parts[2])) ? parts[1] : null;
+}
+
 export async function isTeacher(request, env) {
   if (!teacherReady(env)) return false; // fail closed
-  const raw = (request.headers.get("Cookie") || "").split(/;\s*/).find((c) => c.startsWith(TEACHER_COOKIE + "="));
-  if (!raw) return false;
-  const parts = raw.slice(TEACHER_COOKIE.length + 1).split(".");
-  if (parts.length !== 3 || !/^\d{13}$/.test(parts[0]) || Number(parts[0]) < Date.now()) return false;
-  return verify(env, await sessionPurpose(env), `${parts[0]}.${parts[1]}`, parts[2]);
+  return Boolean(await signedCookie(request, env, TEACHER_COOKIE, await sessionPurpose(env)));
 }
 
-async function clientHash(request, env) {
-  return sign(env, TEACHER + ".ip", clientKey(request));
+// A browser the teacher has signed in on before. It carries a signed cookie
+// that opens nothing: it only gives that browser a count of its own, so a
+// student on the same school network cannot use up the teacher's tries.
+// Changing the password forgets every browser.
+const DEVICE_COOKIE = "__Secure-chancellery-device";
+const DEVICE = "chancellery-device-v1";
+const DEVICE_DAYS = 180;
+
+const devicePurpose = async (env) => DEVICE + "." + bytesToB64url(await digest(env, env.TEACHER_PASSWORD));
+
+export async function newDeviceCookie(env) {
+  const seconds = DEVICE_DAYS * 24 * 3600;
+  const payload = `${Date.now() + seconds * 1000}.${randomId()}`;
+  const sig = await sign(env, await devicePurpose(env), payload);
+  return `${DEVICE_COOKIE}=${payload}.${sig}; Path=/chancellery/api/teacher; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Strict`;
 }
 
-// Wrong passwords are counted per network address: ten in ten minutes, then
-// a wait. Returns the wait in ms, or 0 if another try is allowed.
-export async function loginWait(request, env, now = Date.now()) {
-  const row = await env.CHANCELLERY_DB
-    .prepare("SELECT COUNT(*) AS n, MIN(at) AS oldest FROM teacher_login_failures WHERE ip_hash = ? AND at > ?")
-    .bind(await clientHash(request, env), now - FAIL_WINDOW_MS)
-    .first();
-  return row.n >= FAIL_MAX ? row.oldest + FAIL_WINDOW_MS - now : 0;
+// Whose password tries these are: the browser's, if the teacher has used it
+// before, or else the visitor's network address.
+async function loginKey(request, env) {
+  const device = await signedCookie(request, env, DEVICE_COOKIE, await devicePurpose(env));
+  if (device) return sign(env, DEVICE, device);
+  const visitor = await viaPlay(request, env);
+  return sign(env, TEACHER + ".ip", clientKey(visitor ? { headers: new Headers({ "CF-Connecting-IP": visitor.ip }) } : request));
 }
 
-export async function noteLoginFailure(request, env, now = Date.now()) {
+// Ten wrong passwords in ten minutes, then a wait. Each try is written down
+// before the password is looked at, in the same statement that checks for
+// room, so guesses sent together cannot slip past the count.
+export async function reserveLogin(request, env, now = Date.now()) {
   const db = env.CHANCELLERY_DB;
-  await db.batch([
-    db.prepare("INSERT INTO teacher_login_failures (ip_hash, at) VALUES (?, ?)").bind(await clientHash(request, env), now),
-    db.prepare("DELETE FROM teacher_login_failures WHERE at <= ?").bind(now - 24 * 3600000),
-  ]);
+  const key = await loginKey(request, env);
+  const since = now - FAIL_WINDOW_MS;
+  const taken = await db
+    .prepare(
+      `INSERT INTO teacher_login_failures (ip_hash, at)
+       SELECT ?, ? WHERE (SELECT COUNT(*) FROM teacher_login_failures WHERE ip_hash = ? AND at > ?) < ?`
+    )
+    .bind(key, now, key, since, FAIL_MAX)
+    .run();
+  if (taken.meta.changes === 1) {
+    await db.prepare("DELETE FROM teacher_login_failures WHERE at <= ?").bind(now - 24 * 3600000).run();
+    return { allowed: true, retryMs: 0 };
+  }
+  const row = await db.prepare("SELECT MIN(at) AS oldest FROM teacher_login_failures WHERE ip_hash = ? AND at > ?").bind(key, since).first();
+  return { allowed: false, retryMs: (row.oldest ?? now) + FAIL_WINDOW_MS - now };
 }
 
-export async function clearLoginFailures(request, env) {
-  await env.CHANCELLERY_DB.prepare("DELETE FROM teacher_login_failures WHERE ip_hash = ?").bind(await clientHash(request, env)).run();
+export async function clearLoginTries(request, env) {
+  await env.CHANCELLERY_DB.prepare("DELETE FROM teacher_login_failures WHERE ip_hash = ?").bind(await loginKey(request, env)).run();
 }

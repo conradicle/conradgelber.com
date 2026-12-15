@@ -3,9 +3,8 @@
 // runs that are never stored, server-side grading, and the teacher's lock.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 
+import { ORIGIN, world, call } from "./helpers/chancellery.mjs";
 import { onRequestGet as getWars } from "../functions/chancellery/api/wars.js";
 import { onRequestPost as join } from "../functions/chancellery/api/join.js";
 import { onRequestPost as start } from "../functions/chancellery/api/start.js";
@@ -21,26 +20,6 @@ import { onRequestPost as reset } from "../functions/chancellery/api/teacher/res
 import { onRequestGet as csv } from "../functions/chancellery/api/teacher/csv.js";
 import { WARS } from "../functions/_lib/chancellery/wars/index.js";
 
-const ORIGIN = "https://conradgelber.com";
-
-// The slice of the D1 API the handlers use, over node:sqlite.
-function fakeD1() {
-  const db = new DatabaseSync(":memory:");
-  const dir = new URL("../db/chancellery/", import.meta.url);
-  for (const f of readdirSync(dir).sort()) db.exec(readFileSync(new URL(f, dir), "utf8"));
-  const statement = (sql, args = []) => ({
-    bind: (...a) => statement(sql, a),
-    first: async () => db.prepare(sql).get(...args) ?? null,
-    all: async () => ({ results: db.prepare(sql).all(...args) }),
-    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
-  });
-  return { prepare: (sql) => statement(sql), batch: async (list) => Promise.all(list.map((s) => s.run())), raw: db };
-}
-
-function world() {
-  return { CHANCELLERY_DB: fakeD1(), CHANCELLERY_SECRET: "test-secret-not-the-real-one", TEACHER_PASSWORD: "correct horse battery" };
-}
-
 function post(path, body, { cookie, origin = ORIGIN } = {}) {
   const headers = { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.9" };
   if (origin) headers.Origin = origin;
@@ -48,7 +27,6 @@ function post(path, body, { cookie, origin = ORIGIN } = {}) {
   return new Request(ORIGIN + path, { method: "POST", headers, body: JSON.stringify(body) });
 }
 const get = (path, cookie) => new Request(ORIGIN + path, { headers: cookie ? { Cookie: cookie } : {} });
-const call = async (handler, request, env) => { const res = await handler({ request, env, next: () => new Response("next") }); return { res, data: res.headers.get("Content-Type")?.includes("json") ? await res.json() : await res.text() }; };
 
 const WAR = WARS[0];
 const HISTORICAL = WAR.turns.map((t) => (t.type === "treaty" ? t.articles.map((a) => a.options.findIndex((o) => o.historical)) : t.choices.findIndex((o) => o.historical)));

@@ -26,3 +26,8 @@ play-src/data/borderline/build/
 # IAC packets for History Bowl Study: never committed (the repo is public).
 # See play-src/scripts/historybowl/import-packets.mjs.
 play-src/data/historybowl/iac/
+
+# play.conradgelber.com build output and local settings
+play-site/dist/
+play-site/.vercel/
+play-site/.dev-secrets.json
