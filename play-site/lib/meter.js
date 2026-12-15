@@ -85,6 +85,8 @@ export function createMeter({ url, secret, instance, fetch = globalThis.fetch, o
       if (now < paidUntil - leadMs || (await payShared())) return { ok: true };
       return { ok: false, reason: offReason };
     },
+    /** Why everything is being refused right now without asking, or null. */
+    resting: () => (Date.now() < offUntil ? offReason : null),
     opened() {
       if (++open === 1) schedule();
     },

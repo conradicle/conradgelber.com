@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { build, rewriteLinks } from '../build.mjs';
+import { dirname, join, resolve } from 'node:path';
+import { build, rewriteLinks, SHARED } from '../build.mjs';
 import { PAGES } from '../pages.mjs';
 
 const outDir = mkdtempSync(join(tmpdir(), 'play-site-'));
@@ -105,4 +106,36 @@ test('the security headers match the main site, with sharing allowed', () => {
   // The school test keeps the screen on.
   assert.ok(play.includes(`  Permissions-Policy: ${all['Permissions-Policy'].replace('screen-wake-lock=(self)', 'screen-wake-lock=()')}\n`));
   assert.match(all['X-Robots-Tag'], /noindex/);
+});
+
+test('a push is only skipped when nothing the site is built from changed since the last deploy', (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'play-ignore-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: repo, encoding: 'utf8' }).trim();
+  const commit = (file) => {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), String(Math.random()));
+    git('add', '-A');
+    git('commit', '-qm', file);
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  commit('play-site/a');
+  const { ignoreCommand } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.ok(ignoreCommand.length <= 256, 'Vercel takes no more');
+  const skipped = (previous) => spawnSync('sh', ['-c', ignoreCommand], { cwd: join(repo, 'play-site'), env: { ...process.env, VERCEL_GIT_PREVIOUS_SHA: previous } }).status;
+  const deployed = commit('unrelated/a');
+  assert.equal(skipped(deployed), 0);
+  commit('unrelated/b');
+  assert.equal(skipped(deployed), 0);
+  commit('wire/online.js');
+  commit('unrelated/c');
+  assert.equal(skipped(deployed), 1, 'an earlier commit in the push counts');
+  assert.equal(skipped('0'.repeat(40)), 1, 'a last deploy that is not in this copy builds');
+  assert.equal(skipped(''), 1, 'the first deploy builds');
+  for (const file of SHARED) {
+    const before = git('rev-parse', 'HEAD');
+    commit(file.endsWith('/') || !file.includes('.') ? `${file}/x` : file);
+    assert.equal(skipped(before), 1, file);
+  }
 });

@@ -12,6 +12,10 @@ import { readPlayer } from './player.js';
 const UPSTREAMS = { wire: '/play/ws' };
 const MAX_FRAME = 4096;
 const MAX_WAITING = 8;
+/** A refused socket stays this long, so its close frame gets out. Nothing has paid for that time. */
+const REFUSED_MS = 100;
+/** Past this many refusals in a minute, the next ones are not opened at all. */
+const MAX_REFUSED = 60;
 const TIMINGS = {
   renewMs: 270_000, // the page opens its next socket
   hiddenMs: 60_000, // the page closes its socket when its tab is hidden this long
@@ -46,9 +50,9 @@ function address(req) {
 const closeCode = (code, lost) => (code === 1005 ? 1000 : code === 1006 || code === 1015 ? lost : code);
 
 /** Close, and do not wait long for the other side to agree: an open socket costs memory. */
-function end(socket, code, reason) {
+function end(socket, code, reason, waitMs = 1_000) {
   socket.close(code, reason);
-  setTimeout(() => socket.terminate(), 1_000).unref();
+  setTimeout(() => socket.terminate(), waitMs).unref();
 }
 
 export function createRelay({ env = process.env, timings = {}, log = console.log } = {}) {
@@ -70,8 +74,20 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
     onStop: (reason) => wss.clients.forEach((browser) => end(browser, 4429, reason)),
   });
 
+  let refusals = [];
+  function refuse(browser, code, reason) {
+    refusals.push(Date.now());
+    end(browser, code, reason, REFUSED_MS);
+  }
+  function flooded() {
+    const since = Date.now() - 60_000;
+    refusals = refusals.filter((at) => at > since);
+    return refusals.length >= MAX_REFUSED;
+  }
+
   server.on('upgrade', (req, socket, head) => {
-    const deny = (status, text) => socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    // Destroyed once sent: a client that never hangs up would hold the instance open.
+    const deny = (status, text) => socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () => socket.destroy());
     socket.on('error', () => {});
     let url;
     try {
@@ -84,10 +100,20 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
     if (!sameOrigin(req)) return deny(403, 'Forbidden');
     // From here refusals open and then close, because a browser shows a page
     // the close code and reason but hides the status of a failed upgrade.
-    wss.handleUpgrade(req, socket, head, (browser) => carry(browser, req, url, path));
+    const player = ready ? readPlayer(req.headers.cookie, env.PLAYER_SECRET) : null;
+    const off = ready ? meter.resting() : SWITCHED_OFF;
+    if (off || !player) {
+      if (flooded()) return deny(429, 'Too Many Requests');
+      return wss.handleUpgrade(req, socket, head, (browser) => {
+        browser.on('error', () => {});
+        if (off) refuse(browser, 4429, off);
+        else refuse(browser, 4401, 'No player ID');
+      });
+    }
+    wss.handleUpgrade(req, socket, head, (browser) => carry(browser, req, url, path, player));
   });
 
-  async function carry(browser, req, url, path) {
+  async function carry(browser, req, url, path, player) {
     let worker = null;
     let waiting = [];
     let counted = false;
@@ -116,11 +142,8 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
       else worker?.close(closeCode(code, 1001));
     });
 
-    if (!ready) return end(browser, 4429, SWITCHED_OFF);
-    const player = readPlayer(req.headers.cookie, env.PLAYER_SECRET);
-    if (!player) return end(browser, 4401, 'No player ID');
     const { ok, reason } = await meter.allow();
-    if (!ok) return end(browser, 4429, reason);
+    if (!ok) return refuse(browser, 4429, reason);
     if (browser.readyState !== WebSocket.OPEN) return;
     counted = true;
     meter.opened();

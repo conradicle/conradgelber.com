@@ -148,6 +148,47 @@ test('a renewal that fails leaves the game on the first socket and tries again',
   assert.equal(w.sockets[2].sent.at(-1).d.move, 2);
 });
 
+test('a renewal that gets stuck is given up after ten seconds', async (t) => {
+  for (const stuck of ['connecting', 'unanswered']) {
+    await t.test(stuck, async (t) => {
+      const { w, transport, pass, status } = setup(t, { token: 'tok' });
+      await transport.ready;
+      if (stuck === 'connecting') w.auto = false;
+      else w.answer['session:resume'] = null;
+      await pass(270_000);
+      assert.equal(w.sockets.length, 2);
+      w.sockets[1].close = function () { this.readyState = 2; }; // the network never reports back
+      await pass(9_999);
+      w.auto = true;
+      delete w.answer['session:resume'];
+      await pass(1);
+      await pass(5_000);
+      assert.equal(w.sockets.length, 3);
+      w.sockets[0].drop(1012);
+      await pass(1_000);
+      assert.equal(status(), 'live');
+      assert.equal(w.empty, 0);
+      assert.equal(w.seated.has(w.sockets[2]), true);
+    });
+  }
+});
+
+test('if the last socket goes while a renewal is stuck, the player is back within seconds', async (t) => {
+  const { w, transport, pass, status } = setup(t, { token: 'tok' });
+  await transport.ready;
+  w.auto = false;
+  await pass(270_000);
+  w.sockets[1].close = function () { this.readyState = 2; };
+  w.sockets[0].drop(1006);
+  await flush();
+  assert.equal(status(), 'offline');
+  w.auto = true;
+  await pass(10_000);
+  await pass(1_000);
+  assert.equal(status(), 'live');
+  assert.equal(w.sockets.length, 3);
+});
+
 test('a socket cut off mid-game comes back to its seat', async (t) => {
   const { w, transport, pass, status } = setup(t, { token: 'tok' });
   await transport.ready;

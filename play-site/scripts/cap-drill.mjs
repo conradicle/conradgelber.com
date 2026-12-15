@@ -43,7 +43,7 @@ const how = (r) => (r.in ? 'got in' : `closed with ${r.code}${r.reason ? `, "${r
 const atLimit = (r) => r.code === 4429 && r.reason === LIMIT_REACHED;
 
 const before = await count();
-console.log(`Cap ${before.capDayGbh} GB-hours a day, ${before.capMonthGbh} a month. Used today ${before.dayGbh}, this month ${before.monthGbh}.`);
+console.log(`Cap ${before.capDayGbh} GB-hours a day, ${before.capMonthGbh} in any 31 days. Used today ${before.dayGbh}, last 31 days ${before.monthGbh}.`);
 const restore = () => count({ restore: true });
 process.on('SIGINT', () => restore().finally(() => process.exit(1)));
 
@@ -66,7 +66,7 @@ try {
   say(false, e.message);
 } finally {
   const after = await restore().catch((e) => ({ error: e.message }));
-  say(after.capDayGbh === before.capDayGbh && after.capMonthGbh === before.capMonthGbh, after.error ?? `The cap is back to ${after.capDayGbh} a day and ${after.capMonthGbh} a month`);
+  say(after.capDayGbh === before.capDayGbh && after.capMonthGbh === before.capMonthGbh, after.error ?? `The cap is back to ${after.capDayGbh} a day and ${after.capMonthGbh} in any 31 days`);
 }
 
 if (!failed) {

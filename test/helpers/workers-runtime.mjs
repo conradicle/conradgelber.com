@@ -51,5 +51,5 @@ export function namespace(make) {
 /** Durable Object storage, as far as these Workers use it. */
 export function storage(initial = {}) {
   const data = new Map(Object.entries(initial));
-  return { data, get: async (k) => structuredClone(data.get(k)), put: async (k, v) => void data.set(k, structuredClone(v)), delete: async (k) => data.delete(k) };
+  return { data, alarm: null, async setAlarm(at) { this.alarm = at; }, deleteAll: async () => data.clear(), get: async (k) => structuredClone(data.get(k)), put: async (k, v) => void data.set(k, structuredClone(v)), delete: async (k) => data.delete(k) };
 }

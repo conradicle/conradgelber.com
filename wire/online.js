@@ -14,6 +14,8 @@
 import { WS_PATH } from './protocol.js';
 
 const RENEW_RETRY_MS = 5_000;
+/** A renewal with no seat after this long is given up. The relay ends the last socket 20 s after a renewal starts. */
+const RENEW_GIVE_UP_MS = 10_000;
 /** After a renewal, how long the last socket may wait for answers it is owed. */
 const LAST_ANSWERS_MS = 4_000;
 
@@ -187,6 +189,11 @@ export class Online {
     const token = this.code && this.tokens.own(this.code);
     if (this.done || this.paused || this.next || !token) return;
     const link = (this.next = this.open());
+    this.after('stuck', RENEW_GIVE_UP_MS, () => {
+      if (link !== this.next) return;
+      link.ws.close(1000);
+      this.ended(link, {}); // the socket's own close can be a long time coming
+    });
     link.ws.addEventListener('open', () => {
       // Taken in the same turn the answer arrives, so the state that follows it is not missed.
       const a = link.nextAck++;

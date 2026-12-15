@@ -5,7 +5,8 @@ import { secretMatches } from './relay.js';
  * Counts the Vercel memory the relay uses and says when it must stop. The
  * relay shares a Vercel account with other sites, so it is kept far below the
  * plan's 360 GB-hours a month. An instance pays for its minutes before it uses
- * them; with no clear yes from here, the relay stays off.
+ * them; with no clear yes from here, the relay stays off. The month is the last
+ * 31 days, so the cap holds whichever day Vercel's billing month starts.
  *
  * Whatever goes wrong, the answer is never "allowed": a count that cannot be
  * read, or makes no sense, is a 503 and is left as it is.
@@ -16,7 +17,9 @@ export const MONTH_GBH = 240;
 /** Vercel Hobby functions are always 2 GB. */
 const GB = 2;
 const MAX_DRILL_S = 900;
+const MONTH_DAYS = 31;
 
+const dateOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const toMinutes = (gbh) => (gbh * 60) / GB;
 const toGbh = (minutes) => Math.round(((minutes * GB) / 60) * 1000) / 1000;
 const isCount = (n) => Number.isFinite(n) && n >= 0;
@@ -36,35 +39,38 @@ export class RelayMeter extends DurableObject {
     }
   }
 
-  /** The saved counts, moved on to today. Throws if they make no sense. */
+  /** The saved minutes by UTC day, moved on to today. Throws if they make no sense. */
   async load() {
     const now = Date.now();
-    const month = new Date(now).toISOString().slice(0, 7);
-    const day = new Date(now).toISOString().slice(0, 10);
     const saved = await this.ctx.storage.get('use');
-    const use = saved === undefined ? { day, dayMin: 0, month, monthMin: 0, paid: {} } : saved;
-    if (!isObject(use) || !/^\d{4}-\d\d-\d\d$/.test(use.day) || !/^\d{4}-\d\d$/.test(use.month) || !isCount(use.dayMin) || !isCount(use.monthMin) || !isObject(use.paid)) throw new Error('damaged count');
-    if (use.day !== day) Object.assign(use, { day, dayMin: 0 });
-    if (use.month !== month) Object.assign(use, { month, monthMin: 0 });
+    const use = saved === undefined ? { days: {}, paid: {} } : saved;
+    if (!isObject(use) || !isObject(use.days) || !isObject(use.paid)) throw new Error('damaged count');
+    for (const [day, minutes] of Object.entries(use.days)) if (!/^\d{4}-\d\d-\d\d$/.test(day) || !isCount(minutes)) throw new Error('damaged count');
+    const oldest = dateOf(now - (MONTH_DAYS - 1) * 86_400_000);
+    use.days = Object.fromEntries(Object.entries(use.days).filter(([day]) => day >= oldest));
     use.paid = Object.fromEntries(Object.entries(use.paid).filter(([, until]) => until > now));
 
     const drill = await this.ctx.storage.get('drill');
     if (drill !== undefined && (!isObject(drill) || !isCount(drill.dayGbh) || drill.dayGbh >= DAY_GBH || !isCount(drill.until))) throw new Error('damaged drill');
-    return { use, now, capDay: drill && drill.until > now ? drill.dayGbh : DAY_GBH };
+    const today = dateOf(now);
+    const dayMin = use.days[today] ?? 0;
+    const monthMin = Object.values(use.days).reduce((sum, minutes) => sum + minutes, 0);
+    return { use, now, today, dayMin, monthMin, capDay: drill && drill.until > now ? drill.dayGbh : DAY_GBH };
   }
 
-  report({ use, capDay }) {
-    return { dayGbh: toGbh(use.dayMin), monthGbh: toGbh(use.monthMin), capDayGbh: capDay, capMonthGbh: MONTH_GBH, instances: Object.keys(use.paid).length };
+  report({ use, dayMin, monthMin, capDay }) {
+    return { dayGbh: toGbh(dayMin), monthGbh: toGbh(monthMin), capDayGbh: capDay, capMonthGbh: MONTH_GBH, instances: Object.keys(use.paid).length };
   }
 
   async use({ instance, minutes } = {}) {
     if (typeof instance !== 'string' || !/^[\w-]{1,64}$/.test(instance) || !Number.isInteger(minutes) || minutes < 1 || minutes > 60) throw new BadRequest();
     const state = await this.load();
-    const { use, now, capDay } = state;
-    const allowed = use.dayMin + minutes <= toMinutes(capDay) && use.monthMin + minutes <= toMinutes(MONTH_GBH);
+    const { use, now, today, capDay } = state;
+    const allowed = state.dayMin + minutes <= toMinutes(capDay) && state.monthMin + minutes <= toMinutes(MONTH_GBH);
     if (allowed) {
-      use.dayMin += minutes;
-      use.monthMin += minutes;
+      state.dayMin += minutes;
+      state.monthMin += minutes;
+      use.days[today] = state.dayMin;
       use.paid[instance] = Math.max(now, use.paid[instance] ?? 0) + minutes * 60_000;
       await this.ctx.storage.put('use', use);
     }

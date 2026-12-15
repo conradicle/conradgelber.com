@@ -1,7 +1,7 @@
 import './helpers/workers-runtime.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { namespace } from './helpers/workers-runtime.mjs';
+import { namespace, storage } from './helpers/workers-runtime.mjs';
 
 const { default: worker, Limiter } = await import('../wire-worker/src/index.js');
 const { readRelay } = await import('../wire-worker/src/relay.js');
@@ -22,7 +22,7 @@ function makeEnv(extra = {}) {
       return new Response(null, { status: 101, webSocket: { room: code } });
     },
   }));
-  return { ROOMS, LIMITER: namespace(() => new Limiter()), RELAY_SECRET: SECRET, seen, ...extra };
+  return { ROOMS, LIMITER: namespace(() => new Limiter({ storage: storage() })), RELAY_SECRET: SECRET, seen, ...extra };
 }
 
 const pending = [];
@@ -119,4 +119,39 @@ test('a new player ID each time does not get around the limits', async () => {
   assert.equal(await tryIt(env, 'room=K7Q2', relayHeaders(99, '198.51.100.9')), 'in');
   for (let i = 0; i < 40; i++) assert.equal(await tryIt(env, 'create=1', relayHeaders(100 + i)), 'in', `room ${i}`);
   assert.equal(await tryIt(env, 'create=1', relayHeaders(999)), 'limited');
+});
+
+test('wrong codes from someone else at school do not stop a player returning to their room', async () => {
+  for (const first of ['room=K7Q2', 'create=1']) {
+    const env = makeEnv();
+    assert.equal(await tryIt(env, first, relayHeaders(1)), 'in');
+    const room = first === 'create=1' ? `room=${new URL(env.seen[0].url).searchParams.get('room')}` : first;
+    if (first === 'create=1') env.ROOMS.all.set(room.slice(5), { fetch: async () => new Response(null, { status: 200 }) });
+    for (let i = 0; i < 40; i++) await open(env, 'room=ACDE', relayHeaders(100 + i));
+    assert.notEqual(await tryIt(env, room, relayHeaders(1)), 'limited', first);
+    // That is for the room they were in, and nobody else.
+    assert.equal(await tryIt(env, 'room=WXYT', relayHeaders(1)), 'limited');
+    assert.equal(await tryIt(env, room, relayHeaders(2)), 'limited');
+  }
+});
+
+test('a wrong code is never remembered as a room a player was in', async () => {
+  const env = makeEnv();
+  for (let i = 0; i < 10; i++) await open(env, 'room=ACDE', relayHeaders(1));
+  assert.equal(await tryIt(env, 'room=ACDE', relayHeaders(1)), 'limited');
+});
+
+test('which rooms a player was in is forgotten after an hour', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const store = storage();
+  const limiter = new Limiter({ storage: store });
+  const ask = async (method) => (await limiter.fetch(new Request('https://limit/room?code=K7Q2', { method }))).status;
+  assert.equal(await ask('GET'), 404);
+  await ask('POST');
+  assert.equal(await ask('GET'), 200);
+  assert.equal(store.alarm, 1_000_000 + 3_600_000);
+  t.mock.timers.setTime(1_000_000 + 3_600_001);
+  assert.equal(await ask('GET'), 404);
+  await limiter.alarm();
+  assert.equal(store.data.size, 0);
 });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as pause } from 'node:timers/promises';
 import WebSocket, { WebSocketServer } from 'ws';
@@ -201,6 +202,55 @@ test('a browser that ignores the shutoff is cut off', async (t) => {
   await until(() => up.sockets[0].closedWith, 3000);
   const left = await new Promise((r) => relay.getConnections((_, n) => r(n)));
   assert.ok(left <= 1, `${left} connections left`);
+});
+
+/** A client that asks for a socket by hand, reads, and never hangs up. `gone` says how long until the relay did. */
+function clinger(host, { path = '/play/ws?room=K7Q2', origin = `http://${host}`, cookie = '' } = {}) {
+  const [hostname, port] = host.split(':');
+  const socket = net.connect({ host: hostname, port, allowHalfOpen: true });
+  const from = Date.now();
+  let text = '';
+  socket.on('error', () => {});
+  socket.on('data', (d) => (text += d.toString('latin1')));
+  socket.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nOrigin: ${origin}\r\nCookie: ${cookie}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`);
+  return { socket, from, text: () => text };
+}
+
+test('a refused client that will not hang up is cut off at once', async (t) => {
+  for (const [name, options, setting, says] of [
+    ['unknown path', { path: '/nope' }, {}, /^HTTP\/1\.1 404/],
+    ['another site', { origin: 'https://example.com' }, {}, /^HTTP\/1\.1 403/],
+    ['no player ID', {}, {}, /No player ID/],
+    ['at the cap', { cookie: true }, { allowed: () => false }, /reached its limit/],
+    ['switched off', { cookie: true }, { env: { RELAY_SECRET: '' } }, /switched off/],
+  ]) {
+    await t.test(name, async (t) => {
+      const { host, cookie, relay } = await setup(t, setting);
+      const held = [];
+      relay.on('connection', (s) => held.push(s));
+      // Twice, as the first one at the cap is the one that asks.
+      for (let i = 0; i < 2; i++) {
+        const c = clinger(host, { ...options, cookie: options.cookie ? cookie : '' });
+        t.after(() => c.socket.destroy());
+        await until(() => held.length === i + 1 && held[i].destroyed, 5000);
+        assert.ok(Date.now() - c.from < 400, `held for ${Date.now() - c.from} ms`);
+        await until(() => says.test(c.text()));
+      }
+    });
+  }
+});
+
+test('a flood of refusals stops being opened at all, and players still get in', async (t) => {
+  const { host, open } = await setup(t);
+  const codes = [];
+  for (let i = 0; i < 70; i++) {
+    const ws = open(undefined, { headers: { cookie: '' } });
+    codes.push(await Promise.race([ws.refused, ws.ended.then((r) => r.code)]));
+  }
+  assert.deepEqual([...new Set(codes.slice(0, 60))], [4401]);
+  assert.deepEqual([...new Set(codes.slice(60))], [429]);
+  await once(open(), 'open');
+  assert.ok(host);
 });
 
 test('the close messages fit in a close frame', () => {

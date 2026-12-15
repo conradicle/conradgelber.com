@@ -66,19 +66,40 @@ test('a request that would pass the cap is refused whole', async (t) => {
   assert.equal((await m.use('a', 1)).allowed, true);
 });
 
-test('the month cap turns the relay off until the next month', async (t) => {
-  const m = setup(t, { at: Date.UTC(2026, 11, 1, 12) });
-  for (let day = 0; day < 24; day++) {
-    m.go(Date.UTC(2026, 11, 1, 12) + day * DAY);
+const noon = (day) => Date.UTC(2026, 11, day, 12);
+
+test('the month cap covers the last 31 days', async (t) => {
+  const m = setup(t, { at: noon(1) });
+  for (let day = 1; day <= 24; day++) {
+    m.go(noon(day));
     for (let i = 0; i < 5; i++) assert.equal((await m.use('a', 60)).allowed, true, `day ${day}`);
   }
-  m.go(Date.UTC(2026, 11, 25, 12));
-  const over = await m.use('a', 1);
-  assert.equal(over.allowed, false);
-  assert.equal(over.monthGbh, 240);
-  assert.equal(over.dayGbh, 0);
-  m.go(Date.UTC(2027, 0, 1));
-  assert.equal((await m.use('a', 1)).allowed, true);
+  for (const day of [25, 31]) {
+    m.go(noon(day));
+    const over = await m.use('a', 1);
+    assert.equal(over.allowed, false);
+    assert.equal(over.monthGbh, 240);
+    assert.equal(over.dayGbh, 0);
+  }
+  m.go(noon(32)); // December 1 is 31 days back
+  for (let i = 0; i < 5; i++) assert.equal((await m.use('a', 60)).allowed, true);
+  assert.equal((await m.use('a', 1)).allowed, false);
+});
+
+test('no 31 days pass 240, whenever the billing month starts', async (t) => {
+  const m = setup(t, { at: noon(8) });
+  const used = [];
+  for (let day = 8; day < 8 + 90; day++) {
+    m.go(noon(day));
+    let gbh = 0;
+    while ((await m.use('a', 60)).allowed) gbh += 2;
+    used.push(gbh);
+  }
+  for (let i = 0; i + 31 <= used.length; i++) {
+    const sum = used.slice(i, i + 31).reduce((x, y) => x + y, 0);
+    assert.ok(sum <= 240, `${sum} in the 31 days from day ${i}`);
+  }
+  assert.ok(Object.keys(m.store.data.get('use').days).length <= 31, 'old days are dropped');
 });
 
 test('refused requests do not use anything up', async (t) => {
@@ -89,8 +110,10 @@ test('refused requests do not use anything up', async (t) => {
 });
 
 test('a damaged count is never read as zero', async (t) => {
-  const good = { day: '2026-12-15', dayMin: 30, month: '2026-12', monthMin: 30, paid: {} };
-  for (const bad of ['', 0, null, [], {}, { ...good, dayMin: undefined }, { ...good, monthMin: NaN }, { ...good, dayMin: -5 }, { ...good, monthMin: '30' }, { ...good, month: 'x' }, { ...good, paid: null }]) {
+  const good = { days: { '2026-12-15': 30 }, paid: {} };
+  assert.equal((await setup(t, { saved: { use: good } }).count()).dayGbh, 1);
+  t.mock.timers.reset();
+  for (const bad of ['', 0, null, [], {}, { paid: {} }, { ...good, days: [] }, { ...good, days: { '2026-12-15': null } }, { ...good, days: { '2026-12-15': NaN } }, { ...good, days: { '2026-12-15': -5 } }, { ...good, days: { '2026-12-14': '30' } }, { ...good, days: { x: 30 } }, { ...good, paid: null }]) {
     await t.test(JSON.stringify(bad), async (t) => {
       const m = setup(t, { saved: { use: bad } });
       const r = await m.use('a', 1);

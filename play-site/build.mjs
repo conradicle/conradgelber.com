@@ -11,7 +11,7 @@ const HERE = import.meta.dirname;
 const SITE = resolve(HERE, '..');
 const MAIN = 'https://conradgelber.com';
 
-const SHARED = [
+export const SHARED = [
   'style.css', 'theme.css', 'fonts', '404.html',
   'favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest',
   'js/site.js', 'js/site-ui.js', 'js/site-ui.css', 'js/site-xray.js', 'js/site-index.json', 'js/theme-preference.js',

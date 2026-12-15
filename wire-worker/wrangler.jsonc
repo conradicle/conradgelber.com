@@ -16,7 +16,7 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "WireRoom" },
-      // Per-IP counters in memory only (see src/limiter.js).
+      // Per-IP and per-player counters (see src/limiter.js).
       { "name": "LIMITER", "class_name": "Limiter" },
       // What the play.conradgelber.com relay has used (see src/meter.js).
       { "name": "METER", "class_name": "RelayMeter" }

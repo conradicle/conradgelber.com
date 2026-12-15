@@ -84,17 +84,20 @@ export default {
         if (r.status === 200) code = candidate;
       }
       if (!code) return plain(503, 'No free room code. Try again.');
+      await limits.enter(code);
     }
     if (!code) return plain(400, 'Missing room code');
 
     const room = env.ROOMS.get(env.ROOMS.idFromName(code));
     if (!url.searchParams.has('create')) {
       // Guessing codes: after a few sockets to codes with no room, this IP is
-      // turned away for a minute, even from rooms that exist.
+      // turned away for a minute, even from rooms that exist. Through the
+      // relay a player reconnects every few minutes, so a room they were just
+      // in is not a guess.
       const limits = await limiterFor(request, env, relay);
-      if (!(await limits.ok('miss'))) return refuse('Too many tries with room codes that do not exist. Wait a minute and try again.', later);
+      if (!(await limits.knows(code)) && !(await limits.ok('miss'))) return refuse('Too many tries with room codes that do not exist. Wait a minute and try again.', later);
       const exists = (await room.fetch('https://room/exists')).status === 200;
-      if (!exists) await limits.hit('miss');
+      await (exists ? limits.enter(code) : limits.hit('miss'));
     }
 
     const forward = new URL(request.url);
