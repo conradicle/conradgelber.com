@@ -8,11 +8,18 @@ import WebSocket, { WebSocketServer } from 'ws';
 import { createMeter, createPlayerCheck, SWITCHED_OFF } from './meter.js';
 import { readPlayer } from './player.js';
 
-/** The games served here: each one's socket path, the same here and on the main site, and any timings of its own. */
+/**
+ * The games served here: each one's socket path, the same here and on the main
+ * site, and any timings of its own. `seat`: the game knows a player by a
+ * cookie named for the game and the seat, which is passed on.
+ */
 const UPSTREAMS = {
   wire: { path: '/play/ws' },
   pool: { path: '/pool/ws', hiddenMs: 120_000 },
+  cambio: { path: '/cambio/ws', hiddenMs: 300_000, seat: 'cambio' },
+  poker: { path: '/poker/ws', hiddenMs: 300_000, seat: 'poker' },
 };
+const SEAT = /^m_[a-z0-9]{12}$/;
 const MAX_FRAME = 4096;
 const MAX_WAITING = 8;
 /** A refused socket stays this long, so its close frame gets out. Nothing has paid for that time. */
@@ -159,15 +166,22 @@ export function createRelay({ env = process.env, timings = {}, hosts = {}, log =
     meter.opened();
 
     const query = new URLSearchParams();
-    if (url.searchParams.has('create')) query.set('create', '1');
+    const headers = { 'x-relay-secret': env.RELAY_SECRET, 'x-relay-player': player, 'x-relay-ip': address(req), 'user-agent': 'play-relay' };
+    if (url.searchParams.has('create') && !own.seat) query.set('create', '1');
     else query.set('room', (url.searchParams.get('room') ?? '').slice(0, 16));
+    const seat = url.searchParams.get('seat') ?? '';
+    if (own.seat && SEAT.test(seat)) {
+      query.set('seat', seat);
+      const cookies = (req.headers.cookie ?? '').split(/;\s*/).filter((c) => c.startsWith(`${own.seat}_${seat}=`));
+      if (cookies.length) headers.cookie = cookies.join('; ');
+    }
     worker = new WebSocket(`${(hosts[path] ?? base).replace(/^http/, 'ws')}${path}?${query}`, {
-      // The only place these headers are set: nothing from the browser's own request is copied.
-      headers: { 'x-relay-secret': env.RELAY_SECRET, 'x-relay-player': player, 'x-relay-ip': address(req), 'user-agent': 'play-relay' },
+      headers, // nothing from the browser's own request but that one cookie
       handshakeTimeout: 10_000,
       maxPayload: 256 * 1024,
     });
-    worker.on('error', () => {}); // always followed by close
+    let gone = false;
+    worker.on('error', (e) => (gone = Boolean(own.seat) && e.message.endsWith(' 403'))); // always followed by close
     worker.on('open', () => {
       browser.send(JSON.stringify({ t: 'relay', d: { renewMs: t.renewMs, hiddenMs: timings.hiddenMs ?? own.hiddenMs ?? t.hiddenMs, idleMs: t.idleMs } }));
       for (const data of waiting) worker.send(data);
@@ -179,7 +193,7 @@ export function createRelay({ env = process.env, timings = {}, hosts = {}, log =
       if (browser.bufferedAmount > 1024 * 1024) return browser.terminate();
       browser.send(String(data));
     });
-    worker.on('close', (code, reason) => end(browser, closeCode(code, 1011), reason));
+    worker.on('close', (code, reason) => (gone ? end(browser, 4403, 'That seat is gone.') : end(browser, closeCode(code, 1011), reason)));
   }
 
   return server;

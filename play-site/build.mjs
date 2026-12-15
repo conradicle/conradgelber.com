@@ -5,7 +5,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PAGES } from './pages.mjs';
+import { ELSEWHERE, PAGES } from './pages.mjs';
 
 const HERE = import.meta.dirname;
 const SITE = resolve(HERE, '..');
@@ -22,7 +22,7 @@ export const SHARED = [
 function target(path, pages) {
   const bare = path.split(/[?#]/)[0];
   if (bare === '/games/') return path.replace('/games/', '/');
-  return pages.some((p) => bare === `/${p}/`) ? path : MAIN + path;
+  return [...pages, ...ELSEWHERE].some((p) => bare === `/${p}/`) ? path : MAIN + path;
 }
 
 /** Point every <a> at the right site. <link> and <script> name files that are copied, so they stay. */

@@ -23,7 +23,9 @@ const WORKERS = [
   { dir: 'historybowl-worker', port: 8801, path: '/historybowl/api' },
   // Chancellery's server is the main site's Pages Functions.
   { dir: '.', port: 8802, path: '/chancellery/api', pages: true },
-];
+  // Cambio and Poker are another repo, conradicle/cambio-game, cloned beside this one. Build each first: npm run build:assets.
+  ...[['cambio', 'worker', 8803], ['poker', 'poker-worker', 8804]].map(([game, name, port]) => ({ dir: `../cambio-game/packages/${name}`, port, path: `/${game}/ws`, under: `/${game}`, config: 'wrangler.jsonc' })),
+].filter(({ dir }) => existsSync(resolve(HERE, '..', dir)));
 const WRANGLER = resolve(HERE, '../wire-worker/node_modules/.bin/wrangler');
 const SECRETS = join(HERE, '.dev-secrets.json');
 const config = JSON.parse(readFileSync(join(HERE, 'vercel.json'), 'utf8'));
@@ -34,15 +36,15 @@ const secrets = Object.fromEntries(['RELAY_SECRET', 'PLAYER_SECRET', 'DRILL_SECR
 writeFileSync(SECRETS, JSON.stringify(secrets), { mode: 0o600 });
 const state = mkdtempSync(join(tmpdir(), 'play-dev-'));
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
-const workers = WORKERS.map(({ dir, port, pages }) => {
+const workers = WORKERS.map(({ dir, port, pages, config: settings = 'wrangler.dev.jsonc' }) => {
   const cwd = resolve(HERE, '..', dir);
-  const data = join(state, pages ? 'pages' : dir);
+  const data = join(state, pages ? 'pages' : String(port));
   const ports = ['--port', String(port), '--inspector-port', String(port + 1000), '--persist-to', data];
   if (pages) execFileSync(WRANGLER, ['d1', 'migrations', 'apply', 'CHANCELLERY_DB', '--local', '--persist-to', data], { cwd, env, stdio: 'ignore' });
-  else mkdirSync(join(cwd, '.wrangler/dev-assets'), { recursive: true }); // the dev settings name this folder; the pages come from here instead
+  else if (settings === 'wrangler.dev.jsonc') mkdirSync(join(cwd, '.wrangler/dev-assets'), { recursive: true }); // the dev settings name this folder; the pages come from here instead
   const args = pages
     ? ['pages', 'dev', ...ports, ...['RELAY_SECRET', 'CHANCELLERY_SECRET', 'TEACHER_PASSWORD'].flatMap((k) => ['--binding', `${k}=${secrets[k]}`])]
-    : ['dev', '-c', 'wrangler.dev.jsonc', ...ports, ...['RELAY_SECRET', 'DRILL_SECRET'].flatMap((k) => ['--var', `${k}:${secrets[k]}`])];
+    : ['dev', '-c', settings, ...ports, ...['RELAY_SECRET', 'DRILL_SECRET'].flatMap((k) => ['--var', `${k}:${secrets[k]}`])];
   return spawn(WRANGLER, args, { cwd, stdio: ['ignore', 'ignore', 'inherit'], env });
 });
 
@@ -63,11 +65,11 @@ function rewrite(url) {
 function passOn(req, res) {
   const route = config.routes.find((r) => new RegExp(r.src).test(req.url.split('?')[0]));
   if (!route) return false;
-  if (route.status) return res.writeHead(route.status).end(), true;
-  const { port } = WORKERS.find((w) => req.url.startsWith(w.path));
+  if (route.status) return res.writeHead(route.status, route.headers).end(), true;
+  const { port } = WORKERS.find((w) => req.url.startsWith(w.under ?? w.path));
   const headers = { ...req.headers, host: `localhost:${port}`, 'x-vercel-forwarded-for': '127.0.0.1' };
   if (headers.origin === 'http://localhost:8799') headers.origin = 'https://play.conradgelber.com';
-  for (const t of route.transforms) headers[t.target.key] = t.args.replace(/\$(\w+)/g, (_, name) => secrets[name]);
+  for (const t of route.transforms ?? []) headers[t.target.key] = t.args.replace(/\$(\w+)/g, (_, name) => secrets[name]);
   const up = http.request({ port, path: req.url, method: req.method, headers }, (answer) => {
     res.writeHead(answer.statusCode, answer.headers);
     answer.pipe(res);

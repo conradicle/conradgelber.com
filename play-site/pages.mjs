@@ -4,3 +4,6 @@ export const PAGES = [
   'play/fronts', 'play/stack', 'play/sea', 'play/dots', 'play/mancala', 'play/hunt', 'play/reversi', 'play/snake',
   'tidewright', 'flight-path', 'borderline', '12axes', 'pool', 'historybowl', 'chancellery', 'chancellery/teacher',
 ];
+
+/** Games whose pages come straight from their own Workers (vercel.json's routes). Their source is conradicle/cambio-game. */
+export const ELSEWHERE = ['cambio', 'poker'];

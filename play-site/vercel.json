@@ -54,8 +54,39 @@
       ]
     },
     {
+      "src": "^/(cambio|poker)/seat$",
+      "dest": "https://conradgelber.com/$1/seat",
+      "headers": {
+        "x-vercel-enable-rewrite-caching": "0"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-relay-secret"
+          },
+          "args": "$RELAY_SECRET",
+          "env": [
+            "RELAY_SECRET"
+          ]
+        }
+      ]
+    },
+    {
       "src": "^/(?:chancellery|historybowl)/api(?:/.*)?$",
       "status": 404
+    },
+    {
+      "src": "^/(cambio|poker)(/(?:assets/[\\w-]+\\.(?:js|css))?)?$",
+      "dest": "https://conradgelber.com/$1$2"
+    },
+    {
+      "src": "^/games/?$",
+      "status": 308,
+      "headers": {
+        "Location": "/"
+      }
     }
   ],
   "rewrites": [
@@ -66,6 +97,14 @@
     {
       "source": "/pool/ws",
       "destination": "/api/relay?up=pool"
+    },
+    {
+      "source": "/cambio/ws",
+      "destination": "/api/relay?up=cambio"
+    },
+    {
+      "source": "/poker/ws",
+      "destination": "/api/relay?up=poker"
     },
     {
       "source": "/play/:game(fronts|stack|sea|dots|mancala|hunt|reversi)/:code([ACDEFGHJKMNPQRTWXY234679]{4})",

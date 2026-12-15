@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { build, rewriteLinks, SHARED } from '../build.mjs';
-import { PAGES } from '../pages.mjs';
+import { ELSEWHERE, PAGES } from '../pages.mjs';
 
 const outDir = mkdtempSync(join(tmpdir(), 'play-site-'));
 test.after(() => rmSync(outDir, { recursive: true, force: true }));
@@ -53,7 +53,7 @@ test('every local file a built page or stylesheet asks for exists', () => {
     if (file.endsWith('.css')) for (const m of readFileSync(file, 'utf8').matchAll(/url\(["']?(\/[^"')]+)/g)) found.push(m[1]);
     for (const p of found) {
       checked++;
-      if (!served(p)) missing.push(`${file.slice(outDir.length)} -> ${p}`);
+      if (!served(p) && !ELSEWHERE.some((g) => p === `/${g}/`)) missing.push(`${file.slice(outDir.length)} -> ${p}`);
     }
   }
   assert.ok(checked > 20);
@@ -95,7 +95,8 @@ test('the front page is the Games page, with each game on the site that serves i
   assert.match(home, /<a href="https:\/\/conradgelber\.com\/work\/">/);
   const links = [...home.matchAll(/class="gname"><a href="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(links.length >= 15);
-  for (const l of links) assert.ok(l.startsWith('https://conradgelber.com/') ? !PAGES.includes(l.slice(25, -1)) : served(l), l);
+  for (const l of links) assert.ok(l.startsWith('https://conradgelber.com/') ? !PAGES.includes(l.slice(25, -1)) : served(l) || ELSEWHERE.map((g) => `/${g}/`).includes(l), l);
+  for (const l of ['/cambio/', '/poker/']) assert.ok(links.includes(l), l);
   assert.equal(served('/games/'), null, 'one address for the list');
 });
 
@@ -107,7 +108,7 @@ test('the keyboard shortcuts and search list send visitors to the right site', (
   const items = JSON.parse(read('js/site-index.json')).items;
   assert.ok(items.some((i) => i.url === '/play/stack/'));
   assert.ok(items.some((i) => i.url === 'https://conradgelber.com/work/'));
-  for (const i of items) assert.ok(i.url === '/' || i.url.startsWith('https://') || served(i.url), i.url);
+  for (const i of items) assert.ok(i.url === '/' || i.url.startsWith('https://') || served(i.url) || ELSEWHERE.map((g) => `/${g}/`).includes(i.url), i.url);
 });
 
 test('nothing but the games site is copied', () => {
@@ -126,7 +127,7 @@ test('a room link serves its game page, and only a real room code does', () => {
 });
 
 test("each online game's socket goes to the relay", () => {
-  for (const [path, up] of [['/play/ws', 'wire'], ['/pool/ws', 'pool']]) assert.ok(config.rewrites.some((r) => r.source === path && r.destination === `/api/relay?up=${up}`), path);
+  for (const [path, up] of [['/play/ws', 'wire'], ['/pool/ws', 'pool'], ['/cambio/ws', 'cambio'], ['/poker/ws', 'poker']]) assert.ok(config.rewrites.some((r) => r.source === path && r.destination === `/api/relay?up=${up}`), path);
 });
 
 test('History Bowl says how to bring progress over, here and not on the main site', () => {
@@ -151,10 +152,10 @@ function passedTo(path) {
 }
 
 test("requests to a game's own server are passed on with the secret, and never kept", () => {
-  for (const p of ['/historybowl/api/tossups', '/historybowl/api/iac/packet', '/chancellery/api/wars', '/chancellery/api/start', '/chancellery/api/teacher/login', '/chancellery/api/teacher/class', '/chancellery/api/teacher/classes', '/chancellery/api/teacher/csv']) {
+  for (const p of ['/historybowl/api/tossups', '/historybowl/api/iac/packet', '/chancellery/api/wars', '/chancellery/api/start', '/chancellery/api/teacher/login', '/chancellery/api/teacher/class', '/chancellery/api/teacher/classes', '/chancellery/api/teacher/csv', '/cambio/seat', '/poker/seat']) {
     assert.equal(passedTo(p), `https://conradgelber.com${p}`);
   }
-  for (const r of config.routes.filter((r) => r.dest)) {
+  for (const r of config.routes.filter((r) => r.transforms)) {
     assert.deepEqual(r.transforms, [{ type: 'request.headers', op: 'set', target: { key: 'x-relay-secret' }, args: '$RELAY_SECRET', env: ['RELAY_SECRET'] }]);
     assert.equal(r.headers['x-vercel-enable-rewrite-caching'], '0');
   }
@@ -162,7 +163,21 @@ test("requests to a game's own server are passed on with the secret, and never k
 
 test('nothing else of the main site can be reached with the secret', () => {
   for (const p of ['/chancellery/api/', '/chancellery/api/teacher', '/chancellery/api/teacher/', '/chancellery/api/teacher/other', '/chancellery/api/wars/../../../hub', '/chancellery/api/classes', '/chancellery/api/startx', '/historybowl/api/', '/historybowl/api/../../hub', '/historybowl/api/%2e%2e/%2e%2e/hub']) assert.equal(passedTo(p), 404, p);
-  for (const p of ['/', '/historybowl/', '/chancellery/', '/chancellery/teacher/', '/hub/', '/hub/api/desk', '/login', '/x/chancellery/api/wars']) assert.equal(passedTo(p), undefined, p);
+  for (const p of ['/cambio/ws', '/cambio/other', '/cambio/seat/', '/poker/assets/', '/poker/assets/../seat', '/', '/historybowl/', '/chancellery/', '/chancellery/teacher/', '/hub/', '/hub/api/desk', '/login', '/x/chancellery/api/wars']) assert.equal(passedTo(p), undefined, p);
+});
+
+test("Cambio's and Poker's pages come from their own Workers, without the secret", () => {
+  for (const p of ['/cambio', '/cambio/', '/cambio/assets/index-WkKun23_.js', '/poker', '/poker/', '/poker/assets/index-CNFoxMWG.css']) {
+    assert.equal(passedTo(p), `https://conradgelber.com${p}`);
+    assert.equal(config.routes.find((r) => new RegExp(r.src).test(p)).transforms, undefined);
+  }
+});
+
+test("their Games link, /games/, leads to this site's list", () => {
+  for (const p of ['/games', '/games/']) {
+    const route = config.routes.find((r) => new RegExp(r.src).test(p));
+    assert.deepEqual([route.status, route.headers.Location], [308, '/']);
+  }
 });
 
 test('every Chancellery endpoint is one of the routes', () => {

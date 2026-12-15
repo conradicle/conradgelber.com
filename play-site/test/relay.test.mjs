@@ -91,6 +91,38 @@ test('Pool goes to its own Worker path, and its tab may stay hidden for two minu
   assert.equal(up.players.length, 2, 'the same daily limit counts');
 });
 
+const SEAT = 'm_abcdefghijkl';
+
+test("Cambio and Poker get the seat and that seat's cookie, and nothing else the browser sent", async (t) => {
+  for (const game of ['cambio', 'poker']) {
+    const { up, open, cookie } = await setup(t);
+    const ws = open(`/api/relay?up=${game}&room=QHRTSK&seat=${SEAT}&create=1`, { headers: { cookie: `${cookie}; ${game}_m_zzzzzzzzzzzz=other; ${game}_${SEAT}=mine; _ga=1` } });
+    await once(ws, 'open');
+    await until(() => ws.frames.length);
+    assert.equal(up.requests[0].url, `/${game}/ws?room=QHRTSK&seat=${SEAT}`);
+    assert.equal(up.requests[0].headers.cookie, `${game}_${SEAT}=mine`);
+    assert.equal(JSON.parse(ws.frames[0]).d.hiddenMs, 300000);
+  }
+});
+
+test('the other games never pass a cookie on, and a made-up seat stops here', async (t) => {
+  const { up, open } = await setup(t);
+  await once(open(`/play/ws?room=K7Q2&seat=${SEAT}`), 'open');
+  await once(open('/cambio/ws?room=QHRTSK&seat=m_%0d%0aevil'), 'open');
+  await until(() => up.requests.length === 2);
+  assert.deepEqual(up.requests.map((r) => r.url).sort(), ['/cambio/ws?room=QHRTSK', '/play/ws?room=K7Q2']);
+  for (const r of up.requests) assert.equal(r.headers.cookie, undefined);
+});
+
+test('a seat the game will not give back closes with 4403, and any other trouble with 1011', async (t) => {
+  const { up, open } = await setup(t);
+  up.refuse = 403;
+  assert.deepEqual(await open(`/cambio/ws?room=QHRTSK&seat=${SEAT}`).ended, { code: 4403, reason: 'That seat is gone.' });
+  assert.equal((await open('/play/ws?room=K7Q2').ended).code, 1011);
+  up.refuse = 503;
+  assert.equal((await open(`/poker/ws?room=QHRTSK&seat=${SEAT}`).ended).code, 1011);
+});
+
 test('frames sent before the Worker answers arrive in order', async (t) => {
   let release;
   const { up, open } = await setup(t, { hold: new Promise((r) => (release = r)) });
