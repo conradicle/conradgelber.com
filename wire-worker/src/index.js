@@ -1,10 +1,12 @@
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, WS_PATH, GAME_IDS, cleanCode, isAllowedRoomCode } from '../../wire/protocol.js';
 import { limiterFor } from './limiter.js';
 import { readRelay, RELAY_HEADERS } from './relay.js';
+import { usageRoute } from './meter.js';
 import { refuse } from './room.js';
 
 export { WireRoom } from './room.js';
 export { Limiter } from './limiter.js';
+export { RelayMeter } from './meter.js';
 
 /**
  * The Wire's Worker is routed only at conradgelber.com/play/ws: the pages are
@@ -56,6 +58,8 @@ export default {
   async fetch(request, env, ctx) {
     const later = (p) => ctx.waitUntil(p);
     const url = new URL(request.url);
+    const usage = await usageRoute(request, env, url.pathname);
+    if (usage) return usage;
     if (url.pathname !== WS_PATH) {
       if (env.ASSETS) return devAsset(request, env, url);
       return plain(404, 'Not found');
