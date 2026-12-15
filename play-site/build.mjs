@@ -15,7 +15,7 @@ export const SHARED = [
   'style.css', 'theme.css', 'fonts', '404.html',
   'favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest',
   'js/site.js', 'js/site-ui.js', 'js/site-ui.css', 'js/site-xray.js', 'js/site-index.json', 'js/theme-preference.js',
-  'play/play.css', 'wire',
+  'play/play.css', 'games/games.css', 'wire',
 ];
 
 /** Where a root path leads from here: a game served here and the games list stay, the rest is the main site. */
@@ -42,6 +42,8 @@ export function build({ pages = PAGES, outDir = join(HERE, 'dist') } = {}) {
     cpSync(join(SITE, p), join(outDir, p), { recursive: true });
   }
   for (const p of pages) edit(join(outDir, p, 'index.html'), (s) => rewriteLinks(s, pages));
+  // The front page is the main site's Games page.
+  writeFileSync(join(outDir, 'index.html'), rewriteLinks(readFileSync(join(SITE, 'games/index.html'), 'utf8'), pages));
   edit(join(outDir, '404.html'), (s) => rewriteLinks(s, pages));
   // The keyboard shortcuts (GO in site.js) and the search list hold paths too.
   edit(join(outDir, 'js/site.js'), (s) => s.replace(/^(\s+(?:h|\d): ")(\/[^"]*)(",)$/gm, (_, a, path, b) => a + target(path, pages) + b));

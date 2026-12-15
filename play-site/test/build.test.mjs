@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { build, rewriteLinks, SHARED } from '../build.mjs';
@@ -70,6 +70,35 @@ test('every module a built script imports exists', () => {
   assert.deepEqual(missing, []);
 });
 
+test('every two-player and single-player game without its own server is served here', () => {
+  for (const g of ['fronts', 'stack', 'sea', 'dots', 'mancala', 'hunt', 'reversi', 'snake']) assert.ok(served(`/play/${g}/`), g);
+  for (const p of ['/play/', '/tidewright/', '/flight-path/', '/borderline/', '/12axes/']) assert.ok(served(p), p);
+});
+
+test('every data file a game loads exists', () => {
+  const missing = [];
+  let checked = 0;
+  for (const p of ['play', ...PAGES]) for (const file of walk(join(outDir, p)).filter((f) => f.endsWith('.js'))) {
+    for (const m of readFileSync(file, 'utf8').matchAll(/["'`](\/(?!\/)[\w./-]+\.(?:json|txt|js))["'`?]/g)) {
+      checked++;
+      if (!served(m[1])) missing.push(`${file.slice(outDir.length)} -> ${m[1]}`);
+    }
+  }
+  assert.ok(checked > 3);
+  assert.deepEqual(missing, []);
+});
+
+test('the front page is the Games page, with each game on the site that serves it', () => {
+  const home = read('index.html');
+  assert.match(home, /<h1 class="page-title">Games<\/h1>/);
+  assert.match(home, /<a href="\/" aria-current="page">Games<\/a>/);
+  assert.match(home, /<a href="https:\/\/conradgelber\.com\/work\/">/);
+  const links = [...home.matchAll(/class="gname"><a href="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(links.length >= 15);
+  for (const l of links) assert.ok(l.startsWith('https://conradgelber.com/') ? !PAGES.includes(l.slice(25, -1)) : served(l), l);
+  assert.equal(served('/games/'), null, 'one address for the list');
+});
+
 test('the keyboard shortcuts and search list send visitors to the right site', () => {
   const js = read('js/site.js');
   assert.match(js, /1: "https:\/\/conradgelber\.com\/work\/"/);
@@ -121,6 +150,7 @@ test('a push is only skipped when nothing the site is built from changed since t
   };
   git('init', '-q');
   commit('play-site/a');
+  for (const f of ['ignore.mjs', 'build.mjs', 'pages.mjs']) cpSync(new URL(`../${f}`, import.meta.url), join(repo, 'play-site', f));
   const { ignoreCommand } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.ok(ignoreCommand.length <= 256, 'Vercel takes no more');
   const skipped = (previous) => spawnSync('sh', ['-c', ignoreCommand], { cwd: join(repo, 'play-site'), env: { ...process.env, VERCEL_GIT_PREVIOUS_SHA: previous } }).status;
@@ -133,7 +163,7 @@ test('a push is only skipped when nothing the site is built from changed since t
   assert.equal(skipped(deployed), 1, 'an earlier commit in the push counts');
   assert.equal(skipped('0'.repeat(40)), 1, 'a last deploy that is not in this copy builds');
   assert.equal(skipped(''), 1, 'the first deploy builds');
-  for (const file of SHARED) {
+  for (const file of [...SHARED, ...PAGES, 'games/index.html']) {
     const before = git('rev-parse', 'HEAD');
     commit(file.endsWith('/') || !file.includes('.') ? `${file}/x` : file);
     assert.equal(skipped(before), 1, file);
