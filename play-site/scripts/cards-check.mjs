@@ -2,6 +2,7 @@
 // renews a player's socket in the middle of their own turn the way the page
 // does: the next socket opens first, then the last one closes.
 //   node scripts/cards-check.mjs http://localhost:8799 [cambio|poker] [clock checks]
+// It also plays on conradgelber.com itself, without the relay.
 import { setTimeout as wait } from 'node:timers/promises';
 import WebSocket from 'ws';
 
@@ -27,12 +28,12 @@ class Player {
     Object.assign(this, { game, name, acks: new Map(), asked: 0, updates: [], away: 0 });
   }
   async sit(code) {
-    const id = (await fetch(new URL('/api/player', site))).headers.get('set-cookie').split(';')[0];
+    const id = (await fetch(new URL('/api/player', site))).headers.get('set-cookie')?.split(';')[0]; // conradgelber.com has no player IDs
     const res = await ask(this.game, { name: this.name, ...(code ? { code } : {}) });
     if (res.status !== 200) throw new Error(`no seat: ${res.status} ${await res.text()}`);
     Object.assign(this, await res.json());
     this.setCookie = res.headers.get('set-cookie');
-    this.cookie = `${id}; ${this.setCookie.split(';')[0]}`;
+    this.cookie = [id, this.setCookie.split(';')[0]].filter(Boolean).join('; ');
     this.ws = await this.open();
     return this;
   }
@@ -138,7 +139,7 @@ for (const game of games) {
     rtt.sort((a, b) => a - b);
     check(`${game}: the clock check is quick enough for slaps (19 of 20 under 250 ms)`, rtt[Math.floor(rtt.length * 0.95) - 1] < 250, `middle ${Math.round(rtt[rtt.length >> 1])} ms, slowest 5% from ${Math.round(rtt[Math.floor(rtt.length * 0.95) - 1])} ms`);
     const closed = (seat, cookie = ann.cookie) => Player.prototype.open.call({ ...ann, game, code: ann.code, cookie, acks: ann.acks, updates: [] }, seat).then(() => 'in', (e) => e.message);
-    check(`${game}: someone else's seat is refused`, /^closed 4403/.test(await closed(bo.playerId)));
+    check(`${game}: someone else's seat is refused`, /^closed 4403|response: 403$/.test(await closed(bo.playerId)));
     check(`${game}: a wrong room code is refused`, (await ask(game, { name: 'Cy', code: 'ZZZZZZ' })).status === 404);
     check(`${game}: another site cannot ask for a seat`, (await ask(game, { name: 'Cy' }, { Origin: 'https://example.com' })).status === 403);
     const page = await fetch(new URL(`/${game}`, site));
