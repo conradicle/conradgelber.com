@@ -20,6 +20,7 @@ const DIST = join(HERE, 'dist');
 const WORKERS = [
   { dir: 'wire-worker', port: 8798, path: '/play/ws' },
   { dir: 'pool-worker', port: 8797, path: '/pool/ws' },
+  { dir: 'historybowl-worker', port: 8801, path: '/historybowl/api' },
 ];
 const SECRETS = join(HERE, '.dev-secrets.json');
 const config = JSON.parse(readFileSync(join(HERE, 'vercel.json'), 'utf8'));
@@ -52,8 +53,26 @@ function rewrite(url) {
   return url;
 }
 
+/** vercel.json's routes: requests passed straight on, with the secret added, to the Worker that answers them. */
+function passOn(req, res) {
+  const route = config.routes.find((r) => new RegExp(r.src).test(req.url.split('?')[0]));
+  if (!route) return false;
+  const { port } = WORKERS.find((w) => req.url.startsWith(w.path));
+  const headers = { ...req.headers, host: `localhost:${port}`, 'x-vercel-forwarded-for': '127.0.0.1' };
+  if (headers.origin === 'http://localhost:8799') headers.origin = 'https://play.conradgelber.com';
+  for (const t of route.transforms) headers[t.target.key] = t.args.replace(/\$(\w+)/g, (_, name) => secrets[name]);
+  const up = http.request({ port, path: req.url, method: req.method, headers }, (answer) => {
+    res.writeHead(answer.statusCode, answer.headers);
+    answer.pipe(res);
+  });
+  up.on('error', () => res.writeHead(502).end());
+  req.pipe(up);
+  return true;
+}
+
 const relay = createRelay({ env: { ...secrets, RELAY_UPSTREAM: 'http://localhost:8798' }, hosts: Object.fromEntries(WORKERS.map((w) => [w.path, `http://localhost:${w.port}`])), timings: JSON.parse(process.env.PLAY_TIMINGS || '{}') });
 const server = http.createServer((req, res) => {
+  if (passOn(req, res)) return;
   res.setHeader('x-vercel-id', 'local::dev');
   for (const h of config.headers) if (pattern(h.source).test(req.url.split('?')[0])) for (const { key, value } of h.headers) res.setHeader(key, value);
   const path = rewrite(req.url).split('?')[0];

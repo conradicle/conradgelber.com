@@ -12,6 +12,8 @@ export const WINDOW_MS = 60_000;
 export const LIMITS = {
   /** Batches of questions and answer checks. A fast player uses about 10 a minute. */
   api: 120,
+  /** The same from play.conradgelber.com, where a whole class can share one IP. */
+  apiPlay: 600,
   /** Error reports. */
   report: 10,
   /** Wrong team passcodes. */
@@ -35,19 +37,22 @@ export class Limiter extends DurableObject {
   }
 }
 
-async function stubFor(request, env) {
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+async function stubFor(request, env, visitor) {
+  const ip = visitor?.ip ?? request.headers.get('CF-Connecting-IP') ?? 'local';
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`historybowl-limit:${ip}`));
   const name = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
   return env.LIMITER.get(env.LIMITER.idFromName(name));
 }
 
 /** Is there room for one more of this kind from this IP? Counts nothing. */
-export async function hasRoom(request, env, kind) {
-  return (await (await stubFor(request, env)).fetch(`https://limit/check?kind=${kind}`)).status === 200;
+export async function hasRoom(request, env, kind, visitor = null) {
+  return (await (await stubFor(request, env, visitor)).fetch(`https://limit/check?kind=${kind}`)).status === 200;
 }
 
-/** Count one request of this kind from this IP; false once the minute's allowance is used. Local dev has no CF-Connecting-IP, so it shares one. */
-export async function allow(request, env, kind) {
-  return (await (await stubFor(request, env)).fetch(`https://limit/hit?kind=${kind}`, { method: 'POST' })).status === 200;
+/**
+ * Count one request of this kind from this IP; false once the minute's
+ * allowance is used. visitor: whom play.conradgelber.com sent it for. Local dev has no CF-Connecting-IP, so it shares one.
+ */
+export async function allow(request, env, kind, visitor = null) {
+  return (await (await stubFor(request, env, visitor)).fetch(`https://limit/hit?kind=${kind}`, { method: 'POST' })).status === 200;
 }

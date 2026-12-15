@@ -20,14 +20,27 @@ export async function secretMatches(given, secret) {
   return diff === 0;
 }
 
+/** The previous secret keeps working while a new one is being put in place. */
+const known = async (given, env) => (await secretMatches(given, env.RELAY_SECRET)) || (await secretMatches(given, env.RELAY_SECRET_PREVIOUS));
+
 /** null: not from the relay. 'bad': claims to be, and is refused. Else who it speaks for. */
 export async function readRelay(request, env) {
   const given = request.headers.get('x-relay-secret');
   if (given === null) return null;
-  // The previous secret keeps working while a new one is being put in place.
-  const known = (await secretMatches(given, env.RELAY_SECRET)) || (await secretMatches(given, env.RELAY_SECRET_PREVIOUS));
   const player = request.headers.get('x-relay-player') ?? '';
   const ip = request.headers.get('x-relay-ip') ?? '';
-  if (!known || !isPlayer(player, ip)) return 'bad';
+  if (!isPlayer(player, ip) || !(await known(given, env))) return 'bad';
   return { player, ip };
+}
+
+/**
+ * The same for a plain request, which Vercel passes straight on with the
+ * secret added (play-site/vercel.json). Vercel writes the visitor's address
+ * itself, over anything the visitor sent.
+ */
+export async function readVisitor(request, env) {
+  const given = request.headers.get('x-relay-secret');
+  if (given === null) return null;
+  const ip = request.headers.get('x-vercel-forwarded-for') ?? '';
+  return ADDRESS.test(ip) && (await known(given, env)) ? { ip } : 'bad';
 }

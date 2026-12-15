@@ -1,3 +1,4 @@
+import { readVisitor } from '../../wire-worker/src/relay.js';
 import { UpstreamError, bonuses, checkAnswer, parseBonusQuery, parseTossupQuery, tossups } from './qb.js';
 import { allow } from './limiter.js';
 import { handleIac } from './iac.js';
@@ -6,7 +7,8 @@ export { Limiter } from './limiter.js';
 
 /**
  * History Bowl Study's Worker, routed only at conradgelber.com/historybowl/api*.
- * The page itself is the Pages site.
+ * The page itself is the Pages site, and a copy on play.conradgelber.com,
+ * whose requests come through Vercel with a secret.
  *
  *   GET  /historybowl/api/tossups?src=bee,qb&cats=History&subs=&level=regional&n=8
  *   GET  /historybowl/api/bonuses?cat=History&sub=European%20History&level=regional&n=3
@@ -18,6 +20,7 @@ export { Limiter } from './limiter.js';
  */
 
 const API = '/historybowl/api';
+const PLAY = 'https://play.conradgelber.com';
 
 // Responses from code carry the same baseline headers as the site.
 const BASE_HEADERS = {
@@ -33,10 +36,10 @@ const json = (status, body) =>
 const fail = (status, error) => json(status, { error });
 
 /** Requests from another site's pages are turned away (requests without an Origin, like curl, are rate-limited like any other). */
-function originAllowed(request, url, env) {
+function originAllowed(request, url, env, visitor) {
   const origin = request.headers.get('Origin');
   if (!origin) return request.method === 'GET';
-  if (origin === url.origin) return true;
+  if (origin === url.origin || (visitor && origin === PLAY)) return true;
   return (env.EXTRA_ORIGINS ?? '')
     .split(',')
     .map((s) => s.trim())
@@ -57,10 +60,11 @@ async function readBody(request, max) {
 
 async function handleApi(request, env, url) {
   const route = url.pathname.slice(API.length);
-  if (!originAllowed(request, url, env)) return fail(403, 'Forbidden');
-  if (!(await allow(request, env, route === '/report' ? 'report' : 'api'))) return fail(429, 'Too many requests. Wait a minute and try again.');
+  const visitor = await readVisitor(request, env);
+  if (visitor === 'bad' || !originAllowed(request, url, env, visitor)) return fail(403, 'Forbidden');
+  if (!(await allow(request, env, route === '/report' ? 'report' : visitor ? 'apiPlay' : 'api', visitor))) return fail(429, 'Too many requests. Wait a minute and try again.');
 
-  if (route.startsWith('/iac/') && request.method === 'GET') return handleIac(route, request, env, url, { json, fail });
+  if (route.startsWith('/iac/') && request.method === 'GET') return handleIac(route, request, env, url, { json, fail, visitor });
 
   if (route === '/tossups' && request.method === 'GET') {
     const q = parseTossupQuery(url.searchParams);

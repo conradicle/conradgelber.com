@@ -30,6 +30,9 @@ export function rewriteLinks(html, pages) {
   return html.replace(/(<a\b[^>]*?\shref=")(\/(?!\/)[^"]*)(")/g, (_, before, path, after) => before + target(path, pages) + after);
 }
 
+/** Lines a page shows only here are kept in the source as comments that say so. */
+const showPlayOnly = (html) => html.replace(/<!-- play\.conradgelber\.com only:\s*([\s\S]*?)\s*-->/g, '$1');
+
 function edit(file, change) {
   writeFileSync(file, change(readFileSync(file, 'utf8')));
 }
@@ -41,7 +44,7 @@ export function build({ pages = PAGES, outDir = join(HERE, 'dist') } = {}) {
     if (!existsSync(join(SITE, p))) throw new Error(`Missing from the site: ${p}`);
     cpSync(join(SITE, p), join(outDir, p), { recursive: true });
   }
-  for (const p of pages) edit(join(outDir, p, 'index.html'), (s) => rewriteLinks(s, pages));
+  for (const p of pages) edit(join(outDir, p, 'index.html'), (s) => rewriteLinks(showPlayOnly(s), pages));
   // The front page is the main site's Games page.
   writeFileSync(join(outDir, 'index.html'), rewriteLinks(readFileSync(join(SITE, 'games/index.html'), 'utf8'), pages));
   edit(join(outDir, '404.html'), (s) => rewriteLinks(s, pages));

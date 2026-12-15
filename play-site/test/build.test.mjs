@@ -72,7 +72,7 @@ test('every module a built script imports exists', () => {
 
 test('every two-player and single-player game without its own server is served here', () => {
   for (const g of ['fronts', 'stack', 'sea', 'dots', 'mancala', 'hunt', 'reversi', 'snake']) assert.ok(served(`/play/${g}/`), g);
-  for (const p of ['/play/', '/tidewright/', '/flight-path/', '/borderline/', '/12axes/', '/pool/']) assert.ok(served(p), p);
+  for (const p of ['/play/', '/tidewright/', '/flight-path/', '/borderline/', '/12axes/', '/pool/', '/historybowl/']) assert.ok(served(p), p);
 });
 
 test('every data file a game loads exists', () => {
@@ -127,6 +127,21 @@ test('a room link serves its game page, and only a real room code does', () => {
 
 test("each online game's socket goes to the relay", () => {
   for (const [path, up] of [['/play/ws', 'wire'], ['/pool/ws', 'pool']]) assert.ok(config.rewrites.some((r) => r.source === path && r.destination === `/api/relay?up=${up}`), path);
+});
+
+test('History Bowl says how to bring progress over, here and not on the main site', () => {
+  const line = /Played on conradgelber\.com before\?/;
+  assert.match(read('historybowl/index.html'), line);
+  const source = readFileSync(resolve(import.meta.dirname, '../../historybowl/index.html'), 'utf8');
+  assert.doesNotMatch(source.replace(/<!--[\s\S]*?-->/g, ''), line);
+});
+
+test("History Bowl's requests go to its Worker with the secret, and are never kept", () => {
+  const route = config.routes.find((r) => new RegExp(r.src).test('/historybowl/api/tossups'));
+  assert.equal('/historybowl/api/iac/packet'.replace(new RegExp(route.src), route.dest), 'https://conradgelber.com/historybowl/api/iac/packet');
+  assert.doesNotMatch('/historybowl/', new RegExp(route.src));
+  assert.deepEqual(route.transforms, [{ type: 'request.headers', op: 'set', target: { key: 'x-relay-secret' }, args: '$RELAY_SECRET', env: ['RELAY_SECRET'] }]);
+  assert.equal(route.headers['x-vercel-enable-rewrite-caching'], '0');
 });
 
 test('the security headers match the main site, with sharing allowed', () => {
