@@ -19,7 +19,7 @@ function step(scenario, run, choice) {
 
 export async function onRequestPost({ request, env }) {
   if (!ready(env)) return notReady();
-  const body = await readBody(request);
+  const body = await readBody(request, env);
   if (!body) return fail("Bad request.");
 
   if (body.token !== undefined) {

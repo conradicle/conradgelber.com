@@ -11,7 +11,7 @@ import { newState } from "../../_lib/chancellery/engine.js";
 
 export async function onRequestPost({ request, env }) {
   if (!ready(env)) return notReady();
-  const body = await readBody(request);
+  const body = await readBody(request, env);
   if (!body) return fail("Bad request.");
   const scenario = WAR_BY_ID[body.war];
   if (!scenario) return fail("Unknown war.", 404);

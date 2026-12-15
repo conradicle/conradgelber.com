@@ -72,7 +72,7 @@ test('every module a built script imports exists', () => {
 
 test('every two-player and single-player game without its own server is served here', () => {
   for (const g of ['fronts', 'stack', 'sea', 'dots', 'mancala', 'hunt', 'reversi', 'snake']) assert.ok(served(`/play/${g}/`), g);
-  for (const p of ['/play/', '/tidewright/', '/flight-path/', '/borderline/', '/12axes/', '/pool/', '/historybowl/']) assert.ok(served(p), p);
+  for (const p of ['/play/', '/tidewright/', '/flight-path/', '/borderline/', '/12axes/', '/pool/', '/historybowl/', '/chancellery/', '/chancellery/teacher/']) assert.ok(served(p), p);
 });
 
 test('every data file a game loads exists', () => {
@@ -136,12 +136,41 @@ test('History Bowl says how to bring progress over, here and not on the main sit
   assert.doesNotMatch(source.replace(/<!--[\s\S]*?-->/g, ''), line);
 });
 
-test("History Bowl's requests go to its Worker with the secret, and are never kept", () => {
-  const route = config.routes.find((r) => new RegExp(r.src).test('/historybowl/api/tossups'));
-  assert.equal('/historybowl/api/iac/packet'.replace(new RegExp(route.src), route.dest), 'https://conradgelber.com/historybowl/api/iac/packet');
-  assert.doesNotMatch('/historybowl/', new RegExp(route.src));
-  assert.deepEqual(route.transforms, [{ type: 'request.headers', op: 'set', target: { key: 'x-relay-secret' }, args: '$RELAY_SECRET', env: ['RELAY_SECRET'] }]);
-  assert.equal(route.headers['x-vercel-enable-rewrite-caching'], '0');
+test('the address a page tells people to visit is this one', () => {
+  assert.match(read('chancellery/teacher/index.html'), /play\.conradgelber\.com\/chancellery/);
+  for (const p of PAGES) {
+    const words = read(`${p}/index.html`).replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ' ');
+    for (const other of PAGES) assert.ok(!new RegExp(`(?<!play\\.)conradgelber\\.com/${other}\\b`).test(words), `${p} sends people to the old ${other}`);
+  }
+});
+
+/** Where a request is passed on to: the first route that matches decides, as at Vercel. */
+function passedTo(path) {
+  const route = config.routes.find((r) => new RegExp(r.src).test(path));
+  return route && (route.status ?? path.replace(new RegExp(route.src), route.dest));
+}
+
+test("requests to a game's own server are passed on with the secret, and never kept", () => {
+  for (const p of ['/historybowl/api/tossups', '/historybowl/api/iac/packet', '/chancellery/api/wars', '/chancellery/api/start', '/chancellery/api/teacher/login', '/chancellery/api/teacher/class', '/chancellery/api/teacher/classes', '/chancellery/api/teacher/csv']) {
+    assert.equal(passedTo(p), `https://conradgelber.com${p}`);
+  }
+  for (const r of config.routes.filter((r) => r.dest)) {
+    assert.deepEqual(r.transforms, [{ type: 'request.headers', op: 'set', target: { key: 'x-relay-secret' }, args: '$RELAY_SECRET', env: ['RELAY_SECRET'] }]);
+    assert.equal(r.headers['x-vercel-enable-rewrite-caching'], '0');
+  }
+});
+
+test('nothing else of the main site can be reached with the secret', () => {
+  for (const p of ['/chancellery/api/', '/chancellery/api/teacher', '/chancellery/api/teacher/', '/chancellery/api/teacher/other', '/chancellery/api/wars/../../../hub', '/chancellery/api/classes', '/chancellery/api/startx', '/historybowl/api/', '/historybowl/api/../../hub', '/historybowl/api/%2e%2e/%2e%2e/hub']) assert.equal(passedTo(p), 404, p);
+  for (const p of ['/', '/historybowl/', '/chancellery/', '/chancellery/teacher/', '/hub/', '/hub/api/desk', '/login', '/x/chancellery/api/wars']) assert.equal(passedTo(p), undefined, p);
+});
+
+test('every Chancellery endpoint is one of the routes', () => {
+  const dir = resolve(import.meta.dirname, '../../functions/chancellery/api');
+  for (const file of walk(dir).filter((f) => !f.endsWith('_middleware.js'))) {
+    const p = `/chancellery/api${file.slice(dir.length, -3)}`;
+    assert.equal(passedTo(p), `https://conradgelber.com${p}`);
+  }
 });
 
 test('the security headers match the main site, with sharing allowed', () => {

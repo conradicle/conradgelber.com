@@ -21,7 +21,7 @@ export async function onRequestGet({ env }) {
 }
 
 export async function onRequestPost({ request, env }) {
-  const body = await readBody(request);
+  const body = await readBody(request, env);
   if (!body) return fail("Bad request.");
   const name = String(body.name ?? "").replace(/\s+/g, " ").trim();
   if (name.length < 1 || name.length > 60) return fail("Give the class a name of up to 60 characters.");

@@ -14,7 +14,7 @@
   },
   "routes": [
     {
-      "src": "^/historybowl/api/(.*)$",
+      "src": "^/historybowl/api/((?:iac/)?[a-z]+)$",
       "dest": "https://conradgelber.com/historybowl/api/$1",
       "headers": {
         "x-vercel-enable-rewrite-caching": "0"
@@ -32,6 +32,30 @@
           ]
         }
       ]
+    },
+    {
+      "src": "^/chancellery/api/(wars|start|join|turn|reflect|teacher/(?:login|logout|session|classes|class|attempt|csv|reset))$",
+      "dest": "https://conradgelber.com/chancellery/api/$1",
+      "headers": {
+        "x-vercel-enable-rewrite-caching": "0"
+      },
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": {
+            "key": "x-relay-secret"
+          },
+          "args": "$RELAY_SECRET",
+          "env": [
+            "RELAY_SECRET"
+          ]
+        }
+      ]
+    },
+    {
+      "src": "^/(?:chancellery|historybowl)/api(?:/.*)?$",
+      "status": 404
     }
   ],
   "rewrites": [

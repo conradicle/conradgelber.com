@@ -4,7 +4,7 @@
 // in for Vercel: vercel.json's rewrites and headers, api/player.js and the
 // relay itself. Secrets are made up for each run and the usage count starts
 // at zero. PLAY_TIMINGS='{"renewMs":10000,"maxMs":13000}' shortens the waits.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -21,23 +21,29 @@ const WORKERS = [
   { dir: 'wire-worker', port: 8798, path: '/play/ws' },
   { dir: 'pool-worker', port: 8797, path: '/pool/ws' },
   { dir: 'historybowl-worker', port: 8801, path: '/historybowl/api' },
+  // Chancellery's server is the main site's Pages Functions.
+  { dir: '.', port: 8802, path: '/chancellery/api', pages: true },
 ];
+const WRANGLER = resolve(HERE, '../wire-worker/node_modules/.bin/wrangler');
 const SECRETS = join(HERE, '.dev-secrets.json');
 const config = JSON.parse(readFileSync(join(HERE, 'vercel.json'), 'utf8'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 
 build();
-const secrets = Object.fromEntries(['RELAY_SECRET', 'PLAYER_SECRET', 'DRILL_SECRET'].map((k) => [k, randomBytes(32).toString('base64url')]));
+const secrets = Object.fromEntries(['RELAY_SECRET', 'PLAYER_SECRET', 'DRILL_SECRET', 'CHANCELLERY_SECRET', 'TEACHER_PASSWORD'].map((k) => [k, randomBytes(32).toString('base64url')]));
 writeFileSync(SECRETS, JSON.stringify(secrets), { mode: 0o600 });
 const state = mkdtempSync(join(tmpdir(), 'play-dev-'));
-const workers = WORKERS.map(({ dir, port }) => {
+const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' };
+const workers = WORKERS.map(({ dir, port, pages }) => {
   const cwd = resolve(HERE, '..', dir);
-  mkdirSync(join(cwd, '.wrangler/dev-assets'), { recursive: true }); // the dev settings name this folder; the pages come from here instead
-  return spawn(join(cwd, 'node_modules/.bin/wrangler'), ['dev', '-c', 'wrangler.dev.jsonc', '--port', String(port), '--inspector-port', String(port + 1000), '--persist-to', join(state, dir), '--var', `RELAY_SECRET:${secrets.RELAY_SECRET}`, '--var', `DRILL_SECRET:${secrets.DRILL_SECRET}`], {
-    cwd,
-    stdio: ['ignore', 'ignore', 'inherit'],
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
-  });
+  const data = join(state, pages ? 'pages' : dir);
+  const ports = ['--port', String(port), '--inspector-port', String(port + 1000), '--persist-to', data];
+  if (pages) execFileSync(WRANGLER, ['d1', 'migrations', 'apply', 'CHANCELLERY_DB', '--local', '--persist-to', data], { cwd, env, stdio: 'ignore' });
+  else mkdirSync(join(cwd, '.wrangler/dev-assets'), { recursive: true }); // the dev settings name this folder; the pages come from here instead
+  const args = pages
+    ? ['pages', 'dev', ...ports, ...['RELAY_SECRET', 'CHANCELLERY_SECRET', 'TEACHER_PASSWORD'].flatMap((k) => ['--binding', `${k}=${secrets[k]}`])]
+    : ['dev', '-c', 'wrangler.dev.jsonc', ...ports, ...['RELAY_SECRET', 'DRILL_SECRET'].flatMap((k) => ['--var', `${k}:${secrets[k]}`])];
+  return spawn(WRANGLER, args, { cwd, stdio: ['ignore', 'ignore', 'inherit'], env });
 });
 
 const pattern = (source) => new RegExp(`^${source.replace(/:(\w+)\(([^)]*)\)/g, '(?<$1>$2)')}$`);
@@ -57,6 +63,7 @@ function rewrite(url) {
 function passOn(req, res) {
   const route = config.routes.find((r) => new RegExp(r.src).test(req.url.split('?')[0]));
   if (!route) return false;
+  if (route.status) return res.writeHead(route.status).end(), true;
   const { port } = WORKERS.find((w) => req.url.startsWith(w.path));
   const headers = { ...req.headers, host: `localhost:${port}`, 'x-vercel-forwarded-for': '127.0.0.1' };
   if (headers.origin === 'http://localhost:8799') headers.origin = 'https://play.conradgelber.com';
