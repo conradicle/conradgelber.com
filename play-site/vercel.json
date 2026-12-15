@@ -78,7 +78,7 @@
       "status": 404
     },
     {
-      "src": "^/(cambio|poker)(/(?:assets/[\\w-]+\\.(?:js|css))?)?$",
+      "src": "^/(cambio|poker)(/(?:assets/[\\w-]+\\.(?:js|css)|sounds/[\\w-]+\\.mp3)?)?$",
       "dest": "https://conradgelber.com/$1$2"
     },
     {

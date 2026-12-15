@@ -167,7 +167,7 @@ test('nothing else of the main site can be reached with the secret', () => {
 });
 
 test("Cambio's and Poker's pages come from their own Workers, without the secret", () => {
-  for (const p of ['/cambio', '/cambio/', '/cambio/assets/index-WkKun23_.js', '/poker', '/poker/', '/poker/assets/index-CNFoxMWG.css']) {
+  for (const p of ['/cambio', '/cambio/', '/cambio/assets/index-WkKun23_.js', '/cambio/sounds/cambio.mp3', '/poker', '/poker/', '/poker/assets/index-CNFoxMWG.css']) {
     assert.equal(passedTo(p), `https://conradgelber.com${p}`);
     assert.equal(config.routes.find((r) => new RegExp(r.src).test(p)).transforms, undefined);
   }
