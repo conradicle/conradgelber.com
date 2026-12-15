@@ -80,6 +80,17 @@ test('only the known query is passed on, whichever form Vercel gives the path in
   assert.deepEqual(up.requests.map((r) => r.url).sort(), ['/play/ws?create=1', '/play/ws?room=K7Q2']);
 });
 
+test('Pool goes to its own Worker path, and its tab may stay hidden for two minutes', async (t) => {
+  const { up, open } = await setup(t);
+  for (const path of ['/pool/ws?room=KSJGZZ', '/api/relay?up=pool&create=1']) {
+    const ws = open(path);
+    await until(() => ws.frames.length === 1);
+    assert.deepEqual(JSON.parse(ws.frames[0]).d, { renewMs: 270000, hiddenMs: 120000, idleMs: 600000 });
+  }
+  assert.deepEqual(up.requests.map((r) => r.url), ['/pool/ws?room=KSJGZZ', '/pool/ws?create=1']);
+  assert.equal(up.players.length, 2, 'the same daily limit counts');
+});
+
 test('frames sent before the Worker answers arrive in order', async (t) => {
   let release;
   const { up, open } = await setup(t, { hold: new Promise((r) => (release = r)) });

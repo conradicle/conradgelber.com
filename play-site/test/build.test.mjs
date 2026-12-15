@@ -72,7 +72,7 @@ test('every module a built script imports exists', () => {
 
 test('every two-player and single-player game without its own server is served here', () => {
   for (const g of ['fronts', 'stack', 'sea', 'dots', 'mancala', 'hunt', 'reversi', 'snake']) assert.ok(served(`/play/${g}/`), g);
-  for (const p of ['/play/', '/tidewright/', '/flight-path/', '/borderline/', '/12axes/']) assert.ok(served(p), p);
+  for (const p of ['/play/', '/tidewright/', '/flight-path/', '/borderline/', '/12axes/', '/pool/']) assert.ok(served(p), p);
 });
 
 test('every data file a game loads exists', () => {
@@ -106,7 +106,7 @@ test('the keyboard shortcuts and search list send visitors to the right site', (
   assert.match(js, /6: "\/"/);
   const items = JSON.parse(read('js/site-index.json')).items;
   assert.ok(items.some((i) => i.url === '/play/stack/'));
-  assert.ok(items.some((i) => i.url === 'https://conradgelber.com/pool/'));
+  assert.ok(items.some((i) => i.url === 'https://conradgelber.com/work/'));
   for (const i of items) assert.ok(i.url === '/' || i.url.startsWith('https://') || served(i.url), i.url);
 });
 
@@ -123,6 +123,10 @@ test('a room link serves its game page, and only a real room code does', () => {
   const m = '/play/stack/K7Q2'.match(re);
   assert.equal(rule.destination.replace(':game', m.groups.game), '/play/stack/index.html');
   for (const p of ['/play/stack/', '/play/stack/K7Q', '/play/stack/K0Q2', '/play/stack/K7Q2X', '/play/snake/K7Q2', '/play/stack/k7q2']) assert.doesNotMatch(p, re);
+});
+
+test("each online game's socket goes to the relay", () => {
+  for (const [path, up] of [['/play/ws', 'wire'], ['/pool/ws', 'pool']]) assert.ok(config.rewrites.some((r) => r.source === path && r.destination === `/api/relay?up=${up}`), path);
 });
 
 test('the security headers match the main site, with sharing allowed', () => {

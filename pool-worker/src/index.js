@@ -1,4 +1,5 @@
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, WS_PATH, cleanCode, isAllowedRoomCode } from '../../play-src/src/pool/engine/protocol.js';
+import { readRelay, RELAY_HEADERS } from '../../wire-worker/src/relay.js';
 import { limiterFor } from './limiter.js';
 import { refuse } from './room.js';
 
@@ -9,7 +10,8 @@ export { Limiter } from './limiter.js';
  * The pool Worker is routed only at conradgelber.com/pool/ws: the page
  * itself is the Pages site. Sockets are /pool/ws?room=CODE, or
  * /pool/ws?create=1 to be issued a fresh code. Room flow, codes and rate
- * limits follow Cambio's Worker.
+ * limits follow Cambio's Worker. Players on play.conradgelber.com arrive
+ * through its relay (see wire-worker/src/relay.js).
  *
  * Nothing secret belongs in this folder: Pages serves the repo as it is.
  */
@@ -53,11 +55,14 @@ export default {
       return plain(404, 'Not found');
     }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return plain(426, 'Expected a WebSocket');
-    if (!originAllowed(request, url, env)) return plain(403, 'Forbidden');
+    const relay = await readRelay(request, env);
+    if (relay === 'bad') return plain(403, 'Forbidden');
+    // The relay has checked the page's origin itself.
+    if (!relay && !originAllowed(request, url, env)) return plain(403, 'Forbidden');
 
     let code = cleanCode(url.searchParams.get('room'));
     if (url.searchParams.has('create')) {
-      const limits = await limiterFor(request, env);
+      const limits = await limiterFor(request, env, relay);
       if (!(await limits.ok('create'))) return refuse('Too many new rooms from here. Wait a minute and try again.', later);
       await limits.hit('create');
       code = null;
@@ -69,22 +74,27 @@ export default {
         if (r.status === 200) code = candidate;
       }
       if (!code) return plain(503, 'No free room code. Try again.');
+      await limits.enter(code);
     }
     if (!code) return plain(400, 'Missing room code');
 
     const room = env.ROOMS.get(env.ROOMS.idFromName(code));
     if (!url.searchParams.has('create')) {
       // Guessing codes: after a few sockets to codes with no room, this IP is
-      // turned away for a minute, even from rooms that exist.
-      const limits = await limiterFor(request, env);
-      if (!(await limits.ok('miss'))) return refuse('Too many tries with room codes that do not exist. Wait a minute and try again.', later);
+      // turned away for a minute, even from rooms that exist. Through the
+      // relay a player reconnects every few minutes, so a room they were just
+      // in is not a guess.
+      const limits = await limiterFor(request, env, relay);
+      if (!(await limits.knows(code)) && !(await limits.ok('miss'))) return refuse('Too many tries with room codes that do not exist. Wait a minute and try again.', later);
       const exists = (await room.fetch('https://room/exists')).status === 200;
-      if (!exists) await limits.hit('miss');
+      await (exists ? limits.enter(code) : limits.hit('miss'));
     }
 
     const forward = new URL(request.url);
     forward.searchParams.set('room', code);
     forward.searchParams.delete('create');
-    return room.fetch(new Request(forward, request));
+    const headers = new Headers(request.headers);
+    for (const name of RELAY_HEADERS) headers.delete(name);
+    return room.fetch(new Request(new Request(forward, request), { headers }));
   },
 };

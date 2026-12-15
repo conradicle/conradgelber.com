@@ -333,3 +333,14 @@ test('a very long user agent is cut to 200 characters', () => {
   h.core.check(a.id, { seq: 0, hash: '0000000000000000' }, 'x'.repeat(500));
   assert.ok(h.logged[0].endsWith(`ua="${'x'.repeat(200)}"`));
 });
+
+test("a second socket for a seat that never left changes nothing for the other player", () => {
+  const { h, a, b, g } = twoPlayers();
+  h.sent.length = 0;
+  const { endsAt } = g().clock;
+  h.t += 5_000;
+  h.core.connected(a.id, true);
+  assert.deepEqual(h.sent.filter((m) => m.id === b.id), []);
+  assert.equal(h.of(a.id, 'game:state').length, 1, 'the new socket still gets the whole game');
+  assert.equal(g().clock.endsAt, endsAt);
+});

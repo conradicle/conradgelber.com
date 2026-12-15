@@ -1,12 +1,12 @@
 // The whole thing on this computer, nothing online:
 //   node scripts/dev.mjs            http://localhost:8799
-// Builds the pages, runs the wire Worker (wrangler dev, port 8798) and stands
+// Builds the pages, runs the games' Workers (wrangler dev) and stands
 // in for Vercel: vercel.json's rewrites and headers, api/player.js and the
 // relay itself. Secrets are made up for each run and the usage count starts
 // at zero. PLAY_TIMINGS='{"renewMs":10000,"maxMs":13000}' shortens the waits.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
@@ -16,7 +16,11 @@ import { createRelay } from '../lib/relay.js';
 
 const HERE = resolve(import.meta.dirname, '..');
 const DIST = join(HERE, 'dist');
-const WORKER = resolve(HERE, '../wire-worker');
+/** Each game's Worker: its folder, its port here and the socket path it serves. */
+const WORKERS = [
+  { dir: 'wire-worker', port: 8798, path: '/play/ws' },
+  { dir: 'pool-worker', port: 8797, path: '/pool/ws' },
+];
 const SECRETS = join(HERE, '.dev-secrets.json');
 const config = JSON.parse(readFileSync(join(HERE, 'vercel.json'), 'utf8'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
@@ -24,11 +28,15 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
 build();
 const secrets = Object.fromEntries(['RELAY_SECRET', 'PLAYER_SECRET', 'DRILL_SECRET'].map((k) => [k, randomBytes(32).toString('base64url')]));
 writeFileSync(SECRETS, JSON.stringify(secrets), { mode: 0o600 });
-const state = mkdtempSync(join(tmpdir(), 'wire-dev-'));
-const worker = spawn(join(WORKER, 'node_modules/.bin/wrangler'), ['dev', '-c', 'wrangler.dev.jsonc', '--port', '8798', '--persist-to', state, '--var', `RELAY_SECRET:${secrets.RELAY_SECRET}`, '--var', `DRILL_SECRET:${secrets.DRILL_SECRET}`], {
-  cwd: WORKER,
-  stdio: ['ignore', 'ignore', 'inherit'],
-  env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
+const state = mkdtempSync(join(tmpdir(), 'play-dev-'));
+const workers = WORKERS.map(({ dir, port }) => {
+  const cwd = resolve(HERE, '..', dir);
+  mkdirSync(join(cwd, '.wrangler/dev-assets'), { recursive: true }); // the dev settings name this folder; the pages come from here instead
+  return spawn(join(cwd, 'node_modules/.bin/wrangler'), ['dev', '-c', 'wrangler.dev.jsonc', '--port', String(port), '--inspector-port', String(port + 1000), '--persist-to', join(state, dir), '--var', `RELAY_SECRET:${secrets.RELAY_SECRET}`, '--var', `DRILL_SECRET:${secrets.DRILL_SECRET}`], {
+    cwd,
+    stdio: ['ignore', 'ignore', 'inherit'],
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
+  });
 });
 
 const pattern = (source) => new RegExp(`^${source.replace(/:(\w+)\(([^)]*)\)/g, '(?<$1>$2)')}$`);
@@ -44,7 +52,7 @@ function rewrite(url) {
   return url;
 }
 
-const relay = createRelay({ env: { ...secrets, RELAY_UPSTREAM: 'http://localhost:8798' }, timings: JSON.parse(process.env.PLAY_TIMINGS || '{}') });
+const relay = createRelay({ env: { ...secrets, RELAY_UPSTREAM: 'http://localhost:8798' }, hosts: Object.fromEntries(WORKERS.map((w) => [w.path, `http://localhost:${w.port}`])), timings: JSON.parse(process.env.PLAY_TIMINGS || '{}') });
 const server = http.createServer((req, res) => {
   res.setHeader('x-vercel-id', 'local::dev');
   for (const h of config.headers) if (pattern(h.source).test(req.url.split('?')[0])) for (const { key, value } of h.headers) res.setHeader(key, value);
@@ -68,9 +76,9 @@ server.on('upgrade', (req, socket, head) => {
 server.listen(8799, () => console.log('http://localhost:8799'));
 
 function stop() {
-  worker.kill();
+  for (const w of workers) w.kill();
   for (const f of [SECRETS, state]) rmSync(f, { recursive: true, force: true });
   process.exit();
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, stop);
-worker.on('exit', stop);
+for (const w of workers) w.on('exit', stop);

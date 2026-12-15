@@ -166,9 +166,10 @@ export class PoolRoom extends DurableObject {
     const d = frame.d && typeof frame.d === 'object' ? frame.d : {};
     const me = att.seatId && core.seatOf(att.seatId) >= 0 ? att.seatId : null;
     const bind = (seat) => {
+      const again = this.socketsOf(seat.id).some((s) => s !== ws);
       ws.serializeAttachment({ ...att, seatId: seat.id });
       reply({ ok: true, session: { token: seat.token, code: core.snapshot().code } });
-      core.connected(seat.id);
+      core.connected(seat.id, again);
     };
     if (me && frame.t !== 'game:aim') core.touch();
 

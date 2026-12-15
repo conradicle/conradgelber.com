@@ -18,6 +18,10 @@
       "destination": "/api/relay?up=wire"
     },
     {
+      "source": "/pool/ws",
+      "destination": "/api/relay?up=pool"
+    },
+    {
       "source": "/play/:game(fronts|stack|sea|dots|mancala|hunt|reversi)/:code([ACDEFGHJKMNPQRTWXY234679]{4})",
       "destination": "/play/:game/index.html"
     }

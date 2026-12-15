@@ -8,8 +8,11 @@ import WebSocket, { WebSocketServer } from 'ws';
 import { createMeter, createPlayerCheck, SWITCHED_OFF } from './meter.js';
 import { readPlayer } from './player.js';
 
-/** The socket paths served here, all on the same Worker host. */
-const UPSTREAMS = { wire: '/play/ws' };
+/** The games served here: each one's socket path, the same here and on the main site, and any timings of its own. */
+const UPSTREAMS = {
+  wire: { path: '/play/ws' },
+  pool: { path: '/pool/ws', hiddenMs: 120_000 },
+};
 const MAX_FRAME = 4096;
 const MAX_WAITING = 8;
 /** A refused socket stays this long, so its close frame gets out. Nothing has paid for that time. */
@@ -24,10 +27,10 @@ const TIMINGS = {
   pingMs: 25_000,
 };
 
-/** Which Worker path a request is for. Vercel may show the function the page's path or the rewritten one. */
-function upstreamPath(url) {
-  const known = Object.entries(UPSTREAMS).find(([, path]) => path === url.pathname);
-  if (known) return known[1];
+/** Which game a request is for. Vercel may show the function the page's path or the rewritten one. */
+function upstream(url) {
+  const known = Object.values(UPSTREAMS).find(({ path }) => path === url.pathname);
+  if (known) return known;
   const up = url.searchParams.get('up');
   return url.pathname === '/api/relay' && Object.hasOwn(UPSTREAMS, up) ? UPSTREAMS[up] : null;
 }
@@ -55,7 +58,8 @@ function end(socket, code, reason, waitMs = 1_000) {
   setTimeout(() => socket.terminate(), waitMs).unref();
 }
 
-export function createRelay({ env = process.env, timings = {}, log = console.log } = {}) {
+/** hosts: on this computer, where each game's Worker has its own port: { '/pool/ws': 'http://localhost:8797' }. */
+export function createRelay({ env = process.env, timings = {}, hosts = {}, log = console.log } = {}) {
   const t = { ...TIMINGS, ...timings };
   const base = env.RELAY_UPSTREAM || 'https://conradgelber.com';
   const ready = Boolean(env.RELAY_SECRET && env.PLAYER_SECRET);
@@ -97,8 +101,8 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
     } catch {
       return deny(400, 'Bad Request');
     }
-    const path = upstreamPath(url);
-    if (!path) return deny(404, 'Not Found');
+    const game = upstream(url);
+    if (!game) return deny(404, 'Not Found');
     if (!sameOrigin(req)) return deny(403, 'Forbidden');
     // From here refusals open and then close, because a browser shows a page
     // the close code and reason but hides the status of a failed upgrade.
@@ -112,10 +116,10 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
         else refuse(browser, 4401, 'No player ID');
       });
     }
-    wss.handleUpgrade(req, socket, head, (browser) => carry(browser, req, url, path, player));
+    wss.handleUpgrade(req, socket, head, (browser) => carry(browser, req, url, game, player));
   });
 
-  async function carry(browser, req, url, path, player) {
+  async function carry(browser, req, url, { path, ...own }, player) {
     let worker = null;
     let waiting = [];
     let counted = false;
@@ -157,7 +161,7 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
     const query = new URLSearchParams();
     if (url.searchParams.has('create')) query.set('create', '1');
     else query.set('room', (url.searchParams.get('room') ?? '').slice(0, 16));
-    worker = new WebSocket(`${base.replace(/^http/, 'ws')}${path}?${query}`, {
+    worker = new WebSocket(`${(hosts[path] ?? base).replace(/^http/, 'ws')}${path}?${query}`, {
       // The only place these headers are set: nothing from the browser's own request is copied.
       headers: { 'x-relay-secret': env.RELAY_SECRET, 'x-relay-player': player, 'x-relay-ip': address(req), 'user-agent': 'play-relay' },
       handshakeTimeout: 10_000,
@@ -165,7 +169,7 @@ export function createRelay({ env = process.env, timings = {}, log = console.log
     });
     worker.on('error', () => {}); // always followed by close
     worker.on('open', () => {
-      browser.send(JSON.stringify({ t: 'relay', d: { renewMs: t.renewMs, hiddenMs: t.hiddenMs, idleMs: t.idleMs } }));
+      browser.send(JSON.stringify({ t: 'relay', d: { renewMs: t.renewMs, hiddenMs: timings.hiddenMs ?? own.hiddenMs ?? t.hiddenMs, idleMs: t.idleMs } }));
       for (const data of waiting) worker.send(data);
       waiting = [];
     });

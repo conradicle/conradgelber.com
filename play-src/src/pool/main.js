@@ -78,6 +78,12 @@ const online = new Online({
   },
   onError: (msg) => setStatus(msg),
   onEnded: (msg) => endOnline(msg),
+  onPaused: (paused) => {
+    const msg = paused ? 'Paused to save the connection. Tap anywhere to come back.' : '';
+    $('wait-status').textContent = msg;
+    if (paused) ui.stale = true; // draw the whole game again on the way back
+    if (paused && ui.mode === 'online' && ui.state) banner(msg, false);
+  },
 });
 
 // ─── Screens ──────────────────────────────────────────────────────────────
@@ -915,7 +921,7 @@ let lastShare = 0;
 function shareAim() {
   if (ui.mode !== 'online' || !myTurn()) return;
   const now = performance.now();
-  if (now - lastShare < 120) {
+  if (now - lastShare < (online.relay ? 250 : 120)) { // the relay is charged for every frame
     ui.shareLater = true;
     return;
   }
@@ -942,7 +948,21 @@ function roomUpdate(r) {
   }
 }
 
+/** The server repeats the game when a connection is renewed: already on screen, so leave the aim and the animation alone. */
+function onScreen(g) {
+  if (ui.mode !== 'online' || !ui.state || ui.stale || g.waiting || ui.waiting || document.getElementById('screen-play').hidden) return false;
+  if (ui.pendingResult) return g.seq === ui.pendingResult.seq + 1;
+  // A shot on its way, or on the table: its result comes by itself.
+  if (ui.pendingShot || ui.anim) return g.seq === (ui.pendingShot ?? ui.anim).seq;
+  return !g.pending && g.seq === ui.seq && JSON.stringify(g.state) === JSON.stringify(ui.state);
+}
+
 function serverState(g) {
+  if (onScreen(g)) {
+    if (!ui.anim && !ui.pendingShot) applyClock(g.clock);
+    return;
+  }
+  ui.stale = false;
   ui.mode = 'online';
   ui.me = g.me;
   ui.names = g.names;
