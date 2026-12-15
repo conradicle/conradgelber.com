@@ -287,7 +287,7 @@ export class Online {
   async getId(first, ws) {
     this.askedForId = true;
     await this.fetch('/api/player').catch(() => {});
-    if (!this.wanted) return;
+    if (!this.wanted || this.paused) return;
     this.connect(first, [...this.acks.values()].filter((q) => q.ws === ws)).catch(() => {});
   }
 
@@ -404,6 +404,7 @@ export class Online {
   }
 
   scheduleReconnect() {
+    clearTimeout(this.retryTimer);
     const delay = Math.min(5000, 400 * 2 ** this.retry++);
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;

@@ -97,6 +97,20 @@ test('only the socket in use reaches the table, and each answer still arrives', 
   assert.equal(w.sockets[0].readyState, 3);
 });
 
+test('both sockets closing at once during a renewal leaves one new socket, not two', async (t) => {
+  const { w, online, pass } = setup(t);
+  await online.create(host);
+  w.answer['session:resume'] = null;
+  await pass(270_000);
+  delete w.answer['session:resume'];
+  w.sockets[0].readyState = 2; // on its way down
+  w.sockets[1].drop();
+  w.sockets[0].drop();
+  for (let i = 0; i < 10; i++) await pass(500);
+  assert.equal(w.sockets.filter((s) => s.readyState === 1).length, 1);
+  assert.equal(w.seated.size, 1);
+});
+
 test('a renewal that fails or gets stuck leaves the game on the first socket and tries again', async (t) => {
   const { w, online, pass, of } = setup(t);
   await online.create(host);
