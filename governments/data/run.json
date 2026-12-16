@@ -1,6 +1,6 @@
 {
- "date": "2026-12-14",
- "seconds": 367,
+ "date": "2026-12-16",
+ "seconds": 371,
  "counts": {
   "countries": 200,
   "hos": 200,
@@ -11,8 +11,8 @@
   "constitution": 98,
   "legislature": 200,
   "seats": 200,
-  "partyBreakdown": 126,
-  "nextElection": 186,
+  "partyBreakdown": 127,
+  "nextElection": 185,
   "roster": 9,
   "flag": 200,
   "howChosen": 112
