@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shoal &middot; Conrad Gelber</title>
+<meta name="description" content="Shoal, a solo puzzle on a tidal flat. Turn and place shapes, clear full lines, and plan for the tide that slides every tile.">
+<link rel="canonical" href="https://conradgelber.com/shoal/">
+<meta name="theme-color" content="#13233C">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/fonts/spectral-latin-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=16">
+<script src="/js/site.js?v=2" data-app></script>
+<link rel="stylesheet" href="/play/play.css?v=4">
+<link rel="stylesheet" href="/shoal/shoal.css?v=1">
+<script type="module" src="/shoal/shoal.js?v=1"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div class="wrap">
+
+  <header class="playhead">
+    <a href="/">Conrad Gelber</a>
+    <a class="back" href="/games/">&larr; Games</a>
+  </header>
+
+  <main id="main" class="game sh">
+    <noscript><p>Shoal needs JavaScript.</p></noscript>
+    <div class="sh-top">
+      <h1 class="game-title">Shoal</h1>
+      <dl class="sh-nums">
+        <div><dt>Streak</dt><dd id="streak">&times;1</dd></div>
+        <div><dt>Best</dt><dd id="best">0</dd></div>
+        <div class="sh-score"><dt>Score</dt><dd id="score">0</dd></div>
+      </dl>
+    </div>
+
+    <div class="sh-strip">
+      <p class="sh-tide" id="tide">
+        <svg class="sh-arrow" id="arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v15M6 13l6 6 6-6"/></svg>
+        <span id="tide-text">Ebb in 5</span>
+        <span class="sh-pips" id="pips" aria-hidden="true"></span>
+      </p>
+      <p class="sh-line" id="line">
+        <span id="line-text">Lifeline ready</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="sh-ring" cx="12" cy="12" r="8.5"/><circle class="sh-fill" id="ring" cx="12" cy="12" r="8.5" pathLength="100"/></svg>
+      </p>
+    </div>
+
+    <div class="sh-stage" id="stage">
+      <canvas id="board" tabindex="0" role="application" aria-describedby="keys" aria-label="Shoal board: seven rows and seven columns with the corners cut away, and two shapes to place below it."></canvas>
+      <div class="sh-over" id="over" hidden>
+        <p class="sh-over-title" id="over-title">High and dry</p>
+        <p class="sh-over-text" id="over-text"></p>
+        <button type="button" class="btn" id="again">Play again</button>
+      </div>
+    </div>
+    <p class="sh-hint">Tap a shape to turn it. Drag it onto the flat.</p>
+    <p class="visually-hidden" id="say" role="status"></p>
+
+    <details class="sh-how">
+      <summary>How it works</summary>
+      <ul>
+        <li>Fill any whole row or column to clear it. The short ones at the edges count too.</li>
+        <li>The tide runs every few moves, first south, then north. Each tile with open water ahead slides one space. Lines it completes score triple.</li>
+        <li>Just before a tide, small arrows mark where tiles will land.</li>
+        <li>Clear on back-to-back moves to build your streak, up to &times;5.</li>
+        <li>When nothing fits, a full lifeline swaps in a shape that does. After that, the run is over.</li>
+      </ul>
+      <p id="keys">Keyboard: 1 or 2 picks a shape, arrow keys move it, R turns it, Enter places it, Escape puts it back.</p>
+    </details>
+    <button type="button" class="btn btn-quiet sh-new" id="new">New run</button>
+  </main>
+
+  <footer>
+    <p class="colophon"><a href="/accessibility/">Accessibility</a> &middot; <a href="/changelog/">Changelog</a></p>
+  </footer>
+
+</div>
+</body>
+</html>

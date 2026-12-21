@@ -194,7 +194,7 @@
      no JS the footer link simply reads "Changelog". Phone widths keep that too,
      so the footer doesn't wrap differently there. */
 
-  var LAST_UPDATED = "2026-12-14T11:27:00-05:00";
+  var LAST_UPDATED = "2026-12-20T21:58:00-05:00";
   var FRESHNESS_WIDTH = "(min-width: 641px)";
 
   function plural(count, unit) {

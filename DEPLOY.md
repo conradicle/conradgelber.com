@@ -1109,3 +1109,14 @@ npx wrangler@4.150.0 pages dev . --port 8815
 ```
 
 Tests: `node --test test/chancellery-api.test.mjs test/chancellery-wars.test.mjs`.
+
+## The /shoal/ game
+
+Shoal, a solo puzzle. Static, no Worker and no build step: `shoal/rules.js` is
+the game with no DOM, and `shoal/shoal.js` draws it on one canvas and handles
+touch, mouse and keyboard. The page also loads `/play/play.css`. The run and
+the best score are `localStorage` entries (`shoal.run.v1`, `shoal.best`).
+Difficulty is `draw`, `tideGap` and `chargeTime` in `rules.js`. Bump `?v=` in
+`shoal/index.html` when `shoal.js` or `shoal.css` changes.
+
+Tests: `node --test test/shoal.test.mjs`.

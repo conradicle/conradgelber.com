@@ -1,0 +1,44 @@
+/* /shoal/: a puzzle on a tidal flat, drawn like a sounding chart. Loads after
+   /style.css and /play/play.css. The canvas reads the --sh colors below. */
+:root{
+  --sh-board:#0c141c;--sh-flat:#111c26;--sh-rule:#2c3b45;--sh-tile:#eaf0f2;--sh-key:#a8873f;--sh-brass:#d2b46a;--sh-water:#9bd2d6;
+}
+:root[data-theme="light"]{
+  --sh-board:#f8f9fa;--sh-flat:#e6eaef;--sh-rule:#c7cdd7;--sh-tile:#13233c;--sh-key:#b08d3c;--sh-brass:#8a6a24;--sh-water:#14675e;
+}
+.sh{padding-top:1rem;max-width:min(430px,calc(100svh - 21rem));min-width:min(100%,320px);margin:0 auto}
+.sh-top{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem}
+.sh .game-title{font-size:2rem;margin:0}
+.sh-nums{display:flex;align-items:flex-end;gap:1.1rem;margin:0;text-align:right}
+.sh-nums dt{font-size:.78rem;color:var(--ink-soft);line-height:1.2}
+.sh-nums dd{margin:0;font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.15rem;line-height:1.35;font-variant-numeric:tabular-nums lining-nums}
+.sh-score dd{font-size:1.9rem;line-height:1.05}
+.sh-strip{display:flex;justify-content:space-between;align-items:center;gap:.8rem;margin:.55rem 0 .5rem;padding:.4rem 0;border-top:1px solid var(--rule);font-size:.88rem;color:var(--ink-soft)}
+.sh-strip p{display:flex;align-items:center;gap:.45rem;margin:0;white-space:nowrap}
+.sh-tide{color:var(--ink)}
+.sh-tide.soon #tide-text{color:var(--sh-brass);font-weight:500}
+.sh-strip svg{width:20px;height:20px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sh-arrow{stroke:var(--sh-water);transition:transform .3s}
+.sh-arrow.flood{transform:rotate(180deg)}
+.sh-pips{display:inline-flex;gap:4px;margin-left:.15rem}
+.sh-pips i{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--sh-water)}
+.sh-pips i.on{background:var(--sh-water)}
+.sh-ring{stroke:var(--rule)}
+.sh-fill{stroke:var(--sh-brass);stroke-dasharray:100;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .3s}
+.sh-stage{position:relative}
+.sh-stage canvas{display:block;width:100%;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.sh-stage canvas:focus{outline:none}
+.sh-stage canvas:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:12px}
+.sh-stage.dragging canvas{cursor:grabbing}
+.sh-over{position:absolute;left:0;right:0;bottom:0;height:134px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;background:var(--paper);text-align:center}
+.sh-over[hidden]{display:none}
+.sh-over p{margin:0}
+.sh-over-title{font-family:Spectral,Georgia,serif;font-weight:600;font-size:1.35rem;line-height:1.2}
+.sh-over-text{color:var(--ink-soft);font-size:.93rem}
+.sh-over .btn{margin-top:.5rem}
+.sh-hint{margin:.4rem 0 0;text-align:center;font-size:.88rem;color:var(--ink-soft)}
+.sh-how{margin:1.4rem 0 1rem;border-top:1px solid var(--rule);padding-top:.7rem;font-size:.93rem;color:var(--ink-soft)}
+.sh-how summary{color:var(--ink);cursor:pointer;min-height:32px}
+.sh-how ul{padding-left:1.1rem;margin:.4rem 0}
+.sh-how li{margin:.3rem 0}
+@media (prefers-reduced-motion:reduce){.sh-arrow,.sh-fill{transition:none}}

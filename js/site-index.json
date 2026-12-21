@@ -114,6 +114,11 @@
     },
     {
       "group": "Games",
+      "title": "Shoal",
+      "url": "/shoal/"
+    },
+    {
+      "group": "Games",
       "title": "Chancellery",
       "url": "/chancellery/"
     },
