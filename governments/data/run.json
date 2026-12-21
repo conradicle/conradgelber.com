@@ -1,6 +1,6 @@
 {
- "date": "2026-12-20",
- "seconds": 2184,
+ "date": "2026-12-21",
+ "seconds": 452,
  "counts": {
   "countries": 200,
   "hos": 200,
@@ -18,7 +18,16 @@
   "howChosen": 112
  },
  "kept": [],
- "changes": [],
+ "changes": [
+  {
+   "date": "2026-12-21",
+   "code": "IR",
+   "country": "Iran",
+   "role": "Head of state",
+   "from": "Mojtaba Khamenei",
+   "to": "Mojtaba Khamenei is dead"
+  }
+ ],
  "rosters": [
   "AT National Council (183/183)",
   "CH National Council (192/200)",
