@@ -72,7 +72,7 @@ test('every module a built script imports exists', () => {
 
 test('every two-player and single-player game without its own server is served here', () => {
   for (const g of ['fronts', 'stack', 'sea', 'dots', 'mancala', 'hunt', 'reversi', 'snake']) assert.ok(served(`/play/${g}/`), g);
-  for (const p of ['/play/', '/tidewright/', '/flight-path/', '/borderline/', '/12axes/', '/pool/', '/historybowl/', '/chancellery/', '/chancellery/teacher/']) assert.ok(served(p), p);
+  for (const p of ['/play/', '/long-light/', '/tidewright/', '/flight-path/', '/borderline/', '/12axes/', '/pool/', '/historybowl/', '/chancellery/', '/chancellery/teacher/']) assert.ok(served(p), p);
 });
 
 test('every data file a game loads exists', () => {
@@ -198,6 +198,17 @@ test('the security headers match the main site, with sharing allowed', () => {
   // The school test keeps the screen on.
   assert.ok(play.includes(`  Permissions-Policy: ${all['Permissions-Policy'].replace('screen-wake-lock=(self)', 'screen-wake-lock=()')}\n`));
   assert.match(all['X-Robots-Tag'], /noindex/);
+});
+
+test('Long Light may use a gamepad and full screen here too', () => {
+  const at = (source) => config.headers.findIndex((h) => h.source === source);
+  // after the rule for every path, so its policy is the one that stands
+  assert.ok(at('/long-light/(.*)') > at('/(.*)'));
+  const all = config.headers[at('/(.*)')].headers.find((h) => h.key === 'Permissions-Policy').value;
+  const mine = config.headers[at('/long-light/(.*)')].headers;
+  assert.deepEqual(mine, [{ key: 'Permissions-Policy', value: all.replace('fullscreen=()', 'fullscreen=(self)').replace('gamepad=()', 'gamepad=(self)') }]);
+  assert.match(all, /fullscreen=\(\)/);
+  assert.match(all, /gamepad=\(\)/);
 });
 
 test('a push is only skipped when nothing the site is built from changed since the last deploy', (t) => {

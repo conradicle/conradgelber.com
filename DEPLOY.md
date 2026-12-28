@@ -4,13 +4,15 @@ Static site, no build step on deploy. Cloudflare Pages serves the repo root
 as-is. The one dynamic part is the private hub (`/login/`, `/hub/`), which
 runs as Pages Functions from `functions/`; see [The private hub](#the-private-hub). The generated files (`play/play.js`, `flight-path/flight-path.js`,
 `flight-path/routes.json`, `pool/pool.js`, `borderline/borderline.js`,
-`borderline/data/` and `historybowl/historybowl.js`) are built locally and
+`borderline/data/`, `historybowl/historybowl.js` and everything in
+`long-light/`) are built locally and
 committed; see
 [The /play/ game](#the-play-game),
 [The /flight-path/ game](#the-flight-path-game),
 [The /borderline/ game](#the-borderline-game),
-[The /pool/ game](#the-pool-game) and
-[The /historybowl/ page](#the-historybowl-page) below. Pool's online rooms
+[The /pool/ game](#the-pool-game),
+[The /historybowl/ page](#the-historybowl-page) and
+[The /long-light/ game](#the-long-light-game) below. Pool's online rooms
 and History Bowl Study's question API are separate Workers, deployed by
 hand from `pool-worker/`, `wire-worker/` and `historybowl-worker/`.
 
@@ -1120,3 +1122,55 @@ Difficulty is `draw`, `tideGap` and `chargeTime` in `rules.js`. Bump `?v=` in
 `shoal/index.html` when `shoal.js` or `shoal.css` changes.
 
 Tests: `node --test test/shoal.test.mjs`.
+
+## The /long-light/ game
+
+Long Light, a 3D jet race in one unbroken flight. Static, no Worker.
+`long-light/` is what Pages serves: `index.html` and the files in
+`long-light/assets/` (the game, its stylesheet, two worker scripts and one
+font). The page loads `/js/site.js` and the site's icons and nothing else
+from the rest of the site. It has a tile on `/games/` (Solo shelf), a line
+in the sitemap, a paragraph on `/accessibility/` and a line in
+`js/speculation-rules.json`.
+
+The source is not in this repo. The game is built in its own repository
+(`conradicle/long-light`, private) with Vite and TypeScript, and only the
+finished files are copied here. To update it:
+
+```bash
+# in the game's repository
+npm run build:site
+```
+
+That writes `dist-site/` and then checks it: the game page and its assets
+alone, no test page, no inline script or style, and no address on another
+site. Delete `long-light/` here, copy the contents of `dist-site/` into it,
+and commit. Nothing else in this repo has to change for a new build.
+
+- **No `?v=` to bump.** Every file in `long-light/assets/` has a hash of its
+  contents in its name, and `index.html` names them. A changed file gets a
+  new name, so `_headers` caches that folder for a year as immutable. Never
+  edit a file in it by hand.
+- **Headers.** `_headers` gives `/long-light/*` its own `Permissions-Policy`,
+  the same as the site's with `fullscreen=(self)` and `gamepad=(self)`: the
+  game is flown with a gamepad and can fill the screen. The content security
+  policy is the site's, unchanged. `play-site/vercel.json` has the same
+  override for play.conradgelber.com, and `play-site/pages.mjs` lists the
+  folder.
+- **No tab bar and no page footer.** The game fills the window. Its title
+  screen carries the links back to Games, to Accessibility and to the
+  Changelog, in the dark bar along the bottom, and they go away while
+  flying. The page starts with the skip link like every other.
+- **The version of `site.js`.** The page's `<script src="/js/site.js?v=N" data-app>`
+  tag is written by the game's build (`SITE.siteJs` in its `vite.config.ts`).
+  When `?v=` is bumped on the other pages, change that number, rebuild and
+  copy the files again. `test/long-light.test.mjs` fails if the page falls
+  out of step.
+- **Options in the address bar do nothing.** The public build takes no
+  option from the URL and leaves no test handle on the window. Best runs,
+  the day's line and the settings are `localStorage` entries on the
+  visitor's device; the game sends nothing anywhere.
+- **Sound** is made in the browser; there are no audio files. It starts on
+  the first key, click or tap.
+
+Tests: `node --test test/long-light.test.mjs`.
