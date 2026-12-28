@@ -130,8 +130,16 @@ test("cable traffic runs from the first end to the second", () => {
 test("a day that isn't full yet says so, and the split is shown", () => {
   const d = fresh(); d.blocked.day = { internet: 1200, home: 30, ms: 5 * HOUR };
   const r = panel("firewall", d, NOW).rows[0];
-  assert.equal(r.label, "Last 5 h (still filling)"); assert.equal(r.value, "1,230"); assert.equal(r.more, "1,200 from the internet, 30 from home");
+  assert.equal(r.label, "Last 5 h (still filling)"); assert.equal(r.value, "1,230"); assert.equal(r.more, "1,200 on the internet side, 30 on the home side");
+  assert.match(panel("firewall", d, NOW).big[1], /packet/, "the counter is packets, not connections");
   assert.doesNotMatch(JSON.stringify(panel("firewall", d, NOW)), /attack|hacker|threat/i);
+});
+
+test("the first few minutes say it is still counting", async () => {
+  const d = db(); await saveSnapshot(d, { firewall: { blockedInternet: 5, blockedHome: 1 } }, NOW);
+  assert.equal(panel("firewall", await loadStats(d, NOW), NOW).big[0], "Counting");
+  await saveSnapshot(d, { firewall: { blockedInternet: 9, blockedHome: 1 } }, NOW + 5 * MIN);
+  assert.equal(panel("firewall", await loadStats(d, NOW + 5 * MIN), NOW + 5 * MIN).big[0], "4");
 });
 
 test("numbers read plainly", () => {

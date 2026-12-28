@@ -59,7 +59,7 @@ const useOf = (used, total) => (share(used, total) === null ? "" : `${size(used)
 // "Last 24 h", or how much of it there is so far.
 const span = (part, hours) => (part.ms >= hours * 3_600_000 * 0.9 ? (hours === 1 ? "Last hour" : `Last ${hours} h`) : `Last ${lasting(part.ms / 1000)} (still filling)`);
 const total = (part) => (part && (known(part.internet) || known(part.home)) ? (part.internet || 0) + (part.home || 0) : null);
-const split = (part) => (known(part.internet) && known(part.home) ? `${whole(part.internet)} from the internet, ${whole(part.home)} from home` : "");
+const split = (part) => (known(part.internet) && known(part.home) ? `${whole(part.internet)} on the internet side, ${whole(part.home)} on the home side` : "");
 
 function linkCheck(id, link) {
   if (link?.up === false) return "Not connected";
@@ -71,18 +71,18 @@ const PANELS = {
   firewall(r, now, data) {
     const { hour, day: full } = data.blocked || {}, n = total(hour), n24 = total(full);
     return {
-      big: n === null ? null : [whole(n), n === 1 ? "connection blocked" : "connections blocked", span(hour, 1), `${whole(n)} blocked, ${span(hour, 1).toLowerCase()}`],
+      big: n === null ? (known(r.blockedInternet) ? ["Counting", "blocked packets", "The first count takes about 5 minutes", "Counting blocked packets"] : null) : [whole(n), n === 1 ? "packet blocked" : "packets blocked", span(hour, 1), `${whole(n)} blocked, ${span(hour, 1).toLowerCase()}`],
       rows: [
         row(n24 === null ? "Last 24 h" : span(full, 24), some(n24, whole), { more: n24 === null ? "" : split(full) }),
         row("Internet", r.online === undefined ? NONE : r.online ? "Connected" : "Down", { check: r.online === false ? "Internet is down" : "" }),
         row("Speed now", some(r.downBps, (v) => `${speed(v)} down`), { more: known(r.upBps) ? `${speed(r.upBps)} up` : "" }),
-        row("Delay", some(r.delayMs, (v) => `${trim(v, digits(v))} ms`)),
+        row("Delay", some(r.delayMs, (v) => `${trim(v, digits(v))} ms`), { more: known(r.delayMs) ? "timed from storage to the internet" : "" }),
         row("Loss", some(r.lossPct, (v) => `${trim(v, 1)}%`), { check: over(r.lossPct, LIMITS.lossPct, `Loss is over ${LIMITS.lossPct}%`) }),
         row("Open connections", some(r.connections, whole)),
         row("Temperature", some(r.tempC, (v) => `${whole(v)} °C`), { check: over(r.tempC, LIMITS.firewallC, `Over ${LIMITS.firewallC} °C`) }),
         row("Running for", some(r.uptimeS, lasting)),
       ],
-      note: "Blocked means the firewall turned it away, mostly routine scanning. The gateway in front stops most of that first, so it never gets counted here.",
+      note: "A packet is one small piece of traffic, so one try can count several times. The gateway in front stops most internet scanning first. What reaches the firewall can include ordinary chatter from other devices on the network in front of it.",
     };
   },
   nas(r, now) {

@@ -56,6 +56,8 @@ Anything that looks like an address, a hardware id or a hostname is dropped.
 - `functions/hub/api/homelab-map/stats.js` answers the page. Until something
   real is stored it sends the made-up readings in `functions/_lib/map-sample.js`,
   which the page marks "Sample". Real and sample readings are never mixed.
+- `functions/readings.js` takes real readings from the collector at home, which
+  lives in another repo. Both check the same list: change `SHAPE` in both.
 - `stats.js` here turns readings into panels. Every limit that turns on
   "Check" or "Stale" is in `LIMITS` at its top.
 
