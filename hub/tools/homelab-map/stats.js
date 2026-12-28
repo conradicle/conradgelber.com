@@ -133,7 +133,7 @@ const traffic = (l) => [row("Network now", some(l?.inBps, (v) => `${speed(v)} in
 function switchPanel(data, now) {
   const ends = [["lan", "To firewall", "firewall"], ["nas", "To storage", "storage"], ["minipc", "To mini PC", "mini PC"]].map(([id, label, place]) => {
     const { box, key } = READ_AT[id], reading = data.boxes[box], link = reading?.[key], a = age(reading?.at, now), at = `Measured at ${place}`;
-    const value = !link || !known(link.up) ? NONE : link.up ? some(link.mbps, rate) : "Down";
+    const value = !link || !known(link.up) ? NONE : link.up ? (known(link.mbps) ? rate(link.mbps) : "Connected") : "Down";
     const flow = link?.up && known(link.inBps) && known(link.outBps) ? `${speed(link.inBps + link.outBps)} in all. ` : "";
     return { up: link?.up, a, at: reading?.at, row: row(label, value, { more: a.stale ? `${at}. ${a.text}` : flow + at, check: a.stale ? "" : linkCheck(id, link), stale: a.stale }) };
   });
@@ -165,7 +165,7 @@ export function cable(id, data, now) {
   const [out, back] = where.end === "a" ? [link?.outBps, link?.inBps] : [link?.inBps, link?.outBps];
   return {
     rows: [
-      row("Link speed", link?.up === false ? "Down" : some(link?.mbps, rate), { check }),
+      row("Link speed", link?.up === false ? "Down" : link?.up && !known(link.mbps) ? "Not reported" : some(link?.mbps, rate), { check }),
       row("Traffic out", some(out, speed)), row("Traffic back", some(back, speed)),
       row("Errors", some(link?.errors, whole), { more: known(link?.errors) ? "since the box last started" : "" }),
     ],

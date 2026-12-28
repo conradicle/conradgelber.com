@@ -108,6 +108,8 @@ test("switch: a dropped or slow link is a Check, an old reading is Stale, and it
   assert.equal(old.state, "ok"); assert.equal(old.rows[1].stale, true); assert.match(old.rows[1].more, /Stale since/); assert.equal(old.big[0], "2 of 2");
   for (const r of old.rows) assert.match(r.more, /Measured at/);
   assert.match(old.note, /no way to report on itself/);
+  const { mbps, ...quiet } = link, d = fresh({ minipc: { link: quiet } }), p = panel("switch", d, NOW);
+  assert.equal(p.rows[2].value, "Connected", "up, but its speed isn't reported"); assert.equal(p.state, "ok"); assert.equal(cable("minipc", d, NOW).rows[0].value, "Not reported");
 });
 
 test("stale never says Check, and nothing known says No data", () => {
