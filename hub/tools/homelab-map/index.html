@@ -22,7 +22,7 @@
   <div class="intro">
     <h1>Homelab map</h1>
     <p id="status" role="status" aria-live="polite">Loading the model…</p>
-    <p id="sample" class="sample-note" hidden><span class="sample">Sample</span> These numbers are made up. Nothing is connected yet.</p>
+    <p id="sample" class="sample-note" hidden><span class="sample">Sample</span> <span class="wide">These numbers are made up. Nothing is connected yet.</span><span class="tight">Made-up numbers</span></p>
   </div>
   <div id="names-missing" class="names-missing" hidden>
     <p>Exact hardware names aren't loaded yet, so plain ones are shown.</p>
@@ -30,11 +30,11 @@
   </div>
   <div class="workspace">
     <nav class="rail" aria-label="Boxes and cables">
-      <h2>Boxes</h2>
-      <ul id="boxes"></ul>
+      <h2 id="boxes-title">Boxes</h2>
+      <ul id="boxes" aria-labelledby="boxes-title"></ul>
       <h2 id="cables-title">Cables</h2>
       <ul id="cables" class="cables" aria-labelledby="cables-title"></ul>
-      <button type="button" id="power" class="switch" role="switch" aria-checked="false"><span>Power cables</span><i aria-hidden="true"></i></button>
+      <button type="button" id="power" class="switch" role="switch" aria-checked="false"><span class="wide">Power cables</span><span class="tight">Power</span><i aria-hidden="true"></i></button>
       <h3 id="spare-title">Not plugged in</h3>
       <ul id="spare" class="cables" aria-labelledby="spare-title"></ul>
     </nav>
@@ -61,7 +61,10 @@
         </div>
       </div>
     </section>
-    <aside class="detail" id="detail" aria-label="Details"></aside>
+    <div class="sheet" id="sheet">
+      <button type="button" id="sheet-toggle" class="grip" aria-expanded="false" aria-controls="detail"><span class="sr">Details</span></button>
+      <aside class="detail" id="detail" aria-label="Details" tabindex="-1"></aside>
+    </div>
   </div>
 </main>
 </body>

@@ -164,3 +164,17 @@ test("the page fits the hub's policy and is registered", () => {
   assert.equal(JSON.parse(read("hub/tools.json")).tools.filter((t) => t.route === "/hub/tools/homelab-map/").length, 1);
   assert.match(read("play-src/package.json"), /"build:homelab"/);
 });
+
+test("the page works without 3D, without motion and without a mouse", () => {
+  const html = read("hub/tools/homelab-map/index.html"), js = read("hub/tools/homelab-map/map.js"), css = read("hub/tools/homelab-map/map.css");
+  // no WebGL, no script, no model, or a view that dies later: each one leaves the lists in charge
+  assert.equal(js.match(/noScene\("/g).length, 4);
+  assert.match(css, /\.no-3d #canvas[^{]*\{display:none\}/);
+  assert.doesNotMatch(css, /\.no-3d[^{,]*(#boxes|#cables|\.detail)\s*\{[^}]*display:none/);
+  assert.match(js, /setStill\(reduced\.matches\)/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{\*\{transition:none!important\}\}/);
+  // the view and the details can be reached, and the sheet says what it opens
+  for (const id of ["canvas", "detail"]) assert.match(html, new RegExp(`id="${id}"[^>]*(tabindex|aria-label)`));
+  assert.match(html, /id="sheet-toggle"[^>]*aria-expanded="false" aria-controls="detail"/);
+  assert.match(js, /\["1", "2", "3"\]\.includes\(e\.key\)/); assert.match(js, /e\.key === "Escape"/);
+});

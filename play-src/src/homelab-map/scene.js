@@ -200,7 +200,7 @@ export function createScene({ canvas, labelLayer, tagLayer, boxes, cables, power
     if (state.step === 2) for (const l of lines.values()) if (!l.isPower) { const q = arc(l.id, portAt(l), l.face), k = solid.arc(l.id); q.forEach((v, i) => { if (k[i] > 0.5) pts.push(new THREE.Vector3(...v)); }); }
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right);
     const ty = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), tx = ty * (W / H), named = !narrow && p.apart > 0.5;
-    const fx = tx * Math.max(0.4, 1 - 2 * (named ? 180 : 26) / W), [top, bottom] = narrow ? [60, 140] : [44, 80];   // room for the note, the caption and the buttons
+    const fx = tx * Math.max(0.4, 1 - 2 * (named ? 180 : 26) / W), [top, bottom] = narrow ? [40, 52] : [44, 80];   // room for the note, the caption and the buttons
     const fy = ty * Math.max(0.5, 1 - (top + bottom) / H);
     const target = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3()); let dist = 1;
     const d = new THREE.Vector3();
@@ -239,8 +239,9 @@ export function createScene({ canvas, labelLayer, tagLayer, boxes, cables, power
   }
 
   // What the pointer is on. Cables are thin, so anything within a few pixels of one counts.
-  function pickAt(x, y) {
-    const box = hitAt(x, y), v = new THREE.Vector3(); let best = null, near = 9;
+  // A finger is wider than a mouse pointer.
+  function pickAt(x, y, touch) {
+    const box = hitAt(x, y), v = new THREE.Vector3(); let best = null, near = touch ? 16 : 9;
     for (const l of lines.values()) {
       if (!l.drawn || l.isPower) continue;
       let px, py;
@@ -393,7 +394,7 @@ export function createScene({ canvas, labelLayer, tagLayer, boxes, cables, power
   let down = null, pointer = null;
   const ndc = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2]; };
   const onDown = (e) => { down = { x: e.clientX, y: e.clientY }; };
-  const onUp = (e) => { const d = down; down = null; if (!d || e.button || tween || !ready || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return; onPick(pickAt(...ndc(e))); };
+  const onUp = (e) => { const d = down; down = null; if (!d || e.button || tween || !ready || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return; onPick(pickAt(...ndc(e), e.pointerType === 'touch')); };
   const onMove = (e) => {
     if (e.pointerType === 'touch' || down || tween || !ready) return;
     if (!pointer) requestAnimationFrame(() => { const p = pointer; pointer = null; if (!p || tween || down || gone) return; const h = pickAt(...p); setHover(h?.cable ? h : h && (state.step !== 3 || h.part) ? { box: h.box, part: state.step === 3 ? h.part : null } : null); });
@@ -433,5 +434,5 @@ export function createScene({ canvas, labelLayer, tagLayer, boxes, cables, power
     labels.set([]); tagLayer.replaceChildren(); scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { m.map?.dispose(); m.dispose(); } } }); scene.environment?.dispose(); renderer.dispose();
   }
 
-  return { load, setState, setNames(n) { names = n; relabel(); }, point: setHover, setStill(v) { still = v; if (v && tween) tween.t0 = -1e9; draw(); }, orbit, zoom, reset, flip, setPower, dispose };
+  return { load, setState, setNames(n) { names = n; relabel(); }, point: setHover, setStill(v) { still = v; controls.enableDamping = !v; if (v && tween) tween.t0 = -1e9; draw(); }, orbit, zoom, reset, flip, setPower, dispose };
 }

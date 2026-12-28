@@ -5,7 +5,7 @@ import { panel, cable as cableStats } from "./stats.js?v=1";
 
 const $ = (s) => document.querySelector(s);
 const store = toolStore("homelab-map");
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(max-width: 700px)");
 let state = START, boxes = applyNames(null), cables = describeCables(null, boxes), lengths = {}, rear = false, scene = null, status = "";
 let data = null, skew = 0;                                                   // the latest readings, and how far this clock is from the server's
 const now = () => Date.now() + skew;
@@ -18,24 +18,27 @@ const swatch = (c) => svg("svg", { class: "swatch", width: 36, height: 8, viewBo
 const chip = (c) => { const e = el("i", { className: c.drawn ? "chip" : "chip spare", textContent: c.n }); if (c.color) e.style.background = c.color; return e; };
 const press = (b, on) => { b.setAttribute("aria-pressed", String(on)); return b; };
 const current = () => boxes.find((b) => b.id === state.box);
-function say(text) { if (text !== status) $("#status").textContent = status = text; }
+const flat = () => document.body.classList.contains("no-3d");               // no 3D view: the lists and details are the whole page
+// `quiet` text only says where you are, so a small screen leaves it to screen readers. Problems are always shown.
+function say(text, quiet = false) { if (text === status) return; $("#status").textContent = status = text; $("#status").classList.toggle("quiet", quiet); }
+const where = (s, b) => (flat() ? (s.step === 3 ? b.name : "All boxes") : s.step === 3 ? (b.parts.length ? `${b.name}, open` : `${b.name} stays closed`) : STEPS[s.step]);
 
 function show(next) {
   if (next === state) return;
-  const before = state; state = next; render(); scene?.setState(state);
+  const before = state; state = next; render(before); scene?.setState(state); setSheet(flat() && (state.step === 3 || !!state.cable));
   const b = current();
   const c = state.cable !== before.cable && cables.find((x) => x.id === state.cable);
-  if (c) say(`Cable ${c.n}, ${c.label}`);
-  else if (state.step !== before.step || state.box !== before.box || state.cable !== before.cable) say(state.step === 3 ? (b.parts.length ? `${b.name}, open` : `${b.name} stays closed`) : STEPS[state.step]);
+  if (c) say(`Cable ${c.n}, ${c.label}`, true);
+  else if (state.step !== before.step || state.box !== before.box || state.cable !== before.cable) say(where(state, b), true);
 }
 const open = (box) => show(goTo(state, 3, box));
 
-function render() {
+function render(before = state) {
   const b = current(), focus = document.activeElement?.dataset?.key;
   for (const s of document.querySelectorAll("[data-step]")) press(s, Number(s.dataset.step) === state.step);
 
   $("#boxes").replaceChildren(...boxes.map((x) => {
-    const button = press(el("button", { type: "button", onclick: () => open(x.id) }, el("b", { textContent: x.name }), el("span", { className: "line" }, x.plain, mark(x.id))), state.box === x.id && state.step === 3);
+    const button = press(el("button", { type: "button", onclick: () => (state.step === 3 && state.box === x.id && !state.cable ? show(goTo(state, 2)) : open(x.id)) }, el("b", { textContent: x.name }), el("span", { className: "line" }, x.plain, mark(x.id))), state.box === x.id && state.step === 3);
     button.dataset.key = "box-" + x.id; return el("li", {}, button);
   }));
 
@@ -65,8 +68,8 @@ function render() {
       button.dataset.key = "plug-" + x.id; return el("li", {}, button);
     })));
   } else kids.push(
-    el("h2", { className: "right-now" }, "Right now", block("span", "tag", "now", data?.sample ? sampleTag() : null)), overview(), el("p", { textContent: "Pick a box to take it apart, or a cable to follow it from plug to plug." }),
-    el("dl", { className: "keys" }, ...[["1 2 3", "Go to a step"], ["Esc", "Back a step"], ["B", "Front or back"], ["Drag", "Turn the view"], ["Scroll", "Zoom"]].map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))));
+    el("h2", { className: "right-now" }, "Right now", block("span", "tag", "now", data?.sample ? sampleTag() : null)), overview(), el("p", { textContent: flat() ? "Pick a box to see its parts and readings, or a cable to see where it goes." : "Pick a box to take it apart, or a cable to follow it from plug to plug." }),
+    flat() ? null : el("p", { className: "touch", textContent: "Drag to turn the model, and pinch to zoom." }), flat() ? null : el("dl", { className: "keys" }, ...[["1 2 3", "Go to a step"], ["Esc", "Back a step"], ["B", "Front or back"], ["Drag", "Turn the view"], ["Scroll", "Zoom"]].map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))));
   const panel = $("#detail"), at = panel.dataset.box === String(c ? c.id : state.box) ? panel.scrollTop : 0;
   panel.replaceChildren(...kids.filter(Boolean)); panel.dataset.box = c ? c.id : state.box; panel.scrollTop = at;
   const chosen = panel.querySelector(".parts [aria-pressed=true]");           // bring it into the panel's view, never move the page
@@ -76,15 +79,36 @@ function render() {
   const side = rear !== (state.step === 3 && state.box === "switch") ? "front" : "back";
   $("#side .wide").textContent = `See the ${side}`;
   $("#scene-title").textContent = state.step === 3 ? b.name : "";
-  $("#scene-note").textContent = state.step === 3 && b.parts.length ? "Layout inside is approximate" : state.step === 1 && !rear ? "Plugs are on the back" : "";
+  $("#scene-note").textContent = state.step === 3 && b.parts.length ? "Layout inside is approximate" : state.step === 1 && !rear ? "Plugs are on the back" : state.step === 2 && phone.matches ? "Tap a box to open it" : "";
   caption(null);
-  if (focus) document.querySelector(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
+  if (focus) refocus(focus, before);
 }
+
+// The lists are rebuilt on every change. Focus stays on the same button, or goes to the one that
+// opened a card that has just closed, or else to the details that took its place.
+function refocus(key, before) {
+  const find = (k) => [...document.querySelectorAll(`[data-key="${k}"]`)].find((e) => e.offsetParent);
+  const to = find(key) || (key === "close" && (find("plug-" + before.cable) || find("cable-" + before.cable))) || $("#detail");
+  to.focus({ preventScroll: true });
+}
+
+// ---- the details sheet: only on a small screen, where it is a strip that pulls up over the model
+
+const sheet = $("#sheet"), grip = $("#sheet-toggle");
+function setSheet(up) { sheet.classList.toggle("up", up); grip.setAttribute("aria-expanded", String(up)); if (!up) $("#detail").scrollTop = 0; }
+const isUp = () => sheet.classList.contains("up");
+let pull = null, pulled = false;
+sheet.addEventListener("pointerdown", (e) => { pulled = false; pull = phone.matches && (!isUp() || e.target.closest(".grip")) ? { y: e.clientY, id: e.pointerId } : null; });
+addEventListener("pointerup", (e) => { const p = pull; pull = null; if (!p || p.id !== e.pointerId) return; const dy = e.clientY - p.y; if (Math.abs(dy) > 24) { pulled = true; setSheet(dy < 0); } });
+addEventListener("pointercancel", () => { pull = null; });
+sheet.addEventListener("click", (e) => { if (pulled) { pulled = false; e.stopPropagation(); e.preventDefault(); } }, true);   // a pull is not a tap
+grip.addEventListener("click", () => setSheet(!isUp()));
+$("#detail").addEventListener("focusin", (e) => { if (phone.matches && e.target !== $("#detail") && e.target.matches(":focus-visible")) setSheet(true); });
 
 // Both ends, then what is known about it.
 function cableCard(c) {
   const row = (k, v, more) => el("div", {}, el("dt", { textContent: k }), el("dd", {}, el("b", { textContent: v }), more ? el("span", { textContent: more }) : null));
-  const close = el("button", { type: "button", className: "close", textContent: "Close", onclick: () => show(chooseCable(state, c.id)) });
+  const close = el("button", { type: "button", className: "close", textContent: "Close", onclick: () => show(chooseCable(state, c.id)) }); close.dataset.key = "close";
   const head = el("header", {}, el("h2", {}, chip(c), " " + c.label), c.drawn ? swatch(c) : el("p", { className: "plain", textContent: "Not plugged in" }));
   if (!c.drawn) return [head, el("p", { textContent: "This cable isn't connected, so it isn't drawn." }), close];
   return [head, el("dl", { className: "facts" },
@@ -126,7 +150,7 @@ function overview() {
   }));
 }
 function overviewRow(id) {
-  const x = boxes.find((b) => b.id === id), p = panel(id, data, now()), e = block("span", "now", id, el("span", { className: "line" }, x.role, p.state === "check" ? check() : p.state === "stale" ? el("span", { textContent: p.age }) : null), el("b", { textContent: p.big ? p.big[3] || `${p.big[0]} ${p.big[1]}` : "No data" }));
+  const x = boxes.find((b) => b.id === id), p = panel(id, data, now()), e = block("span", "now", id, el("span", { className: "line" }, x.role, p.state === "check" ? check() : p.state === "stale" ? el("span", { textContent: p.age }) : null), x.plain ? el("span", { className: "exact", textContent: x.name }) : null, el("b", { textContent: p.big ? p.big[3] || `${p.big[0]} ${p.big[1]}` : "No data" }));
   e.className = `now is-${p.state}`; return e;
 }
 
@@ -175,7 +199,7 @@ $("#power").addEventListener("click", (e) => { const on = e.currentTarget.getAtt
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input,textarea,select")) return;
   if (["1", "2", "3"].includes(e.key)) show(goTo(state, Number(e.key)));
-  else if (e.key === "Escape") show(back(state));
+  else if (e.key === "Escape") { if (phone.matches && isUp()) { setSheet(false); grip.focus(); } else show(back(state)); }
   else if (e.key === "b" || e.key === "B") flip();
   else if (e.target === $("#canvas")) {
     const turn = { ArrowLeft: [-0.16, 0], ArrowRight: [0.16, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
@@ -184,6 +208,7 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
 });
 reduced.addEventListener("change", () => scene?.setStill(reduced.matches));
+phone.addEventListener("change", () => { setSheet(false); render(); });
 addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 
 function useNames(names) { boxes = applyNames(names); cables = describeCables(names, boxes); $("#names-missing").hidden = !!names; render(); scene?.setNames(boxes); }
@@ -198,14 +223,14 @@ $("#names-file").addEventListener("change", async (e) => {
   try { await store.set("names", names); useNames(names); say("Names saved."); } catch { say("The names couldn't be saved. Try again."); }
 });
 
-function noScene(text) { scene = null; document.body.classList.add("no-3d"); $("#scene-message").hidden = false; $("#scene-message").textContent = text; say(STEPS[state.step]); }
+function noScene(text) { scene = null; document.body.classList.add("no-3d"); $("#scene-message").hidden = false; $("#scene-message").textContent = text; $("#power").hidden = true; render(); say(where(state, current()), true); }
 async function loadScene() {
   let create;
   try { ({ createScene: create } = await import("./scene.js?v=1")); } catch { noScene("The 3D view couldn't load. The lists still work."); return; }
   scene = create({ canvas: $("#canvas"), labelLayer: $("#labels"), tagLayer: $("#tags"), boxes, cables: CABLES, power: POWER, onPick: picked, onHover: caption, onLost: () => noScene("The 3D view stopped. Reload to bring it back. The lists still work.") });
   if (!scene) { noScene("This browser can't show the 3D view. The lists still work."); return; }
   scene.setStill(reduced.matches); scene.setState(state);
-  try { await scene.load("model/homelab.gltf?v=1", await paths); $("#scene-message").hidden = true; if (/Loading/.test($("#status").textContent)) say(STEPS[state.step]); }
+  try { await scene.load("model/homelab.gltf?v=1", await paths); $("#scene-message").hidden = true; if (/Loading/.test($("#status").textContent)) say(STEPS[state.step], true); }
   catch { scene?.dispose(); noScene("The model couldn't load. Reload to try again."); }
 }
 const paths = fetch("model/cables.json?v=1").then((r) => (r.ok ? r.json() : Promise.reject(new Error("cables")))).then((d) => d.cables);

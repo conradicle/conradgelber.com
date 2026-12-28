@@ -63,3 +63,10 @@ Anything that looks like an address, a hardware id or a hostname is dropped.
 
 `EXPLODE-LICENSE.txt` covers the staged explode and labels, adapted from an
 MIT-licensed skill. `THREE-LICENSE.txt` covers Three.js.
+
+Without 3D (no WebGL, a failed load, or a view that stops later) the page gets the
+class `no-3d` and the lists and details take the whole width. On a phone the details
+are a sheet that pulls up, and the cables are a row of numbered chips.
+
+`test/private-details.test.mjs` fails if any file in the repo names the hardware,
+gives an address or holds a key. Its word list is hashed; the file says how to add one.
