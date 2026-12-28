@@ -25,3 +25,20 @@ box is approximate.
 
 Object names are generic on purpose. Exact names, the port map and readings
 are data, and stay out of this repo.
+
+The model is quantized with glTF Transform after export, which needs no decoder.
+
+# The page
+
+- `model.js` says what is on the map and what each step means. It has no
+  drawing or page code, so `test/homelab-map-page.test.mjs` tests it alone.
+- `map.js` is the page: lists, details, keys and the caption.
+- `scene.js` is built. Its source is `play-src/src/homelab-map/`; run
+  `npm run build:homelab` in `play-src/` after changing it.
+
+Exact names are stored with the tool's own data under the key `names` and load
+after the page does. Until a names file is loaded, plain names are shown.
+Anything that looks like an address, a hardware id or a hostname is dropped.
+
+`EXPLODE-LICENSE.txt` covers the staged explode and labels, adapted from an
+MIT-licensed skill. `THREE-LICENSE.txt` covers Three.js.
