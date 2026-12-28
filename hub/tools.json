@@ -34,6 +34,13 @@
       "description": "Explore project records and connections.",
       "icon": "/hub/tools/operations-desk/icon.svg",
       "route": "/hub/tools/operations-desk/"
+    },
+    {
+      "id": "homelab-map",
+      "name": "Homelab map",
+      "description": "The hardware in 3D, taken apart and named.",
+      "icon": "/hub/tools/homelab-map/icon.svg",
+      "route": "/hub/tools/homelab-map/"
     }
   ]
 }
