@@ -35,8 +35,15 @@ The model is quantized with glTF Transform after export, which needs no decoder.
 - `map.js` is the page: lists, details, keys and the caption.
 - `scene.js` is built. Its source is `play-src/src/homelab-map/`; run
   `npm run build:homelab` in `play-src/` after changing it.
+- `play-src/src/homelab-map/cables.js` works out cable shapes with no drawing
+  code, so it is tested alone. Assembled, a cable follows its measured path.
+  Apart, it is one arc from port to port. The reaches in `ARCS` were searched
+  so that no two arcs come within 4 cm; the test fails if a lift changes that.
 
-Exact names are stored with the tool's own data under the key `names` and load
+Every data cable has its own number, colour and dash pattern. Never tell two
+apart by colour alone.
+
+Exact names, and which port each cable uses, are stored with the tool's own data under the key `names` and load
 after the page does. Until a names file is loaded, plain names are shown.
 Anything that looks like an address, a hardware id or a hostname is dropped.
 

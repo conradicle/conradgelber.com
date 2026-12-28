@@ -28,24 +28,31 @@
     <label class="file-button">Load names file<input id="names-file" type="file" accept="application/json,.json"></label>
   </div>
   <div class="workspace">
-    <nav class="rail" aria-label="Boxes">
+    <nav class="rail" aria-label="Boxes and cables">
       <h2>Boxes</h2>
       <ul id="boxes"></ul>
+      <h2 id="cables-title">Cables</h2>
+      <ul id="cables" class="cables" aria-labelledby="cables-title"></ul>
+      <button type="button" id="power" class="switch" role="switch" aria-checked="false"><span>Power cables</span><i aria-hidden="true"></i></button>
+      <h3 id="spare-title">Not plugged in</h3>
+      <ul id="spare" class="cables" aria-labelledby="spare-title"></ul>
     </nav>
     <section class="stage" aria-label="3D map">
       <div class="scene" id="scene">
-        <canvas id="canvas" tabindex="0" aria-label="3D view of the homelab. Arrow keys turn it, plus and minus zoom, Home resets the view. Every box and part is also in the lists beside it."></canvas>
+        <canvas id="canvas" tabindex="0" aria-label="3D view of the homelab. Arrow keys turn it, plus and minus zoom, Home resets the view. Every box, part and cable is also in the lists beside it."></canvas>
         <div id="labels" class="labels" aria-hidden="true"></div>
+        <div id="tags" class="labels tags" aria-hidden="true"></div>
         <div class="scene-head" aria-hidden="true"><strong id="scene-title"></strong><span id="scene-note"></span></div>
         <p id="caption" class="caption" aria-hidden="true" hidden></p>
         <p id="scene-message" class="scene-message">Loading the model…</p>
         <div class="controls">
           <div class="steps" role="group" aria-label="How far apart">
             <button type="button" data-step="1" aria-pressed="true"><kbd>1</kbd><span>Assembled</span></button>
-            <button type="button" data-step="2" aria-pressed="false"><kbd>2</kbd><span>Boxes apart</span></button>
-            <button type="button" data-step="3" aria-pressed="false"><kbd>3</kbd><span>One box open</span></button>
+            <button type="button" data-step="2" aria-pressed="false"><kbd>2</kbd><span class="wide">Boxes apart</span><span class="tight">Apart</span></button>
+            <button type="button" data-step="3" aria-pressed="false"><kbd>3</kbd><span class="wide">One box open</span><span class="tight">Open</span></button>
           </div>
           <div class="camera" role="group" aria-label="View">
+            <button type="button" id="side"><span class="wide">See the back</span><span class="tight">Flip</span></button>
             <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
             <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
             <button type="button" id="reset">Reset view</button>
