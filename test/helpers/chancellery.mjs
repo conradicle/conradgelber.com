@@ -1,14 +1,14 @@
-// What both Chancellery test files need: a stand-in for D1 and a way to call
-// a Function.
+// What the Chancellery and homelab map tests need: a stand-in for D1 and a way
+// to call a Function.
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 export const ORIGIN = "https://conradgelber.com";
 
 // The slice of the D1 API the handlers use, over node:sqlite.
-function fakeD1() {
+export function fakeD1(migrations = "../../db/chancellery/") {
   const db = new DatabaseSync(":memory:");
-  const dir = new URL("../../db/chancellery/", import.meta.url);
+  const dir = new URL(migrations, import.meta.url);
   for (const f of readdirSync(dir).sort()) db.exec(readFileSync(new URL(f, dir), "utf8"));
   const statement = (sql, args = []) => ({
     bind: (...a) => statement(sql, a),

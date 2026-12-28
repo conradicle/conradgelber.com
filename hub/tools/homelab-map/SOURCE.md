@@ -47,5 +47,17 @@ Exact names, and which port each cable uses, are stored with the tool's own data
 after the page does. Until a names file is loaded, plain names are shown.
 Anything that looks like an address, a hardware id or a hostname is dropped.
 
+## Readings
+
+- `functions/_lib/map-stats.js` holds the list of what may be stored: numbers
+  and true or false only, never text. It also stores and reads them. The
+  tables are in `db/migrations/0004_map_stats.sql`; apply that to the live
+  database before this page is deployed.
+- `functions/hub/api/homelab-map/stats.js` answers the page. Until something
+  real is stored it sends the made-up readings in `functions/_lib/map-sample.js`,
+  which the page marks "Sample". Real and sample readings are never mixed.
+- `stats.js` here turns readings into panels. Every limit that turns on
+  "Check" or "Stale" is in `LIMITS` at its top.
+
 `EXPLODE-LICENSE.txt` covers the staged explode and labels, adapted from an
 MIT-licensed skill. `THREE-LICENSE.txt` covers Three.js.

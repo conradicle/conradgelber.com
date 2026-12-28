@@ -2,8 +2,8 @@
 @font-face{font-family:Plex;src:url('/fonts/ibm-plex-sans-latin-400-500.woff2') format('woff2');font-display:swap}
 @font-face{font-family:Spectral;src:url('/fonts/spectral-latin-600.woff2') format('woff2');font-weight:600;font-display:swap}
 /* Same shape and palette as the Operations desk. Text here never goes under 12px. */
-:root{--line:#2b3c47;--scene-in:#3d4f5d;--scene-out:#17222c;--chip:#0c141ce6;--chip-ink:#eaf0f2;--chip-soft:#b6c5cc;--lead:#dfe9ee;--edge:#0c141c}
-:root[data-theme=light]{--line:#c7cdd7;--scene-in:#d9e0e6;--scene-out:#b3bec8;--chip:#fffffff0;--chip-ink:#13233c;--chip-soft:#4a5870;--lead:#13233c;--edge:#fff}
+:root{--line:#2b3c47;--scene-in:#3d4f5d;--scene-out:#17222c;--chip:#0c141ce6;--chip-ink:#eaf0f2;--chip-soft:#b6c5cc;--lead:#dfe9ee;--edge:#0c141c;--check:#ffb84d}
+:root[data-theme=light]{--check:#e08a00;--line:#c7cdd7;--scene-in:#d9e0e6;--scene-out:#b3bec8;--chip:#fffffff0;--chip-ink:#13233c;--chip-soft:#4a5870;--lead:#13233c;--edge:#fff}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;height:100vh;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font:14px/1.5 Plex,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
@@ -44,8 +44,22 @@ h1{font-size:2rem;line-height:1.15}
 .rail .switch{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:36px;margin-top:2px;padding:4px 10px;border-color:transparent}.rail .switch span{color:inherit;font-size:13px;font-weight:500}
 .switch i{width:34px;height:18px;border:1px solid var(--ink-soft);border-radius:9px;position:relative}.switch i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--ink-soft);transition:transform .18s}
 .switch[aria-checked=true] i{background:var(--accent);border-color:var(--accent)}.switch[aria-checked=true] i::after{transform:translateX(16px);background:var(--surface)}
-.facts{margin-top:6px}.facts div{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.facts dt{width:88px;flex:none;color:var(--ink-soft)}.facts dd b{display:block;font-weight:500}.facts dd span{font-size:12px;color:var(--ink-soft)}
+.facts{margin-top:6px}.facts div{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.facts dt{flex:none;color:var(--ink-soft)}.facts dd b{display:block;font-weight:500}.facts dd span{font-size:12px;color:var(--ink-soft)}
 .detail h2 .chip{vertical-align:3px}.detail header .swatch{display:block;margin:6px 0 0 1px}.close{margin-top:16px}.plugs button{display:flex;align-items:center;gap:10px}.plugs b{color:var(--ink);font-size:14px}
+/* Readings. "Check" is always a diamond and the word; stale is grey, hatched and says since when. */
+.line{display:flex!important;align-items:center;justify-content:space-between;gap:8px}
+.check{display:inline-flex!important;align-items:center;gap:5px;color:var(--ink)!important;font-size:12px;font-weight:500}.diamond{fill:var(--check);stroke:var(--ink);stroke-width:.8;flex:none}
+.sample{display:inline-block;padding:1px 7px;border:1px dashed var(--ink-soft);border-radius:2px;color:var(--ink);font-size:12px;line-height:1.4}
+.sample-note{margin-left:auto;color:var(--ink-soft)}.sample-note .sample{margin-right:6px}
+.stats{margin:0 -18px;padding:12px 18px 14px;border-bottom:1px solid var(--line)}
+.detail .age{display:flex;align-items:center;gap:10px;margin:0;font-size:12.5px;color:var(--ink-soft)}
+.detail .big{margin-top:6px;color:var(--ink);line-height:1.35}.big b{margin-right:4px;font:600 2.1rem/1.1 Spectral,Georgia,serif;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}.big span{display:block;font-size:12.5px;color:var(--ink-soft)}
+.why{display:flex;gap:10px;align-items:baseline;margin-top:10px;padding:8px 10px;border:1px solid var(--ink-soft);border-radius:2px}
+.facts dt{width:104px}.stats .facts dd{flex:1;min-width:0}.stats .facts div{padding:6px 0}.stats .facts dd b{display:inline-block;margin-right:8px;font-variant-numeric:tabular-nums}.stats .facts dd>span:not(.check){display:block}.stats .facts div:last-child{border-bottom:0}
+.detail .stats .note{margin-top:4px;padding-top:10px}
+.stats.is-stale,.now.is-stale,.facts .old{--hatch:color-mix(in srgb,var(--ink-soft) 13%,transparent);background:repeating-linear-gradient(135deg,var(--hatch) 0 2px,transparent 2px 8px);color:var(--ink-soft)}.stats.is-stale .big,.stats.is-stale b,.now.is-stale b,.facts .old b{color:var(--ink-soft)}.stats.is-stale .age span:last-child{color:var(--ink);font-weight:500}
+.detail section[data-cable-stats]{border:0;padding:0 18px}.stats .facts+.age{margin-top:8px}
+.right-now{display:flex;align-items:center;gap:10px}.right-now .sample{display:block;font-family:Plex,system-ui,sans-serif;letter-spacing:0;font-weight:400}.overview{margin-top:8px}.overview .now{display:block;margin:-4px -10px;padding:4px 10px;font-size:14px}.overview b{font-size:15px}.overview .now:not(.is-stale) b{color:var(--ink)}
 .stage{min-width:0;min-height:0;border:solid var(--line);border-width:0 1px;display:flex}
 .scene{position:relative;flex:1;overflow:hidden;background:radial-gradient(ellipse 75% 70% at 50% 52%,var(--scene-in),var(--scene-out))}
 #canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -80,5 +94,5 @@ h1{font-size:2rem;line-height:1.15}
 @media(min-width:1700px){.workspace{grid-template-columns:250px minmax(0,1fr) 330px}}
 @media(max-width:1180px){main{padding:0 16px 16px}.mast{padding:10px 16px}.workspace{grid-template-columns:190px minmax(0,1fr) 240px}}
 @media(max-width:960px){.workspace{grid-template-columns:200px minmax(0,1fr);grid-template-rows:560px auto;flex:none}body{height:auto}.stage{border-right:0}.detail{grid-column:1/-1;border-top:1px solid var(--line)}}
-@media(max-width:700px){main{padding:0 10px 16px}.intro{flex-direction:column;gap:2px;padding:14px 4px 10px}.names-missing{flex-wrap:wrap}.workspace{display:flex;flex:none;flex-direction:column;overflow:visible}.stage{order:-1;border-width:0 0 1px}.scene{height:62vh;min-height:380px;flex:auto}.rail{overflow:visible}.controls{left:8px;right:8px;bottom:8px;gap:6px}.controls button{padding:0 9px;font-size:13px}.wide{display:none}.tight{display:inline}.steps kbd{display:none}#reset{display:none}.caption{top:auto;bottom:64px;width:max-content;max-width:calc(100% - 16px);padding:4px 12px}.scene-head{flex-direction:column;gap:0}#scene-title{display:block}#scene-note{margin:0}}
+@media(max-width:700px){main{padding:0 10px 16px}.intro{flex-direction:column;gap:2px;padding:14px 4px 10px}.sample-note{margin:4px 0 0}.names-missing{flex-wrap:wrap}.workspace{display:flex;flex:none;flex-direction:column;overflow:visible}.stage{order:-1;border-width:0 0 1px}.scene{height:62vh;min-height:380px;flex:auto}.rail{overflow:visible}.controls{left:8px;right:8px;bottom:8px;gap:6px}.controls button{padding:0 9px;font-size:13px}.wide{display:none}.tight{display:inline}.steps kbd{display:none}#reset{display:none}.caption{top:auto;bottom:64px;width:max-content;max-width:calc(100% - 16px);padding:4px 12px}.scene-head{flex-direction:column;gap:0}#scene-title{display:block}#scene-note{margin:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

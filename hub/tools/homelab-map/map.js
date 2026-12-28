@@ -1,11 +1,14 @@
 // The homelab map page: lists, details and keys. scene.js draws, model.js decides what a step means.
 import { toolStore } from "/hub/lib/store.js";
 import { STEPS, START, CABLES, POWER, goTo, choosePart, chooseCable, back, applyNames, cleanNames, describeCables, lengthText } from "./model.js?v=1";
+import { panel, cable as cableStats } from "./stats.js?v=1";
 
 const $ = (s) => document.querySelector(s);
 const store = toolStore("homelab-map");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let state = START, boxes = applyNames(null), cables = describeCables(null, boxes), lengths = {}, rear = false, scene = null, status = "";
+let data = null, skew = 0;                                                   // the latest readings, and how far this clock is from the server's
+const now = () => Date.now() + skew;
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const NS = "http://www.w3.org/2000/svg";
@@ -32,7 +35,7 @@ function render() {
   for (const s of document.querySelectorAll("[data-step]")) press(s, Number(s.dataset.step) === state.step);
 
   $("#boxes").replaceChildren(...boxes.map((x) => {
-    const button = press(el("button", { type: "button", onclick: () => open(x.id) }, el("b", { textContent: x.name }), x.plain ? el("span", { textContent: x.plain }) : null), state.box === x.id && state.step === 3);
+    const button = press(el("button", { type: "button", onclick: () => open(x.id) }, el("b", { textContent: x.name }), el("span", { className: "line" }, x.plain, mark(x.id))), state.box === x.id && state.step === 3);
     button.dataset.key = "box-" + x.id; return el("li", {}, button);
   }));
 
@@ -48,7 +51,7 @@ function render() {
   const kids = [], c = cables.find((x) => x.id === state.cable);
   if (c) kids.push(...cableCard(c));
   else if (state.step === 3) {
-    kids.push(el("header", {}, el("h2", { textContent: b.name }), b.plain ? el("p", { className: "plain", textContent: b.plain }) : null));
+    kids.push(el("header", {}, el("h2", { textContent: b.name }), b.plain ? el("p", { className: "plain", textContent: b.plain }) : null), statsBlock(b.id));
     if (b.parts.length) kids.push(
       el("h3", { textContent: "Parts" }),
       el("ul", { className: "parts" }, ...b.parts.map((p) => {
@@ -62,7 +65,7 @@ function render() {
       button.dataset.key = "plug-" + x.id; return el("li", {}, button);
     })));
   } else kids.push(
-    el("h2", { textContent: "Choose a box" }), el("p", { textContent: "Pick one in the scene or the list to take it apart. Pick a cable to follow it from plug to plug." }),
+    el("h2", { className: "right-now" }, "Right now", block("span", "tag", "now", data?.sample ? sampleTag() : null)), overview(), el("p", { textContent: "Pick a box to take it apart, or a cable to follow it from plug to plug." }),
     el("dl", { className: "keys" }, ...[["1 2 3", "Go to a step"], ["Esc", "Back a step"], ["B", "Front or back"], ["Drag", "Turn the view"], ["Scroll", "Zoom"]].map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))));
   const panel = $("#detail"), at = panel.dataset.box === String(c ? c.id : state.box) ? panel.scrollTop : 0;
   panel.replaceChildren(...kids.filter(Boolean)); panel.dataset.box = c ? c.id : state.box; panel.scrollTop = at;
@@ -78,7 +81,7 @@ function render() {
   if (focus) document.querySelector(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
 }
 
-// Both ends, then what is known about it. Speed, traffic and errors have no source yet.
+// Both ends, then what is known about it.
 function cableCard(c) {
   const row = (k, v, more) => el("div", {}, el("dt", { textContent: k }), el("dd", {}, el("b", { textContent: v }), more ? el("span", { textContent: more }) : null));
   const close = el("button", { type: "button", className: "close", textContent: "Close", onclick: () => show(chooseCable(state, c.id)) });
@@ -86,9 +89,64 @@ function cableCard(c) {
   if (!c.drawn) return [head, el("p", { textContent: "This cable isn't connected, so it isn't drawn." }), close];
   return [head, el("dl", { className: "facts" },
     row("From", c.sides[0].place, c.sides[0].port), row("To", c.sides[1].place, c.sides[1].port),
-    row("Length", lengthText(lengths[c.id], c.ends.includes(null))),
-    ...(c.id === "ctl_ups" ? [] : [row("Link speed", "No data"), row("Traffic out", "No data"), row("Traffic back", "No data"), row("Errors", "No data")])), close];
+    row("Length", lengthText(lengths[c.id], c.ends.includes(null)))), cableBlock(c), close];
 }
+
+// ---- readings: each block below is replaced on its own when a new reading comes in or gets older
+
+const diamond = () => svg("svg", { class: "diamond", width: 10, height: 10, viewBox: "0 0 10 10", "aria-hidden": "true" }, svg("path", { d: "M5 .5 9.5 5 5 9.5 .5 5Z" }));
+const check = () => el("span", { className: "check" }, diamond(), "Check");
+const sampleTag = () => el("span", { className: "sample", textContent: "Sample" });
+const block = (tag, kind, id, ...kids) => { const e = el(tag, {}, ...kids); e.dataset[kind] = id; return e; };
+
+function mark(id) { const p = panel(id, data, now()); return block("span", "mark", id, p.state === "check" ? check() : p.state === "stale" ? "Stale" : null); }
+const factRow = (r, more = r.more) => { const e = el("div", {}, el("dt", { textContent: r.label }), el("dd", {}, el("b", { textContent: r.value }), r.check ? check() : null, more ? el("span", { textContent: more }) : null)); if (r.stale) e.className = "old"; return e; };
+const ageLine = (p) => el("p", { className: "age" }, p.sample ? sampleTag() : null, el("span", { textContent: p.age }));
+
+function statsBlock(id) {
+  const p = panel(id, data, now()), e = block("section", "stats", id, ageLine(p));
+  e.className = `stats is-${p.state}`; e.setAttribute("aria-label", "Readings");
+  if (p.state === "none") { e.replaceChildren(el("p", { className: "big" }, el("b", { textContent: "No data" }))); return e; }
+  const [n, words, more] = p.big || ["No data", "", ""];
+  e.append(el("p", { className: "big" }, el("b", { textContent: n }), words ? ` ${words}` : "", more ? el("span", { textContent: more }) : null));
+  if (p.checks.length) e.append(el("div", { className: "why" }, check(), el("ul", {}, ...p.checks.map((t) => el("li", { textContent: t })))));
+  e.append(el("dl", { className: "facts" }, ...p.rows.map((r) => factRow(r))));
+  if (p.note) e.append(el("p", { className: "note", textContent: p.note }));
+  return e;
+}
+function cableBlock(c) {
+  const p = cableStats(c.id, data, now()), to = [null, c.sides[1].place, c.sides[0].place], e = block("section", "cableStats", c.id);
+  e.className = `stats is-${p.state}`;
+  e.append(el("dl", { className: "facts" }, ...p.rows.map((r, i) => factRow(r, r.more || (to[i] ? `to ${to[i].toLowerCase().replace("mini pc", "mini PC")}` : "")))), c.id === "ctl_ups" && !p.sample ? "" : ageLine(p));
+  return e;
+}
+function overview() {
+  return el("ul", { className: "parts overview" }, ...boxes.map((x) => {
+    const button = el("button", { type: "button", onclick: () => open(x.id) }, overviewRow(x.id)); button.dataset.key = "now-" + x.id; return el("li", {}, button);
+  }));
+}
+function overviewRow(id) {
+  const x = boxes.find((b) => b.id === id), p = panel(id, data, now()), e = block("span", "now", id, el("span", { className: "line" }, x.role, p.state === "check" ? check() : p.state === "stale" ? el("span", { textContent: p.age }) : null), el("b", { textContent: p.big ? p.big[3] || `${p.big[0]} ${p.big[1]}` : "No data" }));
+  e.className = `now is-${p.state}`; return e;
+}
+
+const REDRAW = { tag: () => block("span", "tag", "now", data?.sample ? sampleTag() : null), mark, stats: statsBlock, cableStats: (id) => cableBlock(cables.find((c) => c.id === id)), now: overviewRow };
+function repaint() {
+  for (const [kind, make] of Object.entries(REDRAW)) for (const e of document.querySelectorAll(`[data-${kind.replace(/[A-Z]/g, (l) => "-" + l.toLowerCase())}]`)) e.replaceWith(make(e.dataset[kind]));
+  $("#sample").hidden = !data?.sample;
+}
+async function loadReadings() {
+  try {
+    const res = await fetch("/hub/api/homelab-map/stats", { cache: "no-store" });
+    if (res.status === 401) { location.href = "/login/"; return; }
+    if (!res.ok) throw new Error("readings");
+    data = await res.json(); skew = data.now - Date.now();
+  } catch { if (!data) say("The readings couldn't be loaded. Trying again in a minute."); }   // older readings stay, and go stale by themselves
+  asked = Date.now(); repaint();
+}
+let asked = 0;
+setInterval(() => { if (document.hidden) return; if (Date.now() - asked >= 60_000) loadReadings(); else repaint(); }, 10_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - asked >= 60_000) loadReadings(); });
 
 // One line naming what the pointer is on, or the chosen part. On a phone it stands in for the labels.
 function caption(hit) {
@@ -152,4 +210,4 @@ async function loadScene() {
 }
 const paths = fetch("model/cables.json?v=1").then((r) => (r.ok ? r.json() : Promise.reject(new Error("cables")))).then((d) => d.cables);
 paths.then((list) => { lengths = Object.fromEntries(list.map((c) => [c.id, c.length_mm])); render(); }, () => {});
-render(); loadNames(); loadScene();
+render(); loadNames(); loadReadings(); loadScene();
