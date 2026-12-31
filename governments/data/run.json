@@ -1,11 +1,11 @@
 {
- "date": "2026-12-30",
- "seconds": 817,
+ "date": "2026-12-31",
+ "seconds": 365,
  "counts": {
   "countries": 200,
   "hos": 200,
   "hog": 199,
-  "party": 148,
+  "party": 147,
   "capital": 200,
   "court": 137,
   "constitution": 98,
@@ -18,16 +18,7 @@
   "howChosen": 112
  },
  "kept": [],
- "changes": [
-  {
-   "date": "2026-12-30",
-   "code": "XK",
-   "country": "Kosovo",
-   "role": "Head of state",
-   "from": "Albulena Haxhiu",
-   "to": "Justina Shiroka Pula"
-  }
- ],
+ "changes": [],
  "rosters": [
   "AT National Council (183/183)",
   "CH National Council (192/200)",
